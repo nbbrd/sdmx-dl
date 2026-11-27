@@ -5,7 +5,9 @@ import static java.util.stream.Collectors.toList;
 
 import internal.sdmxdl.SearchSupport;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.UnaryOperator;
@@ -13,6 +15,9 @@ import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.NonNull;
 import nbbrd.design.MightBePromoted;
+import sdmxdl.ext.FileFormat;
+import sdmxdl.ext.FileFormatInfo;
+import sdmxdl.ext.Persistence;
 import sdmxdl.web.HttpStatusException;
 import sdmxdl.web.Search;
 
@@ -363,8 +368,103 @@ public final class Provider<SOURCE extends Source> {
         }
     }
 
-    private static final Comparator<Series> SERIES_BY_KEY =
-            comparing(series -> series.getKey().toString());
+    /**
+     * Retrieves data matching the given request and writes it to a stream in an export format.
+     *
+     * @param request key/data query parameters (non-null)
+     * @param format the id of an export format, ignoring case (e.g. {@code csv})
+     * @param output the target stream, left open
+     * @return non-null info about the written content (media type, file extension)
+     * @throws IllegalArgumentException if the format is unknown or the request is invalid
+     * @throws IOException if data retrieval or writing fails due to I/O issues
+     * @see #exportData(DataRequest, String, Map, OutputStream)
+     */
+    public @NonNull FileFormatInfo exportData(
+            @NonNull DataRequest request, @NonNull String format, @NonNull OutputStream output) throws IOException {
+        return exportData(request, format, Collections.emptyMap(), output);
+    }
+
+    /**
+     * Retrieves data matching the given request and writes it to a stream in an export format.
+     *
+     * <p>Export formats are provided by the {@link Persistence persistences} of the manager that
+     * can format data sets; the structure needed by the format is retrieved with the same
+     * database, flow and languages as the request. The series are sorted by key so that all
+     * formats have the same stable order.
+     *
+     * @param request key/data query parameters (non-null)
+     * @param format the id of an export format, ignoring case (e.g. {@code csv})
+     * @param properties per-call format properties, overriding system properties
+     * @param output the target stream, left open
+     * @return non-null info about the written content (media type, file extension)
+     * @throws IllegalArgumentException if the format is unknown or the request is invalid
+     * @throws IOException if data retrieval or writing fails due to I/O issues
+     */
+    public @NonNull FileFormatInfo exportData(
+            @NonNull DataRequest request,
+            @NonNull String format,
+            @NonNull Map<String, String> properties,
+            @NonNull OutputStream output)
+            throws IOException {
+        Persistence persistence = manager.getExportPersistence(format);
+        getExportFormat(persistence, request, properties)
+                .formatStream(getData(request).sortedByKey(), output);
+        return getExportInfo(persistence);
+    }
+
+    /**
+     * Retrieves data matching the given request and writes it to a file in an export format.
+     *
+     * @param request key/data query parameters (non-null)
+     * @param format the id of an export format, ignoring case (e.g. {@code csv})
+     * @param output the target file
+     * @return non-null info about the written content (media type, file extension)
+     * @throws IllegalArgumentException if the format is unknown or the request is invalid
+     * @throws IOException if data retrieval or writing fails due to I/O issues
+     * @see #exportData(DataRequest, String, Map, OutputStream)
+     */
+    public @NonNull FileFormatInfo exportData(
+            @NonNull DataRequest request, @NonNull String format, @NonNull Path output) throws IOException {
+        return exportData(request, format, Collections.emptyMap(), output);
+    }
+
+    /**
+     * Retrieves data matching the given request and writes it to a file in an export format.
+     *
+     * @param request key/data query parameters (non-null)
+     * @param format the id of an export format, ignoring case (e.g. {@code csv})
+     * @param properties per-call format properties, overriding system properties
+     * @param output the target file
+     * @return non-null info about the written content (media type, file extension)
+     * @throws IllegalArgumentException if the format is unknown or the request is invalid
+     * @throws IOException if data retrieval or writing fails due to I/O issues
+     * @see #exportData(DataRequest, String, Map, OutputStream)
+     */
+    public @NonNull FileFormatInfo exportData(
+            @NonNull DataRequest request,
+            @NonNull String format,
+            @NonNull Map<String, String> properties,
+            @NonNull Path output)
+            throws IOException {
+        Persistence persistence = manager.getExportPersistence(format);
+        getExportFormat(persistence, request, properties)
+                .formatPath(getData(request).sortedByKey(), output);
+        return getExportInfo(persistence);
+    }
+
+    private FileFormat<DataSet> getExportFormat(
+            Persistence persistence, DataRequest request, Map<String, String> properties) throws IOException {
+        MetaSet meta = getMeta(MetaRequest.builder()
+                .database(request.getDatabase())
+                .flow(request.getFlow())
+                .languages(request.getLanguages())
+                .build());
+        return persistence.getDataFormat(meta, properties);
+    }
+
+    private static FileFormatInfo getExportInfo(Persistence persistence) {
+        return Objects.requireNonNull(SdmxManager.getExportInfoOrNull(persistence));
+    }
 
     private static void checkSeriesPaging(DataRequest request) throws IllegalArgumentException {
         if (request.getSeriesOffset() < 0) {
@@ -380,7 +480,7 @@ public final class Provider<SOURCE extends Source> {
         return dataSet.toBuilder()
                 .clearData()
                 .data(dataSet.stream()
-                        .sorted(SERIES_BY_KEY)
+                        .sorted(Series.BY_KEY)
                         .skip(request.getSeriesOffset())
                         .limit(limit != null ? limit : Long.MAX_VALUE)
                         .collect(toList()))

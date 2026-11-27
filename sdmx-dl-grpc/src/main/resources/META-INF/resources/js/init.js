@@ -26,6 +26,7 @@ window.addEventListener('DOMContentLoaded', () => {
     getAbout();
     loadSources();
     loadScriptTargets();
+    loadDataExportFormats();
     setupAutocomplete();
     setupListSuggestions();
     setupKeyAutocomplete();

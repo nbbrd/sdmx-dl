@@ -34,7 +34,8 @@ public class PythonRestScriptGeneratorTest {
 
         assertThat(script.getWarnings()).isEmpty();
         assertThat(script.getContent())
-                .contains("params = urllib.parse.urlencode({\"seriesOffset\": 20, \"seriesLimit\": 10})\n");
+                .contains(
+                        "params = urllib.parse.urlencode({\"format\": \"csv\", \"seriesOffset\": 20, \"seriesLimit\": 10})\n");
     }
 
     @Test
@@ -50,24 +51,16 @@ public class PythonRestScriptGeneratorTest {
         assertThat(script.getTarget()).isEqualTo(ScriptTarget.of("python", "rest"));
         assertThat(script.getWarnings()).isEmpty();
         assertThat(script.getContent())
-                .isEqualTo(
-                        "import contextlib\n"
-                                + "import csv\n"
-                                + "import json\n"
-                                + "import sys\n"
-                                + "import urllib.parse\n"
-                                + "import urllib.request\n"
-                                + "\n"
-                                + "params = urllib.parse.urlencode({\"key\": \"M.CHF.EUR.SP00.A\", \"lastN\": 12})\n"
-                                + "with urllib.request.urlopen(f\"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?{params}\") as response:\n"
-                                + "    payload = json.load(response)\n"
-                                + "\n"
-                                + "with contextlib.nullcontext(sys.stdout) as output:\n"
-                                + "    writer = csv.writer(output)\n"
-                                + "    writer.writerow([\"Series\", \"ObsPeriod\", \"ObsValue\"])\n"
-                                + "    for series in payload.get(\"data\", []):\n"
-                                + "        for obs in series.get(\"obs\", []):\n"
-                                + "            writer.writerow([series[\"key\"], obs[\"period\"].split(\"/\")[0], obs.get(\"value\", 0.0)])\n");
+                .isEqualTo("import contextlib\n"
+                        + "import shutil\n"
+                        + "import sys\n"
+                        + "import urllib.parse\n"
+                        + "import urllib.request\n"
+                        + "\n"
+                        + "params = urllib.parse.urlencode({\"format\": \"csv\", \"key\": \"M.CHF.EUR.SP00.A\", \"lastN\": 12})\n"
+                        + "with urllib.request.urlopen(f\"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export?{params}\") as response:\n"
+                        + "    with contextlib.nullcontext(sys.stdout.buffer) as output:\n"
+                        + "        shutil.copyfileobj(response, output)\n");
     }
 
     @Test
@@ -90,9 +83,23 @@ public class PythonRestScriptGeneratorTest {
         assertThat(script.getWarnings()).isEmpty();
         assertThat(script.getContent())
                 .contains(
-                        "params = urllib.parse.urlencode({\"database\": \"db\", \"languages\": \"fr\", \"start\": \"2020-02\", \"end\": \"2021\", \"firstN\": 3, \"detail\": \"DATA_ONLY\"})\n")
+                        "params = urllib.parse.urlencode({\"format\": \"csv\", \"database\": \"db\", \"languages\": \"fr\", \"start\": \"2020-02\", \"end\": \"2021\", \"firstN\": 3, \"detail\": \"DATA_ONLY\"})\n")
                 .contains(
-                        "with urllib.request.urlopen(f\"http://example.com/api/my%20source/ECB%2CEXR%2C1.0/data?{params}\") as response:\n");
+                        "with urllib.request.urlopen(f\"http://example.com/api/my%20source/ECB%2CEXR%2C1.0/data:export?{params}\") as response:\n");
+    }
+
+    @Test
+    public void testDataOutputFile() {
+        Script script = x.generateScript(
+                "ECB",
+                DataRequest.builder().flowOf("EXR").build(),
+                ScriptOptions.builder().outputFile("out\\it's.csv").build());
+
+        assertThat(script.getContent())
+                .contains("params = urllib.parse.urlencode({\"format\": \"csv\"})")
+                .contains("    with open(\"out\\\\it's.csv\", \"wb\") as output:\n")
+                .contains("        shutil.copyfileobj(response, output)\n")
+                .doesNotContain("import csv", "import json", "import sys", "import contextlib");
     }
 
     @Test

@@ -16,12 +16,11 @@
  */
 package sdmxdl.cli;
 
-import static internal.sdmxdl.cli.ext.CsvUtil.DEFAULT_MAP_FORMATTER;
+import static sdmxdl.format.csv.CsvUtil.DEFAULT_MAP_FORMATTER;
 
 import internal.sdmxdl.cli.ListSearchOptions;
 import internal.sdmxdl.cli.WebOptions;
 import internal.sdmxdl.cli.ext.CsvTable;
-import internal.sdmxdl.cli.ext.CsvUtil;
 import internal.sdmxdl.cli.ext.RFC4180OutputOptions;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -30,6 +29,7 @@ import nbbrd.io.text.Formatter;
 import picocli.CommandLine;
 import sdmxdl.Confidentiality;
 import sdmxdl.Languages;
+import sdmxdl.format.csv.CsvUtil;
 import sdmxdl.web.WebSource;
 import sdmxdl.web.WebSourcesRequest;
 

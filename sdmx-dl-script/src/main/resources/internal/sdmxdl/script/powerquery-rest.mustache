@@ -2,7 +2,12 @@
 <%#warnings%>
     // Warning: <%.%>
 <%/warnings%>
+<%#dataSet%>
+    Source = Csv.Document(
+<%/dataSet%>
+<%#list%>
     Source = Json.Document(
+<%/list%>
         Web.Contents(
             <%base%>,
             [
@@ -14,17 +19,14 @@
                 RelativePath = <%relativePath%>
 <%/hasParameters%>
             ]
-        )
+        )<%#dataSet%>,
+        [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]<%/dataSet%>
     ),
 <%#dataSet%>
-    SeriesTable = Table.FromRecords(Source[data]),
-    ExpandedObs = Table.ExpandListColumn(SeriesTable, "obs"),
-    ExpandedObsRecord = Table.ExpandRecordColumn(ExpandedObs, "obs", {"period", "value"}, {"ObsPeriod", "ObsValue"}),
-    RenamedColumns = Table.RenameColumns(ExpandedObsRecord, {{"key", "Series"}}),
-    SelectedColumns = Table.SelectColumns(RenamedColumns, {"Series", "ObsPeriod", "ObsValue"}),
-    TrimmedPeriod = Table.TransformColumns(SelectedColumns, {{"ObsPeriod", each Text.BeforeDelimiter(_, "/"), type text}})
+    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    TypedColumns = Table.TransformColumnTypes(Headers, {{"ObsValue", type number}}, "en-US")
 in
-    TrimmedPeriod
+    TypedColumns
 <%/dataSet%>
 <%#list%>
     ItemsTable = Table.FromRecords(Record.FieldOrDefault(Source, "items", {}), <%fieldNames%>, MissingField.UseNull),

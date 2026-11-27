@@ -68,6 +68,33 @@ public class DataSetTest {
         assertThat(dataSet.getDataStream(dataSet.getQuery())).containsExactly(series);
     }
 
+    @Test
+    public void testSortedByKey() {
+        Series z = Series.builder().key(Key.of("Z")).build();
+        Series a1 = Series.builder().key(Key.of("A")).meta("id", "first").build();
+        Series a2 = Series.builder().key(Key.of("A")).meta("id", "second").build();
+        Query query = Query.builder().key(Key.of("A")).build();
+        DataSet original = DataSet.builder()
+                .ref(goodFlowRef)
+                .query(query)
+                .series(z)
+                .series(a1)
+                .series(a2)
+                .total(10)
+                .build();
+
+        DataSet sorted = original.sortedByKey();
+        assertThat(sorted.getData()).containsExactly(a1, a2, z);
+        assertThat(sorted.getRef()).isEqualTo(original.getRef());
+        assertThat(sorted.getQuery()).isEqualTo(query);
+        assertThat(sorted.getTotal()).isEqualTo(10);
+        assertThat(original.getData()).containsExactly(z, a1, a2);
+        assertThat(sorted.sortedByKey()).isSameAs(sorted);
+
+        DataSet empty = DataSet.builder().ref(goodFlowRef).total(10).build();
+        assertThat(empty.sortedByKey()).isSameAs(empty);
+    }
+
     private final StructureRef goodStructRef = StructureRef.of("NBB", "goodStruct", "v1.0");
     private final StructureRef badStructRef = StructureRef.parse("badStruct");
     private final FlowRef goodFlowRef = FlowRef.of("NBB", "XYZ", "v2.0");

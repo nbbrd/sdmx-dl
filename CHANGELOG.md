@@ -24,6 +24,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![GRPC] Add System Tray Menu to Quarkus [#1396](https://github.com/nbbrd/sdmx-dl/issues/1396)
 - ![BUILD] Add SpotBugs quality gate that only fails on new bugs
 - ![API] Add bundled and custom source icons [#1407](https://github.com/nbbrd/sdmx-dl/issues/1407)
+- ![API] Add unified export API [#1415](https://github.com/nbbrd/sdmx-dl/issues/1415)
 
 ### Changed
 
@@ -35,6 +36,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![GRPC] Migrate the web UI to the REST v2 endpoint
 - ![GRPC] Migrate the web UI to bootstrap and local-served resources
 - ![PROVIDER] Change caching configuration to disable HTTP caching by default
+- ![API] Change the `Persistence` and `FileFormat` SPIs to support data export (breaking): `FileFormat` requires `isParsingSupported`, `isFormattingSupported` and `getMediaType`, `Persistence#getFormatSupportedTypes` is replaced by `getFormatInfos`, `Persistence#getFormat` takes per-call properties and `Persistence#getDataFormat` is added
 
 ### Fixed
 

@@ -10,14 +10,13 @@ This is a good fit for cron jobs, CI pipelines, and small automation tasks that 
 
 {{< tab "CLI" >}}
 
-If `sdmx-dl` is on your `PATH`, a script can call it directly and pipe its CSV output to a CSV-aware tool such as [Miller](https://miller.readthedocs.io/):
+If `sdmx-dl` is on your `PATH`, a script can call it directly to produce CSV:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 
-sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 \
-  | mlr --icsv --opprint cut -o -f Series,ObsPeriod,ObsValue
+sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12
 ```
 
 To download several series into files, loop over their keys:
@@ -37,17 +36,16 @@ done
 
 {{< tab "REST" >}}
 
-If the web service is running, a script can query it with `curl` and reshape the JSON with [jq](https://jqlang.org/) (see the [response format]({{< relref "/ws#response-format" >}})):
+If the web service is running, a script can download the same CSV with `curl`, without any JSON transformation:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "Series,ObsPeriod,ObsValue"
-curl -fsS -G "http://localhost:4559/sdmx-dl/v2/ECB/EXR/data" \
+curl -fsS -G "http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export" \
+  --data-urlencode "format=csv" \
   --data-urlencode "key=M.CHF.EUR.SP00.A" \
-  --data-urlencode "lastN=12" \
-  | jq -r '.data[] | .key as $key | .obs[] | [$key, (.period | split("/")[0]), .value] | @csv'
+  --data-urlencode "lastN=12"
 ```
 {{< /tab >}}
 
@@ -68,7 +66,7 @@ sdmx-dl script data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -t bash/rest
 - The CLI's CSV output quotes fields that contain commas (e.g. `ObsAttributes`), so prefer a CSV-aware tool (`mlr`, `xsv`, `csvkit`, …) over `cut` or `awk` to select columns.
 - Without installation, replace `sdmx-dl` with `jbang sdmx-dl@nbbrd` (see [Installation]({{< relref "/cli/installation" >}})).
 - To run a script on a schedule, add it to your crontab (`crontab -e`), e.g. every Monday at 6am: `0 6 * * 1 /path/to/fetch-ecb.sh >> /path/to/fetch-ecb.log 2>&1`.
-- `curl -f` makes HTTP errors (e.g. an unknown source) fail the script instead of passing an error body to `jq`.
+- `curl -f` makes HTTP errors (e.g. an unknown source) fail the script instead of printing an error body as CSV.
 
 ## Related features
 

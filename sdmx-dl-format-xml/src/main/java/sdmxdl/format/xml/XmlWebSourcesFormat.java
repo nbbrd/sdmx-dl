@@ -41,6 +41,7 @@ final class XmlWebSourcesFormat implements FileFormat<WebSources> {
     private final FileFormat<WebSources> support = FileFormatSupport.builder(WebSources.class)
             .parser(Stax.StreamParser.valueOf(XmlWebSourcesFormat::parseXml))
             .formatter(Stax.StreamFormatter.of(XmlWebSourcesFormat::formatXml))
+            .mediaType("application/xml")
             .extension(".xml")
             .build();
 

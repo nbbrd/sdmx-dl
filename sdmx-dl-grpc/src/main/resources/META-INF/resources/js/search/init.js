@@ -107,6 +107,7 @@ function initSearchPage() {
 
     updateCompareBadge();
     renderHome();
+    loadSeriesExportFormats();
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

@@ -354,6 +354,77 @@ function itemsOf(result) {
     return (result && result.items) || [];
 }
 
+let exportFormatsPromise = null;
+
+/**
+ * Load the data export formats of the server, once
+ * @returns {Promise<Array>} - Formats made of 'format', 'mediaType', 'fileExtension' and 'properties'; empty on error
+ */
+function loadExportFormats() {
+    if (!exportFormatsPromise) {
+        exportFormatsPromise = getJSON(apiUrl(['export', 'formats']))
+            .then(itemsOf)
+            .catch(error => {
+                console.error('Failed to load export formats:', error);
+                return [];
+            });
+    }
+    return exportFormatsPromise;
+}
+
+/**
+ * Build the URL exporting a data set in a format
+ * @param {string} source - Source id
+ * @param {string} flow - Flow reference
+ * @param {Object} query - Data query parameters (key, database, start, end, firstN, lastN, detail, ...)
+ * @param {string} format - Export format id
+ * @returns {string} - Absolute URL
+ */
+function exportDataUrl(source, flow, query, format) {
+    return apiUrl([source, flow], { ...query, format }, '/data:export');
+}
+
+/**
+ * Download a file served by the REST API, notifying errors instead of saving them
+ * @param {string} url - Absolute URL
+ * @returns {Promise<void>}
+ */
+async function downloadFromApi(url) {
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            const problem = await response.json().catch(() => ({}));
+            throw new Error(problem.detail || problem.title || `HTTP ${response.status}: ${response.statusText}`);
+        }
+        const match = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') || '');
+        const href = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = match ? match[1] : '';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 0);
+    } catch (error) {
+        notify('Download failed: ' + error.message, 'danger');
+    }
+}
+
+/**
+ * Render the dropdown items of the export formats
+ * @param {Array} formats - Export formats
+ * @param {string} onclickTemplate - JS call receiving the format id as argument, e.g. 'downloadDataExport'
+ * @returns {string} - HTML of the items
+ */
+function exportFormatItems(formats, onclickTemplate) {
+    return formats.map(format => {
+        const id = escapeHtml(format.format);
+        const extension = format.fileExtension ? ` <span class="text-body-secondary small">.${escapeHtml(format.fileExtension)}</span>` : '';
+        return `<li><a class="dropdown-item export-item" href="#" data-format="${id}" title="${escapeHtml(format.mediaType || '')}"`
+            + ` onclick="event.preventDefault(); ${onclickTemplate}(${jsArg(format.format)})">${icon('file-earmark-arrow-down')} ${id.toUpperCase()}${extension}</a></li>`;
+    }).join('');
+}
+
 /**
  * Convert the code items of a REST v2 codes response to a map
  * @param {Object} result - Response with 'items' made of 'id' and optional 'name'

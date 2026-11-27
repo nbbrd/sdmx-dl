@@ -81,7 +81,7 @@ public class PowerQueryScripts {
                         .map(entry -> toIdentifier(entry.getKey()) + " = "
                                 + quote(entry.getValue().toString()))
                         .collect(Collectors.joining(", ", "[", "]")));
-        scope.put("dataSet", call.getShape() == RestCall.Shape.DATA_SET);
+        scope.put("dataSet", call.getShape() == RestCall.Shape.CSV);
         scope.put("list", call.getShape() == RestCall.Shape.LIST);
         scope.put(
                 "fieldNames",

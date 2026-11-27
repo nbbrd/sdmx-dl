@@ -16,28 +16,20 @@
  */
 package sdmxdl.cli;
 
-import static internal.sdmxdl.cli.ext.CsvUtil.DEFAULT_MAP_FORMATTER;
-import static java.util.stream.Collectors.toList;
-import static sdmxdl.format.csv.SdmxCsvFields.*;
+import static java.util.Collections.singletonMap;
+import static sdmxdl.format.csv.CsvPersistence.IGNORE_HEADER_PROPERTY;
 
+import internal.sdmxdl.cli.ExportFormatOptions;
 import internal.sdmxdl.cli.SeriesPagingOptions;
 import internal.sdmxdl.cli.WebFilterOptions;
-import internal.sdmxdl.cli.WebFlowOptions;
 import internal.sdmxdl.cli.WebKeyOptions;
-import internal.sdmxdl.cli.ext.CsvUtil;
-import internal.sdmxdl.cli.ext.IsoObsFormatOptions;
 import internal.sdmxdl.cli.ext.RFC4180OutputOptions;
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.util.Arrays;
+import java.io.Writer;
 import java.util.concurrent.Callable;
-import nbbrd.console.picocli.text.ObsFormat;
-import nbbrd.io.text.Formatter;
-import nbbrd.picocsv.Csv;
 import picocli.CommandLine;
 import sdmxdl.*;
-import sdmxdl.format.csv.SdmxCsvFieldWriter;
-import sdmxdl.format.csv.SdmxPicocsvFormatter;
+import sdmxdl.format.csv.CsvPersistence;
+import sdmxdl.web.SdmxWebManager;
 
 /**
  * @author Philippe Charles
@@ -56,60 +48,37 @@ public final class FetchDataCommand implements Callable<Void> {
     private final RFC4180OutputOptions csv = new RFC4180OutputOptions();
 
     @CommandLine.Mixin
-    private final IsoObsFormatOptions format = new IsoObsFormatOptions();
+    private final SeriesPagingOptions paging = new SeriesPagingOptions();
 
     @CommandLine.Mixin
-    private final SeriesPagingOptions paging = new SeriesPagingOptions();
+    private final ExportFormatOptions export = new ExportFormatOptions();
 
     @CommandLine.Spec
     private CommandLine.Model.CommandSpec spec;
 
     @Override
     public Void call() throws Exception {
-        Provider<?> provider = web.loadManager().usingName(web.getSource());
-        Structure dsd = provider.getMeta(MetaRequest.builder()
-                        .database(web.getDatabase())
-                        .flow(web.getFlow())
-                        .languages(web.getLangs())
-                        .build())
-                .getStructure();
+        SdmxWebManager manager = web.loadManager();
+        Provider<?> provider = manager.usingName(web.getSource());
+        MetaSet meta = provider.getMeta(MetaRequest.builder()
+                .database(web.getDatabase())
+                .flow(web.getFlow())
+                .languages(web.getLangs())
+                .build());
         DataSet dataSet = provider.getData(getRequest());
-        CsvUtil.write(csv, this::writeHead, w -> writeBody(w, dsd, getSorted(dataSet)));
+        if (export.isExporting()) {
+            export.export(csv, manager, meta, dataSet.sortedByKey());
+        } else {
+            boolean ignoreHeader = csv.isAppending();
+            try (Writer output = csv.newCharWriter()) {
+                new CsvPersistence()
+                        .getDataFormatter(
+                                meta, singletonMap(IGNORE_HEADER_PROPERTY.getKey(), Boolean.toString(ignoreHeader)))
+                        .formatWriter(dataSet, output);
+            }
+        }
         paging.reportTotal(spec, dataSet);
         return null;
-    }
-
-    private void writeHead(Csv.Writer w) throws IOException {
-        w.writeField("Series");
-        w.writeField("ObsAttributes");
-        w.writeField("ObsPeriod");
-        w.writeField("ObsValue");
-        w.writeEndOfLine();
-    }
-
-    private void writeBody(Csv.Writer w, Structure dsd, DataSet dataSet) throws IOException {
-        getBodyFormatter(dsd, format).getFormatter(dsd).formatCsv(dataSet, w);
-    }
-
-    private static SdmxPicocsvFormatter getBodyFormatter(Structure dsd, ObsFormat format) {
-        return SdmxPicocsvFormatter.builder()
-                .ignoreHeader(true)
-                .fields(Arrays.asList(SERIESKEY, ATTRIBUTES, TIME_DIMENSION, OBS_VALUE))
-                .customFactory(
-                        ATTRIBUTES,
-                        dataSet -> SdmxCsvFieldWriter.onCompactObsAttributes(ATTRIBUTES, DEFAULT_MAP_FORMATTER))
-                .customFactory(
-                        TIME_DIMENSION, dataSet -> SdmxCsvFieldWriter.onTimeDimension(dsd, getPeriodFormat(format)))
-                .customFactory(OBS_VALUE, dataSet -> SdmxCsvFieldWriter.onObsValue(OBS_VALUE, getValueFormat(format)))
-                .build();
-    }
-
-    private static Formatter<Number> getValueFormat(ObsFormat format) {
-        return Formatter.onNumberFormat(format.newNumberFormat());
-    }
-
-    private static Formatter<LocalDateTime> getPeriodFormat(ObsFormat format) {
-        return Formatter.onDateTimeFormatter(format.newDateTimeFormatter(true));
     }
 
     private DataRequest getRequest() {
@@ -123,13 +92,6 @@ public final class FetchDataCommand implements Callable<Void> {
                 .endPeriodOf(filter.getEndPeriod())
                 .firstNObservations(filter.getFirstNObservations())
                 .lastNObservations(filter.getLastNObservations())
-                .build();
-    }
-
-    private static DataSet getSorted(DataSet dataSet) {
-        return dataSet.toBuilder()
-                .clearData()
-                .data(dataSet.stream().sorted(WebFlowOptions.SERIES_BY_KEY).collect(toList()))
                 .build();
     }
 }

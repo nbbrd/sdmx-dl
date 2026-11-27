@@ -14,12 +14,13 @@ Every integration below relies on one of three approaches:
 | Approach                                          | What you need                                                                | Output                       | Best for                                                                                          |
 |---------------------------------------------------|------------------------------------------------------------------------------|------------------------------|---------------------------------------------------------------------------------------------------|
 | **Call the [CLI]({{< relref "/cli" >}})**          | `sdmx-dl` [installed]({{< relref "/cli/installation" >}}) on the machine running the script | CSV (file or standard output) | Scripts and scheduled jobs on a single machine; reusing commands you already run by hand.         |
-| **Query the [web service]({{< relref "/ws" >}})**  | A running sdmx-dl service (local or remote) and an HTTP client               | [JSON]({{< relref "/ws#response-format" >}}) | Tools that speak HTTP (Excel, R, Python); sharing one service and its cache between users or processes. |
+| **Query the [web service]({{< relref "/ws" >}})**  | A running sdmx-dl service (local or remote) and an HTTP client               | [JSON or CSV export]({{< relref "/ws#response-format" >}}) | Tools that speak HTTP (Excel, R, Python); sharing one service and its cache between users or processes. |
 | **Use the [Java library]({{< relref "/api" >}})**  | Java, plus a build tool or [jbang](https://www.jbang.dev/)                    | Java objects                 | Full control and custom logic in Java, without spawning processes or running a service.          |
 
 ## Integrations
 
-Every page uses the same running example: the last 12 monthly CHF/EUR exchange rates from the ECB (`ECB`, `EXR`, `M.CHF.EUR.SP00.A`), ending as a table with `Series`, `ObsPeriod`, and `ObsValue` columns.
+Every page uses the same running example: the last 12 monthly CHF/EUR exchange rates from the ECB (`ECB`, `EXR`, `M.CHF.EUR.SP00.A`).
+CLI and REST CSV exports contain `Series`, `ObsAttributes`, `ObsPeriod`, and `ObsValue` columns.
 You don't have to adapt these examples by hand: sdmx-dl can [generate them]({{< relref "/integration/generate-scripts" >}}) for your own request.
 
 ### Scripting the CLI

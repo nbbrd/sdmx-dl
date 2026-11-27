@@ -13,8 +13,14 @@ import static tests.sdmxdl.api.RepoSamples.*;
 
 import _test.sdmxdl.CustomException;
 import _test.sdmxdl.TestConnection;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -26,9 +32,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import sdmxdl.ext.FileFormat;
+import sdmxdl.ext.FileFormatInfo;
+import sdmxdl.ext.Persistence;
 import sdmxdl.web.HttpStatusException;
 import sdmxdl.web.WebSource;
 
@@ -709,6 +721,76 @@ public class ProviderTest {
                         DataRequest.builder().flow(FLOW_REF).seriesLimit(0).build()));
     }
 
+    @Test
+    public void testExportData(@TempDir Path tmp) throws IOException {
+        FileFormatInfo info = exportInfoOf(".txt", true);
+        Provider<WebSource> provider = providerOf(
+                TestConnection.TEST_VALID,
+                Arrays.asList(
+                        new ExportPersistence("DATA", null),
+                        new ExportPersistence("DATA", exportInfoOf(".in", false)),
+                        new ExportPersistence("DATA", info),
+                        new ExportPersistence("DATA", exportInfoOf(".later", true))));
+        DataRequest request = DataRequest.builder().flow(FLOW_REF).build();
+        String expected = "DATA:" + META_SET.getFlow().getRef() + ":{}:"
+                + DATA_SET.getData().size() + ":"
+                + DATA_SET.stream()
+                        .map(series -> series.getKey().toString())
+                        .sorted()
+                        .collect(Collectors.joining(","));
+
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        assertThat(provider.exportData(request, "data", stream)).isEqualTo(info);
+        assertThat(stream.toString("UTF-8")).isEqualTo(expected);
+
+        Path file = tmp.resolve("data.txt");
+        assertThat(provider.exportData(request, "Data", file)).isEqualTo(info);
+        assertThat(new String(Files.readAllBytes(file), StandardCharsets.UTF_8)).isEqualTo(expected);
+
+        ByteArrayOutputStream withProperties = new ByteArrayOutputStream();
+        provider.exportData(request, "DATA", Collections.singletonMap("k", "v"), withProperties);
+        assertThat(withProperties.toString("UTF-8")).contains(":{k=v}:");
+    }
+
+    @Test
+    public void testExportDataSortsSeries() throws IOException {
+        List<Series> reversed = new ArrayList<>(DATA_SET.getData());
+        reversed.sort(Comparator.comparing((Series series) -> series.getKey().toString())
+                .reversed());
+        Provider<WebSource> provider = providerOf(
+                new ForwardingConnection() {
+                    @Override
+                    public @NonNull DataSet getData(
+                            @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) {
+                        return DATA_SET.toBuilder().clearData().data(reversed).build();
+                    }
+                },
+                Collections.singletonList(new ExportPersistence("DATA", exportInfoOf(".txt", true))));
+        DataRequest request = DataRequest.builder().flow(FLOW_REF).build();
+        String sortedKeys = reversed.stream()
+                .map(series -> series.getKey().toString())
+                .sorted()
+                .collect(Collectors.joining(","));
+
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        provider.exportData(request, "data", stream);
+        assertThat(stream.toString("UTF-8")).endsWith(":" + sortedKeys);
+    }
+
+    @Test
+    public void testExportDataWithUnknownFormat() {
+        Provider<WebSource> provider = providerOf(
+                TestConnection.TEST_VALID,
+                Arrays.asList(
+                        new ExportPersistence("READ_ONLY", exportInfoOf(".in", false)),
+                        new ExportPersistence("DATA", exportInfoOf(".txt", true))));
+        DataRequest request = DataRequest.builder().flow(FLOW_REF).build();
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> provider.exportData(request, "read_only", new ByteArrayOutputStream()))
+                .withMessage("Unknown export format: 'read_only', expecting one of [data]");
+    }
+
     private static Provider<WebSource> validProvider() {
         return new Provider<>(SdmxManagerTest.validManager(), BASIC_SOURCE);
     }
@@ -747,6 +829,10 @@ public class ProviderTest {
     }
 
     private static Provider<WebSource> providerOf(Connection connection) {
+        return providerOf(connection, Collections.emptyList());
+    }
+
+    private static Provider<WebSource> providerOf(Connection connection, List<Persistence> persistences) {
         SdmxManager<WebSource> manager = new SdmxManager<WebSource>() {
             @Override
             public @NonNull Connection getConnection(@NonNull WebSource source, @NonNull Languages languages) {
@@ -762,8 +848,75 @@ public class ProviderTest {
             public Function<? super WebSource, ErrorListener> getOnError() {
                 return null;
             }
+
+            @Override
+            public @NonNull List<Persistence> getPersistences() {
+                return persistences;
+            }
         };
         return new Provider<>(manager, BASIC_SOURCE);
+    }
+
+    private static FileFormatInfo exportInfoOf(String fileExtension, boolean formattingSupported) {
+        return FileFormatInfo.builder()
+                .mediaType("text/plain")
+                .fileExtension(fileExtension)
+                .parsingSupported(false)
+                .formattingSupported(formattingSupported)
+                .build();
+    }
+
+    @lombok.RequiredArgsConstructor
+    private static final class ExportPersistence implements Persistence {
+
+        private final String id;
+        private final @Nullable FileFormatInfo info;
+
+        @lombok.experimental.Delegate
+        private final Persistence delegate = Persistence.noOp();
+
+        @Override
+        public @NonNull String getPersistenceId() {
+            return id;
+        }
+
+        @Override
+        public @NonNull Map<Class<? extends HasPersistence>, FileFormatInfo> getFormatInfos() {
+            return info != null ? Collections.singletonMap(DataSet.class, info) : Collections.emptyMap();
+        }
+
+        @Override
+        public @NonNull FileFormat<DataSet> getDataFormat(
+                @NonNull MetaSet meta, @NonNull Map<String, String> properties) {
+            return new ExportFormat(id + ":" + meta.getFlow().getRef() + ":" + properties);
+        }
+    }
+
+    @lombok.RequiredArgsConstructor
+    private static final class ExportFormat implements FileFormat<DataSet> {
+
+        private final String prefix;
+
+        @lombok.experimental.Delegate
+        private final FileFormat<DataSet> delegate = FileFormat.noOp();
+
+        @Override
+        public void formatPath(@NonNull DataSet value, @NonNull Path target) throws IOException {
+            Files.write(target, toBytes(value));
+        }
+
+        @Override
+        public void formatStream(@NonNull DataSet value, @NonNull OutputStream resource) throws IOException {
+            resource.write(toBytes(value));
+        }
+
+        private byte[] toBytes(DataSet value) {
+            return (prefix + ":" + value.getData().size() + ":"
+                            + value.stream()
+                                    .map(series -> series.getKey().toString())
+                                    .collect(Collectors.joining(",")))
+                    .getBytes(StandardCharsets.UTF_8);
+        }
     }
 
     /**

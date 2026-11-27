@@ -37,15 +37,15 @@ public class PowerShellScripts {
             @NonNull ScriptOptions options,
             Script.@NonNull Builder result) {
         CliCall call = CliCalls.of(source, request);
+        List<String> commandLine = toCommandLine(options, call);
+        if (options.getOutputFile() != null) {
+            commandLine.add("-o");
+            commandLine.add(options.getOutputFile());
+        }
         Map<String, Object> scope = newScope(call.getWarnings(), options);
         scope.put(
                 "command",
-                toCommandLine(options, call).stream()
-                        .map(PowerShellScripts::quoteWord)
-                        .collect(Collectors.joining(" ")));
-        scope.put(
-                "columns",
-                call.getColumns().stream().map(PowerShellScripts::quoteWord).collect(Collectors.joining(", ")));
+                commandLine.stream().map(PowerShellScripts::quoteWord).collect(Collectors.joining(" ")));
         result.content(ScriptTemplates.render(CLI_TEMPLATE, scope)).warnings(call.getWarnings());
     }
 
@@ -63,7 +63,11 @@ public class PowerShellScripts {
                 call.getParameters().entrySet().stream()
                         .map(entry -> toKey(entry.getKey()) + " = " + toLiteral(entry.getValue()))
                         .collect(Collectors.joining("; ", "@{ ", " }")));
-        scope.put("dataSet", call.getShape() == RestCall.Shape.DATA_SET);
+        scope.put("dataSet", call.getShape() == RestCall.Shape.CSV);
+        String outputFile = options.getOutputFile();
+        scope.put(
+                "webOutput",
+                outputFile != null ? "-OutFile " + quote(outputFile) : "| Select-Object -ExpandProperty Content");
         scope.put("list", call.getShape() == RestCall.Shape.LIST);
         scope.put(
                 "fields",

@@ -93,6 +93,21 @@ public final class KryoFileFormat<T extends HasPersistence> implements FileForma
     }
 
     @Override
+    public boolean isParsingSupported() {
+        return true;
+    }
+
+    @Override
+    public boolean isFormattingSupported() {
+        return true;
+    }
+
+    @Override
+    public @NonNull String getMediaType() {
+        return "application/x-kryo";
+    }
+
+    @Override
     public @NonNull String getFileExtension() {
         return ".kryo";
     }

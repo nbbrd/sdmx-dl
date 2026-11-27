@@ -36,22 +36,12 @@ public class PythonCliScriptGeneratorTest {
         assertThat(script.getFileExtension()).isEqualTo("py");
         assertThat(script.getWarnings()).isEmpty();
         assertThat(script.getContent())
-                .isEqualTo("import contextlib\n"
-                        + "import csv\n"
-                        + "import io\n"
-                        + "import subprocess\n"
-                        + "import sys\n"
+                .isEqualTo("import subprocess\n"
                         + "\n"
-                        + "result = subprocess.run(\n"
+                        + "subprocess.run(\n"
                         + "    [\"sdmx-dl\", \"fetch\", \"data\", \"ECB\", \"EXR\", \"M.CHF.EUR.SP00.A\", \"--last-n\", \"12\"],\n"
-                        + "    capture_output=True, text=True, check=True,\n"
-                        + ")\n"
-                        + "\n"
-                        + "with contextlib.nullcontext(sys.stdout) as output:\n"
-                        + "    writer = csv.writer(output)\n"
-                        + "    writer.writerow([\"Series\", \"ObsPeriod\", \"ObsValue\"])\n"
-                        + "    for row in csv.DictReader(io.StringIO(result.stdout)):\n"
-                        + "        writer.writerow([row[\"Series\"], row[\"ObsPeriod\"], row[\"ObsValue\"]])\n");
+                        + "    check=True,\n"
+                        + ")\n");
     }
 
     @Test
@@ -77,20 +67,12 @@ public class PythonCliScriptGeneratorTest {
         assertThat(script.getContent())
                 .isEqualTo("# Warning: Detail 'DATA_ONLY' is not supported by the CLI; FULL is used instead\n"
                         + "\n"
-                        + "import csv\n"
-                        + "import io\n"
                         + "import subprocess\n"
                         + "\n"
-                        + "result = subprocess.run(\n"
-                        + "    [\"java\", \"-jar\", \"C:\\\\tools\\\\sdmx-dl-cli-bin.jar\", \"fetch\", \"data\", \"ECB\", \"ECB,EXR,1.0\", \"all\", \"-d\", \"db\", \"-l\", \"fr\", \"--start\", \"2020-02\", \"--end\", \"2021\", \"--first-n\", \"3\"],\n"
-                        + "    capture_output=True, text=True, check=True,\n"
-                        + ")\n"
-                        + "\n"
-                        + "with open(\"out\\\\ecb.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as output:\n"
-                        + "    writer = csv.writer(output)\n"
-                        + "    writer.writerow([\"Series\", \"ObsPeriod\", \"ObsValue\"])\n"
-                        + "    for row in csv.DictReader(io.StringIO(result.stdout)):\n"
-                        + "        writer.writerow([row[\"Series\"], row[\"ObsPeriod\"], row[\"ObsValue\"]])\n");
+                        + "subprocess.run(\n"
+                        + "    [\"java\", \"-jar\", \"C:\\\\tools\\\\sdmx-dl-cli-bin.jar\", \"fetch\", \"data\", \"ECB\", \"ECB,EXR,1.0\", \"all\", \"-d\", \"db\", \"-l\", \"fr\", \"--start\", \"2020-02\", \"--end\", \"2021\", \"--first-n\", \"3\", \"-o\", \"out\\\\ecb.csv\"],\n"
+                        + "    check=True,\n"
+                        + ")\n");
     }
 
     @Test
@@ -122,8 +104,7 @@ public class PythonCliScriptGeneratorTest {
         assertThat(script.getContent())
                 .contains(
                         "    [\"sdmx-dl\", \"list\", \"flows\", \"ECB\", \"-q\", \"exchange \\\"rates\\\"\", \"-m\", \"5\", \"--plain-text\", \"--truncate\", \"80\"],\n")
-                .contains("    writer.writerow([\"Ref\", \"Name\", \"Description\"])\n")
-                .contains("        writer.writerow([row[\"Ref\"], row[\"Name\"], row[\"Description\"]])\n");
+                .doesNotContain("csv", "capture_output");
     }
 
     @Test

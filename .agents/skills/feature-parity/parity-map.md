@@ -52,6 +52,8 @@ Rule of thumb: only mark something n/a or waived when it is a deliberate design 
 | listScriptTargets   | getTargets               | script targets    |      |                   |        |
 | generateDataScript  | generate + getData       | script data       |      |                   |        |
 | generateFlowsScript | generate + listFlows     | script flows      |      |                   |        |
+| listExportFormats   | getPersistences + getFormatInfos | list formats | | | n/a: binary files are not useful to LLMs |
+| exportData          | getDataFormat + getData  | fetch data --format |    |                   | n/a: binary files are not useful to LLMs |
 
 ## Parameters
 

@@ -28,6 +28,7 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -36,6 +37,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import nbbrd.io.function.IOSupplier;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -46,6 +48,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 import sdmxdl.*;
+import sdmxdl.ext.FileFormatInfo;
 import sdmxdl.format.protobuf.*;
 import sdmxdl.format.protobuf.web.HealthReportDto;
 import sdmxdl.grpc.ProtoGrpc;
@@ -485,6 +488,74 @@ public class SdmxdlRestService2 {
         List<HealthCheck> list = parseChecks(checks);
         return ProtoWeb.fromHealthReport(
                 manager.checkHealth(source, list.isEmpty() ? WebHealthRequest.DEFAULT_CHECKS : EnumSet.copyOf(list)));
+    }
+
+    @GET
+    @Path("/export/formats")
+    public ListExportFormatsResponseDto listExportFormats() {
+        return ProtoExport.toExportFormatsResponse(manager.getExportPersistences());
+    }
+
+    @GET
+    @Path("/{source}/{flow}/data:export")
+    @Produces(MediaType.WILDCARD)
+    @APIResponse(
+            responseCode = "200",
+            description = "The data set as a downloadable file, in the requested export format",
+            content =
+                    @Content(
+                            mediaType = MediaType.WILDCARD,
+                            schema = @Schema(type = SchemaType.STRING, format = "binary")))
+    public Response exportData(
+            @PathParam("source") String source,
+            @PathParam("flow") String flow,
+            @QueryParam("key") @DefaultValue("all") String key,
+            @QueryParam("database") @DefaultValue(NO_DATABASE_KEYWORD) String database,
+            @QueryParam("languages") @DefaultValue(ANY_KEYWORD) String languages,
+            @QueryParam("start") String start,
+            @QueryParam("end") String end,
+            @QueryParam("firstN") Integer firstN,
+            @QueryParam("lastN") Integer lastN,
+            @QueryParam("seriesOffset") Integer seriesOffset,
+            @QueryParam("seriesLimit") Integer seriesLimit,
+            @QueryParam("detail") @DefaultValue("FULL") Detail detail,
+            @QueryParam("format")
+                    @DefaultValue(ProtoExport.DEFAULT_FORMAT)
+                    @Parameter(description = "Export format, as listed by /export/formats (case-insensitive)")
+                    String format,
+            @QueryParam("property") @Parameter(description = "Format-specific property, as <name>=<value>; repeatable")
+                    List<String> properties)
+            throws IOException {
+        // errors before streaming (unknown format or source, invalid request) are returned as problem details
+        Provider<WebSource> provider = manager.usingName(source);
+        FileFormatInfo info = ProtoExport.getExportInfo(manager, format);
+        DataRequest request = DataRequest.builder()
+                .flowOf(flow)
+                .keyOf(key)
+                .databaseOf(database)
+                .languagesOf(languages)
+                .startPeriodOf(start)
+                .endPeriodOf(end)
+                .firstNObservations(firstN)
+                .lastNObservations(lastN)
+                .seriesOffset(seriesOffset != null ? seriesOffset : 0)
+                .seriesLimit(seriesLimit)
+                .detail(detail)
+                .build();
+        Map<String, String> props = ProtoScript.parseProperties(properties);
+        StreamingOutput content = output -> provider.exportData(request, format, props, output);
+        MediaType contentType = MediaType.valueOf(info.getMediaType());
+        if ("text".equals(contentType.getType())) {
+            contentType = contentType.withCharset(StandardCharsets.UTF_8.name());
+        }
+        return Response.ok(content, contentType)
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\""
+                                + toFileName(
+                                        source + "_" + flow + "_data", ProtoExport.stripDot(info.getFileExtension()))
+                                + "\"")
+                .build();
     }
 
     @GET

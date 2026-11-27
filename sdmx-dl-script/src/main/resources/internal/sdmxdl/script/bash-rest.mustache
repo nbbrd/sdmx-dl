@@ -8,7 +8,9 @@ set -euo pipefail
 exec > {{outputFile}}
 {{/hasOutputFile}}
 
+{{#list}}
 echo {{header}}
+{{/list}}
 curl -fsS -G {{url}}{{#parameters}} \
-  --data-urlencode {{.}}{{/parameters}} \
-  | jq -r {{filter}}
+  --data-urlencode {{.}}{{/parameters}}{{#list}} \
+  | jq -r {{filter}}{{/list}}

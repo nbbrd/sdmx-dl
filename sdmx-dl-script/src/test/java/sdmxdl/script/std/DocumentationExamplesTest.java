@@ -28,32 +28,25 @@ public class DocumentationExamplesTest {
                 .isEqualTo("#!/usr/bin/env bash\n"
                         + "set -euo pipefail\n"
                         + "\n"
-                        + "sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 \\\n"
-                        + "  | mlr --icsv --ocsv cut -o -f Series,ObsPeriod,ObsValue\n");
+                        + "sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12\n");
     }
 
     @Test
     public void testBashCliFlows() {
         assertThat(generate("bash/cli", FlowsRequest.DEFAULT))
-                .isEqualTo("#!/usr/bin/env bash\n"
-                        + "set -euo pipefail\n"
-                        + "\n"
-                        + "sdmx-dl list flows ECB \\\n"
-                        + "  | mlr --icsv --ocsv cut -o -f Ref,Name,Description\n");
+                .isEqualTo("#!/usr/bin/env bash\n" + "set -euo pipefail\n" + "\n" + "sdmx-dl list flows ECB\n");
     }
 
     @Test
     public void testBashRestData() {
         assertThat(generate("bash/rest", DATA))
-                .isEqualTo(
-                        "#!/usr/bin/env bash\n"
-                                + "set -euo pipefail\n"
-                                + "\n"
-                                + "echo Series,ObsPeriod,ObsValue\n"
-                                + "curl -fsS -G http://localhost:4559/sdmx-dl/v2/ECB/EXR/data \\\n"
-                                + "  --data-urlencode key=M.CHF.EUR.SP00.A \\\n"
-                                + "  --data-urlencode lastN=12 \\\n"
-                                + "  | jq -r '(.data // [])[] | .key as $key | (.obs // [])[] | [$key, (.period | split(\"/\")[0]), (.value // 0)] | @csv'\n");
+                .isEqualTo("#!/usr/bin/env bash\n"
+                        + "set -euo pipefail\n"
+                        + "\n"
+                        + "curl -fsS -G http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export \\\n"
+                        + "  --data-urlencode format=csv \\\n"
+                        + "  --data-urlencode key=M.CHF.EUR.SP00.A \\\n"
+                        + "  --data-urlencode lastN=12\n");
     }
 
     @Test
@@ -99,31 +92,19 @@ public class DocumentationExamplesTest {
                         + "//JAVA 25+\n"
                         + "//DEPS com.github.nbbrd.sdmx-dl:sdmx-dl-standalone:" + About.VERSION + "\n"
                         + "\n"
-                        + "import java.io.PrintWriter;\n"
                         + "import sdmxdl.DataRequest;\n"
                         + "import sdmxdl.web.SdmxWebManager;\n"
                         + "\n"
                         + "void main() throws Exception {\n"
-                        + "    var result = SdmxWebManager.ofServiceLoader()\n"
+                        + "    var request = DataRequest.builder()\n"
+                        + "        .flowOf(\"EXR\")\n"
+                        + "        .keyOf(\"M.CHF.EUR.SP00.A\")\n"
+                        + "        .lastNObservations(12)\n"
+                        + "        .build();\n"
+                        + "\n"
+                        + "    SdmxWebManager.ofServiceLoader()\n"
                         + "        .usingName(\"ECB\")\n"
-                        + "        .getData(DataRequest.builder()\n"
-                        + "            .flowOf(\"EXR\")\n"
-                        + "            .keyOf(\"M.CHF.EUR.SP00.A\")\n"
-                        + "            .lastNObservations(12)\n"
-                        + "            .build());\n"
-                        + "\n"
-                        + "    try (var out = new PrintWriter(System.out)) {\n"
-                        + "        out.println(\"Series,ObsPeriod,ObsValue\");\n"
-                        + "        result.forEach(series -> series.getObs().forEach(obs ->\n"
-                        + "            out.println(csv(series.getKey()) + \",\" + csv(obs.getPeriod().getStart()) + \",\" + csv(obs.getValue()))));\n"
-                        + "    }\n"
-                        + "}\n"
-                        + "\n"
-                        + "String csv(Object value) {\n"
-                        + "    var text = value == null ? \"\" : value.toString();\n"
-                        + "    return text.contains(\",\") || text.contains(\"\\\"\") || text.contains(\"\\n\") || text.contains(\"\\r\")\n"
-                        + "        ? \"\\\"\" + text.replace(\"\\\"\", \"\\\"\\\"\") + \"\\\"\"\n"
-                        + "        : text;\n"
+                        + "        .exportData(request, \"csv\", System.out);\n"
                         + "}\n");
     }
 
@@ -172,7 +153,7 @@ public class DocumentationExamplesTest {
                         + "\n"
                         + "subprocess.run([\"sdmx-dl\", \"fetch\", \"data\", \"ECB\", \"EXR\", \"M.CHF.EUR.SP00.A\", \"--last-n\", \"12\", \"-o\", outfile], check=True)\n"
                         + "\n"
-                        + "df = pd.read_csv(outfile)[[\"Series\", \"ObsPeriod\", \"ObsValue\"]]\n"
+                        + "df = pd.read_csv(outfile)\n"
                         + "os.unlink(outfile)\n"
                         + "df\n");
     }
@@ -191,7 +172,7 @@ public class DocumentationExamplesTest {
                         + "\n"
                         + "subprocess.run([\"sdmx-dl\", \"list\", \"flows\", \"ECB\", \"-o\", outfile], check=True)\n"
                         + "\n"
-                        + "df = pd.read_csv(outfile)[[\"Ref\", \"Name\", \"Description\"]]\n"
+                        + "df = pd.read_csv(outfile)\n"
                         + "os.unlink(outfile)\n"
                         + "df\n");
     }
@@ -199,23 +180,15 @@ public class DocumentationExamplesTest {
     @Test
     public void testJupyterRestData() {
         assertThat(generate("jupyter/rest", DATA))
-                .isEqualTo("import pandas as pd\n"
+                .isEqualTo("import io\n"
+                        + "\n"
+                        + "import pandas as pd\n"
                         + "import requests\n"
                         + "\n"
-                        + "response = requests.get(\"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data\", params={\"key\": \"M.CHF.EUR.SP00.A\", \"lastN\": 12})\n"
+                        + "response = requests.get(\"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export\", params={\"format\": \"csv\", \"key\": \"M.CHF.EUR.SP00.A\", \"lastN\": 12})\n"
                         + "response.raise_for_status()\n"
-                        + "payload = response.json()\n"
                         + "\n"
-                        + "records = []\n"
-                        + "for series in payload.get(\"data\", []):\n"
-                        + "    for obs in series.get(\"obs\", []):\n"
-                        + "        records.append({\n"
-                        + "            \"Series\": series[\"key\"],\n"
-                        + "            \"ObsPeriod\": obs[\"period\"].split(\"/\")[0],\n"
-                        + "            \"ObsValue\": obs.get(\"value\", 0.0),\n"
-                        + "        })\n"
-                        + "\n"
-                        + "df = pd.DataFrame(records, columns=[\"Series\", \"ObsPeriod\", \"ObsValue\"])\n"
+                        + "df = pd.read_csv(io.BytesIO(response.content))\n"
                         + "df\n");
     }
 
@@ -227,6 +200,7 @@ public class DocumentationExamplesTest {
                         + "\n"
                         + "response = requests.get(\"http://localhost:4559/sdmx-dl/v2/ECB/flows\")\n"
                         + "response.raise_for_status()\n"
+                        + "\n"
                         + "payload = response.json()\n"
                         + "\n"
                         + "df = pd.DataFrame([[item.get(\"ref\", \"\"), item.get(\"name\", \"\"), item.get(\"description\", \"\")] for item in payload.get(\"items\", [])], columns=[\"Ref\", \"Name\", \"Description\"])\n"
@@ -237,23 +211,20 @@ public class DocumentationExamplesTest {
     public void testPowerQueryRestData() {
         assertThat(generate("powerquery/rest", DATA))
                 .isEqualTo("let\n"
-                        + "    Source = Json.Document(\n"
+                        + "    Source = Csv.Document(\n"
                         + "        Web.Contents(\n"
                         + "            \"http://localhost:4559\",\n"
                         + "            [\n"
-                        + "                RelativePath = \"sdmx-dl/v2/ECB/EXR/data\",\n"
-                        + "                Query = [key = \"M.CHF.EUR.SP00.A\", lastN = \"12\"]\n"
+                        + "                RelativePath = \"sdmx-dl/v2/ECB/EXR/data:export\",\n"
+                        + "                Query = [format = \"csv\", key = \"M.CHF.EUR.SP00.A\", lastN = \"12\"]\n"
                         + "            ]\n"
-                        + "        )\n"
+                        + "        ),\n"
+                        + "        [Delimiter = \",\", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]\n"
                         + "    ),\n"
-                        + "    SeriesTable = Table.FromRecords(Source[data]),\n"
-                        + "    ExpandedObs = Table.ExpandListColumn(SeriesTable, \"obs\"),\n"
-                        + "    ExpandedObsRecord = Table.ExpandRecordColumn(ExpandedObs, \"obs\", {\"period\", \"value\"}, {\"ObsPeriod\", \"ObsValue\"}),\n"
-                        + "    RenamedColumns = Table.RenameColumns(ExpandedObsRecord, {{\"key\", \"Series\"}}),\n"
-                        + "    SelectedColumns = Table.SelectColumns(RenamedColumns, {\"Series\", \"ObsPeriod\", \"ObsValue\"}),\n"
-                        + "    TrimmedPeriod = Table.TransformColumns(SelectedColumns, {{\"ObsPeriod\", each Text.BeforeDelimiter(_, \"/\"), type text}})\n"
+                        + "    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),\n"
+                        + "    TypedColumns = Table.TransformColumnTypes(Headers, {{\"ObsValue\", type number}}, \"en-US\")\n"
                         + "in\n"
-                        + "    TrimmedPeriod\n");
+                        + "    TypedColumns\n");
     }
 
     @Test
@@ -277,37 +248,25 @@ public class DocumentationExamplesTest {
     @Test
     public void testPowerShellCliData() {
         assertThat(generate("powershell/cli", DATA))
-                .isEqualTo("$data = & sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 | ConvertFrom-Csv\n"
-                        + "if ($LASTEXITCODE -ne 0) { throw \"sdmx-dl failed with exit code $LASTEXITCODE\" }\n"
-                        + "\n"
-                        + "$data | Select-Object Series, ObsPeriod, ObsValue | ConvertTo-Csv -NoTypeInformation\n");
+                .isEqualTo("& sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12\n"
+                        + "if ($LASTEXITCODE -ne 0) { throw \"sdmx-dl failed with exit code $LASTEXITCODE\" }\n");
     }
 
     @Test
     public void testPowerShellCliFlows() {
         assertThat(generate("powershell/cli", FlowsRequest.DEFAULT))
-                .isEqualTo("$data = & sdmx-dl list flows ECB | ConvertFrom-Csv\n"
-                        + "if ($LASTEXITCODE -ne 0) { throw \"sdmx-dl failed with exit code $LASTEXITCODE\" }\n"
-                        + "\n"
-                        + "$data | Select-Object Ref, Name, Description | ConvertTo-Csv -NoTypeInformation\n");
+                .isEqualTo("& sdmx-dl list flows ECB\n"
+                        + "if ($LASTEXITCODE -ne 0) { throw \"sdmx-dl failed with exit code $LASTEXITCODE\" }\n");
     }
 
     @Test
     public void testPowerShellRestData() {
         assertThat(generate("powershell/rest", DATA))
-                .isEqualTo("$response = Invoke-RestMethod -Uri 'http://localhost:4559/sdmx-dl/v2/ECB/EXR/data' `\n"
-                        + "    -Body @{ key = 'M.CHF.EUR.SP00.A'; lastN = 12 }\n"
-                        + "\n"
-                        + "$response.data | ForEach-Object {\n"
-                        + "    $series = $_\n"
-                        + "    $series.obs | ForEach-Object {\n"
-                        + "        [pscustomobject]@{\n"
-                        + "            Series    = $series.key\n"
-                        + "            ObsPeriod = ($_.period -split '/')[0]\n"
-                        + "            ObsValue  = if ($null -eq $_.value) { 0.0 } else { $_.value }\n"
-                        + "        }\n"
-                        + "    }\n"
-                        + "} | ConvertTo-Csv -NoTypeInformation\n");
+                .isEqualTo(
+                        "$ErrorActionPreference = 'Stop'\n"
+                                + "\n"
+                                + "Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export' `\n"
+                                + "    -Body @{ format = 'csv'; key = 'M.CHF.EUR.SP00.A'; lastN = 12 } | Select-Object -ExpandProperty Content\n");
     }
 
     @Test
@@ -330,7 +289,7 @@ public class DocumentationExamplesTest {
                         + ")\n"
                         + "if (status != 0) stop(\"sdmx-dl failed with exit code \", status)\n"
                         + "\n"
-                        + "dat <- read.csv(outfile, check.names = FALSE)[, c(\"Series\", \"ObsPeriod\", \"ObsValue\"), drop = FALSE]\n"
+                        + "dat <- read.csv(outfile, check.names = FALSE)\n"
                         + "unlink(outfile)\n"
                         + "\n"
                         + "write.csv(dat, stdout(), row.names = FALSE)\n");
@@ -347,7 +306,7 @@ public class DocumentationExamplesTest {
                         + ")\n"
                         + "if (status != 0) stop(\"sdmx-dl failed with exit code \", status)\n"
                         + "\n"
-                        + "dat <- read.csv(outfile, check.names = FALSE)[, c(\"Ref\", \"Name\", \"Description\"), drop = FALSE]\n"
+                        + "dat <- read.csv(outfile, check.names = FALSE)\n"
                         + "unlink(outfile)\n"
                         + "\n"
                         + "write.csv(dat, stdout(), row.names = FALSE)\n");
@@ -356,23 +315,10 @@ public class DocumentationExamplesTest {
     @Test
     public void testRRestData() {
         assertThat(generate("r/rest", DATA))
-                .isEqualTo("library(jsonlite)\n"
-                        + "\n"
-                        + "or_else <- function(x, default) if (is.null(x)) default else x\n"
-                        + "\n"
-                        + "payload <- fromJSON(\"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?key=M.CHF.EUR.SP00.A&lastN=12\", simplifyDataFrame = FALSE)\n"
-                        + "\n"
-                        + "dat <- do.call(rbind, lapply(payload$data, function(series) {\n"
-                        + "  do.call(rbind, lapply(series$obs, function(obs) {\n"
-                        + "    data.frame(\n"
-                        + "      Series = series$key,\n"
-                        + "      ObsPeriod = sub(\"/.*\", \"\", obs$period),\n"
-                        + "      ObsValue = or_else(obs$value, 0)\n"
-                        + "    )\n"
-                        + "  }))\n"
-                        + "}))\n"
-                        + "\n"
-                        + "write.csv(dat, stdout(), row.names = FALSE)\n");
+                .isEqualTo(
+                        "dat <- read.csv(\"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export?format=csv&key=M.CHF.EUR.SP00.A&lastN=12\", check.names = FALSE, fileEncoding = \"UTF-8\")\n"
+                                + "\n"
+                                + "write.csv(dat, stdout(), row.names = FALSE)\n");
     }
 
     @Test

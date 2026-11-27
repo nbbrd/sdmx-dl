@@ -18,7 +18,6 @@ package sdmxdl.cli;
 
 import internal.sdmxdl.cli.SeriesPagingOptions;
 import internal.sdmxdl.cli.SortOptions;
-import internal.sdmxdl.cli.WebFlowOptions;
 import internal.sdmxdl.cli.WebKeyOptions;
 import internal.sdmxdl.cli.ext.CsvTable;
 import internal.sdmxdl.cli.ext.RFC4180OutputOptions;
@@ -55,7 +54,7 @@ public final class FetchKeysCommand implements Callable<Void> {
     @Override
     public Void call() throws Exception {
         DataSet dataSet = getDataSet();
-        getTable().write(csv, sort.applySort(dataSet.getData(), WebFlowOptions.SERIES_BY_KEY));
+        getTable().write(csv, sort.applySort(dataSet.getData(), Series.BY_KEY));
         paging.reportTotal(spec, dataSet);
         return null;
     }

@@ -17,6 +17,7 @@
 package sdmxdl;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
@@ -29,23 +30,25 @@ import java.util.SortedSet;
 @lombok.ToString(exclude = "obsList")
 public class Series {
 
-    @lombok.NonNull
-    Key key;
+    /**
+     * Compares series by the lexicographic order of their key strings.
+     */
+    public static final Comparator<Series> BY_KEY =
+            Comparator.comparing(series -> series.getKey().toString());
 
-    @lombok.NonNull
-    @lombok.Singular("meta")
+    @lombok.NonNull Key key;
+
+    @lombok.NonNull @lombok.Singular("meta")
     Map<String, String> meta;
 
     /**
      * Non-null list of observations sorted chronologically.
      */
-    @lombok.NonNull
-    @lombok.Singular("obs")
+    @lombok.NonNull @lombok.Singular("obs")
     SortedSet<Obs> obs;
 
     @lombok.Getter(lazy = true)
     List<Obs> obsList = new ArrayList<>(getObs());
 
-    public static final class Builder {
-    }
+    public static final class Builder {}
 }

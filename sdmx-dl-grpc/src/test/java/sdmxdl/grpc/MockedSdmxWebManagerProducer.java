@@ -9,6 +9,8 @@ import java.util.Base64;
 import java.util.EnumSet;
 import java.util.stream.IntStream;
 import sdmxdl.*;
+import sdmxdl.format.csv.CsvPersistence;
+import sdmxdl.format.protobuf.JsonPersistence;
 import sdmxdl.web.SdmxWebManager;
 import sdmxdl.web.WebSource;
 import tests.sdmxdl.web.IconSamples;
@@ -59,6 +61,8 @@ public class MockedSdmxWebManagerProducer {
                         .source(source("ESTAT", "Eurostat", "https://ec.europa.eu/eurostat"))
                         .source(source("BBK", "Deutsche Bundesbank", "https://www.bundesbank.de"))
                         .build())
+                .persistence(new CsvPersistence())
+                .persistence(new JsonPersistence())
                 .build();
     }
 

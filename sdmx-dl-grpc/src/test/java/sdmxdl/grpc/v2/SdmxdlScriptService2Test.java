@@ -203,7 +203,7 @@ public class SdmxdlScriptService2Test {
                 .statusCode(200)
                 .contentType(startsWith("text/x-python"))
                 .header("Content-Disposition", equalTo("attachment; filename=\"ECB_EXR_data.py\""))
-                .body(startsWith("import contextlib"));
+                .body(startsWith("import subprocess"));
     }
 
     @Test

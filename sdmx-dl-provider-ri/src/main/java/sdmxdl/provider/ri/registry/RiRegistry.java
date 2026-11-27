@@ -1,5 +1,14 @@
 package sdmxdl.provider.ri.registry;
 
+import static java.util.Collections.emptyMap;
+import static nbbrd.io.text.BaseProperty.keysOf;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Paths;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Function;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
 import nbbrd.io.text.Formatter;
@@ -9,21 +18,12 @@ import nbbrd.service.ServiceProvider;
 import org.jspecify.annotations.Nullable;
 import sdmxdl.ErrorListener;
 import sdmxdl.EventListener;
+import sdmxdl.ext.FileFormat;
 import sdmxdl.ext.Persistence;
 import sdmxdl.format.design.PropertyDefinition;
 import sdmxdl.provider.PropertiesSupport;
 import sdmxdl.web.WebSources;
 import sdmxdl.web.spi.Registry;
-
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Paths;
-import java.util.Collection;
-import java.util.List;
-import java.util.function.Function;
-
-import static java.util.Collections.emptyMap;
-import static nbbrd.io.text.BaseProperty.keysOf;
 
 @DirectImpl
 @ServiceProvider
@@ -48,11 +48,10 @@ public final class RiRegistry implements Registry {
 
     @Override
     public @NonNull WebSources getSources(
-            @NonNull List<Persistence> persistences,
-            @Nullable EventListener onEvent,
-            @Nullable ErrorListener onError) {
+            @NonNull List<Persistence> persistences, @Nullable EventListener onEvent, @Nullable ErrorListener onError) {
 
-        Function<? super String, ? extends CharSequence> properties = key -> PropertiesSupport.getProperty(emptyMap(), key);
+        Function<? super String, ? extends CharSequence> properties =
+                key -> PropertiesSupport.getProperty(emptyMap(), key);
 
         File sourcesFile = SOURCES_FILE_PROPERTY.get(properties);
         if (sourcesFile == null || sourcesFile.equals(NO_SOURCES_FILE)) {
@@ -63,11 +62,17 @@ public final class RiRegistry implements Registry {
         try {
             WebSources result = loadCustomSources(sourcesFile, persistences);
             if (onEvent != null)
-                onEvent.accept(getRegistryId(), "Using " + result.getSources().size() + " custom sources from file " + sourcesFile.toPath().toUri());
+                onEvent.accept(
+                        getRegistryId(),
+                        "Using " + result.getSources().size() + " custom sources from file "
+                                + sourcesFile.toPath().toUri());
             return result;
         } catch (IOException ex) {
             if (onError != null)
-                onError.accept(getRegistryId(), "Failed to load source file " + sourcesFile.toPath().toUri(), ex);
+                onError.accept(
+                        getRegistryId(),
+                        "Failed to load source file " + sourcesFile.toPath().toUri(),
+                        ex);
             return WebSources.EMPTY;
         }
     }
@@ -78,10 +83,10 @@ public final class RiRegistry implements Registry {
     }
 
     private static WebSources loadCustomSources(File sourcesFile, List<Persistence> persistences) throws IOException {
-        return persistences
-                .stream()
-                .filter(persistence -> persistence.getFormatSupportedTypes().contains(WebSources.class))
-                .map(persistence -> persistence.getFormat(WebSources.class))
+        return persistences.stream()
+                .filter(persistence -> persistence.getFormatInfos().containsKey(WebSources.class))
+                .map(persistence -> persistence.getFormat(WebSources.class, emptyMap()))
+                .filter(FileFormat::isParsingSupported)
                 .filter(format -> sourcesFile.toString().endsWith(format.getFileExtension()))
                 .findFirst()
                 .orElseThrow(() -> new IOException("Cannot handle source file '" + sourcesFile + "'"))

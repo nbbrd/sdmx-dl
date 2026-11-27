@@ -27,7 +27,7 @@ subprocess.run([
     '-o', outfile
 ], check=True)
 
-df = pd.read_csv(outfile)[['Series', 'ObsPeriod', 'ObsValue']]
+df = pd.read_csv(outfile)
 os.unlink(outfile)
 df
 ```
@@ -37,29 +37,22 @@ This approach is ideal when you already use the CLI interactively and want your 
 
 {{< tab "REST" >}}
 
-If the web service is running, notebooks can fetch JSON directly and reshape it (see the [response format]({{< relref "/ws#response-format" >}})):
+If the web service is running, notebooks can load its CSV export directly:
 
 ```python
+import io
 import requests
 import pandas as pd
 
-url = "http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?key=M.CHF.EUR.SP00.A&lastN=12"
-payload = requests.get(url).json()
+url = "http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export"
+response = requests.get(url, params={"format": "csv", "key": "M.CHF.EUR.SP00.A", "lastN": 12})
+response.raise_for_status()
 
-records = []
-for series in payload['data']:
-    for obs in series['obs']:
-        records.append({
-            'Series': series['key'],
-            'ObsPeriod': obs['period'].split('/')[0],
-            'ObsValue': obs['value']
-        })
-
-df = pd.DataFrame(records)
+df = pd.read_csv(io.BytesIO(response.content))
 df
 ```
 
-The same pattern works for discovery endpoints like `sources`, `flows`, or `dimensions`:
+Discovery endpoints like `sources`, `flows`, or `dimensions` still return JSON:
 
 ```python
 import requests
@@ -86,7 +79,7 @@ sdmx-dl script data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -t jupyter/rest
 
 - **Windows launcher**: On Windows, if `subprocess` cannot find `sdmx-dl`, ensure the launcher is on your `PATH`. You may need to create it first. Alternatively, use the full path to the jar or `.bat` file in the subprocess call.
 - The CLI examples produce CSV files that `pandas.read_csv(...)` can load directly.
-- The REST examples return JSON (via `requests.get(...).json()`), which you reshape with `pandas.DataFrame(...)` or list comprehension.
+- REST data exports return CSV; discovery calls return JSON, which you reshape with `pandas.DataFrame(...)` or list comprehension.
 - The CLI approach is simplest when `sdmx-dl` is already installed and available on your notebook server.
 - The REST approach is often better when the notebook server and the sdmx-dl service run on different machines, or when you want to query the service from multiple notebooks without invoking subprocess.
 - For real-time or exploratory work, combine discovery calls first (e.g. list sources, list flows, list dimensions) to interactively build your final data request before committing it to analysis code.

@@ -1,29 +1,20 @@
-package internal.sdmxdl.cli.ext;
-
-import nbbrd.console.picocli.csv.CsvOutput;
-import nbbrd.design.MightBePromoted;
-import nbbrd.io.function.IOConsumer;
-import nbbrd.io.picocsv.Picocsv;
-import nbbrd.io.text.Formatter;
-import nbbrd.picocsv.Csv;
+package sdmxdl.format.csv;
 
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.Map;
+import nbbrd.design.MightBePromoted;
+import nbbrd.io.picocsv.Picocsv;
+import nbbrd.io.text.Formatter;
+import nbbrd.picocsv.Csv;
 
 @lombok.experimental.UtilityClass
 public class CsvUtil {
 
     public static final Formatter<Iterable<String>> DEFAULT_LIST_FORMATTER = fromIterable(Formatter.onString(), ',');
 
-    public static final Formatter<Map<String, String>> DEFAULT_MAP_FORMATTER = CsvUtil.fromMap(Formatter.onString(), Formatter.onString(), ',', '=');
-
-    public static void write(CsvOutput csv, IOConsumer<Csv.Writer> head, IOConsumer<Csv.Writer> body) throws IOException {
-        try (Csv.Writer w = csv.newCsvWriter()) {
-            if (!csv.isAppending()) head.acceptWithIO(w);
-            body.acceptWithIO(w);
-        }
-    }
+    public static final Formatter<Map<String, String>> DEFAULT_MAP_FORMATTER =
+            CsvUtil.fromMap(Formatter.onString(), Formatter.onString(), ',', '=');
 
     public static <T> Formatter<Iterable<T>> fromIterable(Formatter<T> itemFormatter, char delimiter) {
         return elementsFormatter(itemFormatter)
@@ -33,9 +24,13 @@ public class CsvUtil {
                 .asFormatter();
     }
 
-    public static <K, V> Formatter<Map<K, V>> fromMap(Formatter<K> keyFormatter, Formatter<V> valueFormatter, char listDelimiter, char entryDelimiter) {
+    public static <K, V> Formatter<Map<K, V>> fromMap(
+            Formatter<K> keyFormatter, Formatter<V> valueFormatter, char listDelimiter, char entryDelimiter) {
         return mapEntriesFormatter(keyFormatter, valueFormatter)
-                .format(Csv.Format.RFC4180.toBuilder().delimiter(entryDelimiter).separator(String.valueOf(listDelimiter)).build())
+                .format(Csv.Format.RFC4180.toBuilder()
+                        .delimiter(entryDelimiter)
+                        .separator(String.valueOf(listDelimiter))
+                        .build())
                 .build()
                 .asFormatter()
                 .compose(map -> map.entrySet().iterator());
@@ -46,18 +41,22 @@ public class CsvUtil {
         return Picocsv.Formatter.builder((iterator, csv) -> formatElements(csv, iterator, element));
     }
 
-    private static <T> void formatElements(Csv.Writer csv, Iterator<T> iterator, Formatter<T> element) throws IOException {
+    private static <T> void formatElements(Csv.Writer csv, Iterator<T> iterator, Formatter<T> element)
+            throws IOException {
         while (iterator.hasNext()) {
             csv.writeField(element.format(iterator.next()));
         }
     }
 
     @MightBePromoted
-    private static <K, V> Picocsv.Formatter.Builder<Iterator<Map.Entry<K, V>>> mapEntriesFormatter(Formatter<K> key, Formatter<V> value) {
+    private static <K, V> Picocsv.Formatter.Builder<Iterator<Map.Entry<K, V>>> mapEntriesFormatter(
+            Formatter<K> key, Formatter<V> value) {
         return Picocsv.Formatter.builder((mapEntries, csv) -> formatMapEntries(csv, mapEntries, key, value));
     }
 
-    private static <K, V> void formatMapEntries(Csv.Writer csv, Iterator<Map.Entry<K, V>> mapEntries, Formatter<K> key, Formatter<V> value) throws IOException {
+    private static <K, V> void formatMapEntries(
+            Csv.Writer csv, Iterator<Map.Entry<K, V>> mapEntries, Formatter<K> key, Formatter<V> value)
+            throws IOException {
         if (mapEntries.hasNext()) {
             Map.Entry<K, V> first = mapEntries.next();
             csv.writeField(key.format(first.getKey()));

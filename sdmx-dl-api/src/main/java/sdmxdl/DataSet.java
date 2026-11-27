@@ -34,7 +34,7 @@ import lombok.NonNull;
 @lombok.Value
 @lombok.Builder(toBuilder = true)
 @lombok.EqualsAndHashCode(callSuper = false)
-public class DataSet extends Resource<FlowRef> implements Iterable<Series> {
+public class DataSet extends Resource<FlowRef> implements Iterable<Series>, HasPersistence {
 
     @lombok.NonNull FlowRef ref;
 
@@ -71,6 +71,30 @@ public class DataSet extends Resource<FlowRef> implements Iterable<Series> {
 
     public @NonNull Stream<Series> stream() {
         return data.stream();
+    }
+
+    /**
+     * Returns this data set with series sorted by key, preserving their order when keys are equal.
+     * The reference, query and total are unchanged.
+     *
+     * @return this data set if already sorted, otherwise a sorted copy
+     */
+    public @NonNull DataSet sortedByKey() {
+        Iterator<Series> iterator = data.iterator();
+        if (iterator.hasNext()) {
+            Series previous = iterator.next();
+            while (iterator.hasNext()) {
+                Series current = iterator.next();
+                if (Series.BY_KEY.compare(previous, current) > 0) {
+                    return toBuilder()
+                            .clearData()
+                            .data(stream().sorted(Series.BY_KEY).collect(toList()))
+                            .build();
+                }
+                previous = current;
+            }
+        }
+        return this;
     }
 
     public @NonNull DataSet getData(@NonNull Query query) {

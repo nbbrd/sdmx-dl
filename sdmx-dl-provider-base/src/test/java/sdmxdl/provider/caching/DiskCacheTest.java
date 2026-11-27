@@ -157,6 +157,7 @@ public class DiskCacheTest {
         return FileFormatSupport.builder(DataRepository.class)
                 .parser(FileParser.onParsingStream(stream -> parseFake(content, stream)))
                 .formatter(FileFormatter.onFormattingStream((value, stream) -> formatFake(content, stream, value)))
+                .mediaType("text/plain")
                 .extension(".dat")
                 .build();
     }

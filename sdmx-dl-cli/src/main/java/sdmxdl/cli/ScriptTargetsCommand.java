@@ -1,7 +1,6 @@
 package sdmxdl.cli;
 
 import internal.sdmxdl.cli.ext.CsvTable;
-import internal.sdmxdl.cli.ext.CsvUtil;
 import internal.sdmxdl.cli.ext.RFC4180OutputOptions;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +8,7 @@ import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 import picocli.CommandLine;
 import sdmxdl.Request;
+import sdmxdl.format.csv.CsvUtil;
 import sdmxdl.script.ScriptManager;
 import sdmxdl.script.ScriptTarget;
 

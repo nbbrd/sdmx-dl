@@ -620,8 +620,7 @@ public class SdmxdlMcpService2Test {
                                 ScriptDto script = fromJson(ScriptDto.class, firstText(r));
                                 assertThat(script.getContent())
                                         .contains(
-                                                "[\"java\", \"-jar\", \"sdmx-dl-cli-bin.jar\", \"list\", \"flows\", \"ECB\", \"-q\", \"exchange\"]")
-                                        .contains("flows.csv");
+                                                "[\"java\", \"-jar\", \"sdmx-dl-cli-bin.jar\", \"list\", \"flows\", \"ECB\", \"-q\", \"exchange\", \"-o\", \"flows.csv\"]");
                             })
                     .thenAssertResults();
         }

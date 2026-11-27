@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static tests.sdmxdl.api.RepoSamples.*;
 
 import _test.sdmxdl.TestConnection;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Function;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import sdmxdl.ext.Persistence;
 import sdmxdl.web.WebSource;
 
 /**
@@ -40,6 +43,11 @@ public class SdmxManagerTest {
             @Override
             public Function<? super WebSource, ErrorListener> getOnError() {
                 return null;
+            }
+
+            @Override
+            public @NonNull List<Persistence> getPersistences() {
+                return Collections.emptyList();
             }
         };
     }

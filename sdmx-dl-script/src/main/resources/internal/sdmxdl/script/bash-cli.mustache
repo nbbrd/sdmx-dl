@@ -8,5 +8,4 @@ set -euo pipefail
 exec > {{outputFile}}
 {{/hasOutputFile}}
 
-{{command}} \
-  | mlr --icsv --ocsv cut -o -f {{columns}}
+{{command}}

@@ -1,13 +1,12 @@
 package internal.sdmxdl;
 
-import lombok.NonNull;
-import sdmxdl.HasPersistence;
-import sdmxdl.ext.FileFormat;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Path;
+import lombok.NonNull;
+import sdmxdl.HasPersistence;
+import sdmxdl.ext.FileFormat;
 
 public final class NoOpFileFormat<T extends HasPersistence> implements FileFormat<T> {
 
@@ -29,6 +28,21 @@ public final class NoOpFileFormat<T extends HasPersistence> implements FileForma
     @Override
     public void formatStream(@NonNull T value, @NonNull OutputStream resource) throws IOException {
         throw new IOException("Cannot format stream");
+    }
+
+    @Override
+    public boolean isParsingSupported() {
+        return false;
+    }
+
+    @Override
+    public boolean isFormattingSupported() {
+        return false;
+    }
+
+    @Override
+    public @NonNull String getMediaType() {
+        return "application/octet-stream";
     }
 
     @Override

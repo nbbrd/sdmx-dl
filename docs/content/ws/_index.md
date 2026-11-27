@@ -75,6 +75,8 @@ curl "localhost:4559/sdmx-dl/v2/ECB/flows"
 | `ListAvailability` | `GET /{source}/{flow}/availability`              | Codes that actually occur under a key constraint.                |
 | `GetData`          | `GET /{source}/{flow}/data`                      | Fetch observations for a key.                                    |
 | `GetDataStream`    | `GET /{source}/{flow}/data:stream`               | Same as `GetData`, streamed observation by observation.          |
+| `ListExportFormats` | `GET /export/formats`                           | List the formats available to export data.                       |
+| `ExportData`       | `GET /{source}/{flow}/data:export`               | Same as `GetData`, as a file in an export format (`format`, default `csv`; repeatable `property`). |
 | `CheckHealth`      | `GET /health`, `GET /{source}/health`            | Check the health (monitor and/or live access) of one, several, or all sources. |
 | `ListScriptTargets`   | `GET /script/targets`                         | List the available [script targets]({{< relref "/integration/generate-scripts#targets" >}}). |
 | `GenerateDataScript`  | `GET /{source}/{flow}/data:script`            | Generate a script that performs `GetData` (same parameters, plus `target`). |
@@ -84,7 +86,7 @@ All paths above are relative to `/sdmx-dl/v2`.
 
 ### Response format
 
-Every operation returns JSON.
+Every operation returns JSON, except `ExportData`.
 
 `GetData` (`GET /{source}/{flow}/data`) returns the flow reference, the query that was executed, and a `data` array of series.
 Each series has a `key`, optional series-level `meta`, and an `obs` array; each observation has a `period`, a `value`, and optional observation-level `meta`:
@@ -110,6 +112,7 @@ Each series has a `key`, optional series-level `meta`, and an `obs` array; each 
 - The `detail` parameter controls which parts are filled: `FULL` (default), `DATA_ONLY` (no `meta`), `NO_DATA` (no `obs`), or `SERIES_KEYS_ONLY` (keys only).
 - `total` is the number of series before paging: `seriesOffset` and `seriesLimit` page through the series (see [By series]({{< relref "/usage/retrieve#by-series" >}})).
 - `GetDataStream` (`GET /{source}/{flow}/data:stream`) returns the same series objects as a plain JSON array, without the `ref`/`query` wrapper.
+- `ExportData` (`GET /{source}/{flow}/data:export`) returns the data set as a file to download in one of the formats of `ListExportFormats`, e.g. `{"items": [{"format": "csv", "mediaType": "text/csv", "fileExtension": "csv", "properties": ["sdmxdl.persistence.csv.ignoreHeader"]}], "total": 1}`. CSV uses the same columns as the default `fetch data` command: `Series`, `ObsAttributes`, `ObsPeriod`, and `ObsValue`. Format-specific options are passed as `property=<name>=<value>`; set `sdmxdl.persistence.csv.ignoreHeader=true` to omit the CSV header. Over gRPC, the content is returned as bytes with its `mediaType` and `fileExtension`.
 - Listing operations (`/sources`, `/{source}/flows`, `/{source}/{flow}/dimensions`, `/{source}/{flow}/codes/{concept}`, …) return an object with the matching entries in `items` and their number before paging in `total`, e.g. `{"items": [{"id": "A", "name": "Annual"}, {"id": "Q", "name": "Quarterly"}], "total": 2}`. Use `offset` with `maxResults` to page through them. With a `query`, `scores` gives the relevance of each item, in the same order, from 1 (best) down to 0 (excluded).
 - Empty fields are omitted from JSON responses: an empty list has no `items` and a `total` of `0` is omitted, so default them (e.g. `payload.get("items", [])`).
 - `ListAvailability` returns one item per selected dimension, with its id and codes, e.g. `{"items": [{"dimension": "FREQ", "codes": [{"id": "A", "name": "Annual"}]}], "total": 1}`. Its `dimension` parameter takes a dimension id, a zero-based index, nothing for the first wildcard dimension of the `key`, or `*` for every dimension (see [Availability]({{< relref "/usage/browse#availability" >}})).

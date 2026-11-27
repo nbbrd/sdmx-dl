@@ -401,7 +401,13 @@
                                 <button class="btn btn-outline-secondary" type="button" onclick="setAllDataSeriesVisible(false)" title="Hide all series"><i class="bi bi-eye-slash"></i> None</button>
                             </div>
                             <span id="data-series-hint" class="small text-body-secondary"></span>
-                            <button class="btn btn-sm btn-outline-secondary ms-auto" type="button" id="data-download-csv" onclick="downloadDataCsv()" title="Download the observations as CSV"><i class="bi bi-download"></i> CSV</button>
+                            <div class="dropdown ms-auto" id="data-download-dropdown">
+                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Download the data"><i class="bi bi-download"></i> Download</button>
+                                <ul class="dropdown-menu dropdown-menu-end" id="data-download-menu">
+                                    <li><h6 class="dropdown-header">Displayed table</h6></li>
+                                    <li><a class="dropdown-item" href="#" id="data-download-csv" onclick="event.preventDefault(); downloadDataCsv()" title="One row per period, one column per series"><i class="bi bi-table"></i> CSV</a></li>
+                                </ul>
+                            </div>
                         </div>
                         <div class="chart-container">
                             <div id="data-chart"></div>

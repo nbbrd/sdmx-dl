@@ -284,6 +284,24 @@ public class SdmxdlGrpcService2 implements SdmxWebManager {
                         ProtoScript.toScriptOptions(options))));
     }
 
+    @Override
+    public Uni<ListExportFormatsResponseDto> listExportFormats(EmptyDto request) {
+        return Uni.createFrom().item(() -> ProtoExport.toExportFormatsResponse(manager.getExportPersistences()));
+    }
+
+    @Override
+    public Uni<ExportDto> exportData(WebDataExportRequestDto request) {
+        WebDataRequestDto data = request.getRequest();
+        return uniOfIO(
+                data.getSource(),
+                () -> ProtoExport.exportData(
+                        manager,
+                        data.getSource(),
+                        toDataRequest(data),
+                        ProtoExport.toFormat(request.hasFormat() ? request.getFormat() : null),
+                        request.getPropertiesMap()));
+    }
+
     static ListCodesResponseDto toCodesResponse(SearchResult<Code> codes) {
         return ListCodesResponseDto.newBuilder()
                 .addAllItems(codes.getItems().stream()

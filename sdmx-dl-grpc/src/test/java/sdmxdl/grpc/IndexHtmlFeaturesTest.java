@@ -380,6 +380,19 @@ class IndexHtmlFeaturesTest {
         assertThat(lines).hasSize(5);
         assertThat((String) lines.get(0)).startsWith("Period,").contains("CHF", "USD");
         assertThat((String) lines.get(1)).startsWith("2024-10,");
+
+        waitFor("document.querySelectorAll('#data-download-menu .export-item').length > 0");
+        assertThat(
+                        eval(
+                                "[...document.querySelectorAll('#data-download-menu .export-item')].map(a => a.dataset.format)"))
+                .asList()
+                .contains("csv", "json");
+        assertThat(
+                        eval(
+                                "(() => { const { source, flow, ...query } = window.dataRequestParams;"
+                                        + " const url = new URL(exportDataUrl(source, flow, query, 'json'));"
+                                        + " return url.pathname + ' ' + url.searchParams.get('key') + ' ' + url.searchParams.get('lastN'); })()"))
+                .isEqualTo("/sdmx-dl/v2/ECB/EXR/data:export M..EUR.SP00.A 3");
     }
 
     @Test

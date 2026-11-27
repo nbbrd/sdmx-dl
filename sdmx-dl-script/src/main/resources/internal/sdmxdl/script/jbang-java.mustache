@@ -5,15 +5,31 @@
 // Warning: {{.}}
 {{/warnings}}
 
+{{#list}}
 import java.io.PrintWriter;
+{{/list}}
 {{#hasOutputFile}}
+{{#list}}
 import java.nio.file.Files;
+{{/list}}
 import java.nio.file.Path;
 {{/hasOutputFile}}
 import sdmxdl.{{requestType}};
 import sdmxdl.web.SdmxWebManager;
 
 void main() throws Exception {
+{{#dataSet}}
+    var request = {{requestType}}.builder()
+{{#arguments}}
+        .{{.}}
+{{/arguments}}
+        .build();
+
+    SdmxWebManager.ofServiceLoader()
+        .usingName({{source}})
+        .exportData(request, "csv", {{exportOutput}});
+{{/dataSet}}
+{{#list}}
     var result = SdmxWebManager.ofServiceLoader()
         .usingName({{source}})
         .{{providerMethod}}({{requestType}}.builder()
@@ -23,17 +39,12 @@ void main() throws Exception {
             .build());
 
     try (var out = {{output}}) {
-{{#dataSet}}
-        out.println("Series,ObsPeriod,ObsValue");
-        result.forEach(series -> series.getObs().forEach(obs ->
-            out.println(csv(series.getKey()) + "," + csv(obs.getPeriod().getStart()) + "," + csv(obs.getValue()))));
-{{/dataSet}}
-{{#list}}
         out.println({{header}});
         result.getItems().forEach(item -> out.println({{row}}));
-{{/list}}
     }
+{{/list}}
 }
+{{#list}}
 
 String csv(Object value) {
     var text = value == null ? "" : value.toString();
@@ -41,3 +52,4 @@ String csv(Object value) {
         ? "\"" + text.replace("\"", "\"\"") + "\""
         : text;
 }
+{{/list}}

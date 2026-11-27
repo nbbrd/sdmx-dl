@@ -578,6 +578,31 @@ function downloadDataCsv() {
     setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+/**
+ * Download the last data request as a server-side export
+ * @param {string} format - Export format id
+ */
+function downloadDataExport(format) {
+    const params = window.dataRequestParams;
+    if (!params) {
+        notify('No request data available.', 'warning');
+        return;
+    }
+    const { source, flow, ...query } = params;
+    downloadFromApi(exportDataUrl(source, flow, query, format));
+}
+
+/**
+ * Add the server export formats to the Data download menu
+ */
+async function loadDataExportFormats() {
+    const formats = await loadExportFormats();
+    const menu = document.getElementById('data-download-menu');
+    if (!menu || formats.length === 0) return;
+    menu.insertAdjacentHTML('beforeend', '<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">Export formats</h6></li>'
+        + exportFormatItems(formats, 'downloadDataExport'));
+}
+
 function renderDataTable(data) {
     const tableContent = document.getElementById('table-content');
 

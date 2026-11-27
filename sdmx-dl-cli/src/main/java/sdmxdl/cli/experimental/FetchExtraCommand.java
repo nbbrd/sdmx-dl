@@ -16,22 +16,21 @@
  */
 package sdmxdl.cli.experimental;
 
+import static sdmxdl.Series.BY_KEY;
+
 import internal.sdmxdl.cli.SortOptions;
 import internal.sdmxdl.cli.WebKeyOptions;
 import internal.sdmxdl.cli.ext.CsvTable;
 import internal.sdmxdl.cli.ext.RFC4180OutputOptions;
+import java.io.IOException;
+import java.util.concurrent.Callable;
+import java.util.stream.Stream;
 import nbbrd.io.text.Formatter;
 import picocli.CommandLine;
 import sdmxdl.*;
 import sdmxdl.provider.ext.SeriesMeta;
 import sdmxdl.provider.ext.SeriesMetaFactory;
 import sdmxdl.web.SdmxWebManager;
-
-import java.io.IOException;
-import java.util.concurrent.Callable;
-import java.util.stream.Stream;
-
-import static internal.sdmxdl.cli.WebFlowOptions.SERIES_BY_KEY;
 
 /**
  * @author Philippe Charles
@@ -56,8 +55,7 @@ public final class FetchExtraCommand implements Callable<Void> {
     }
 
     private CsvTable<Extra> getTable() {
-        return CsvTable
-                .builderOf(Extra.class)
+        return CsvTable.builderOf(Extra.class)
                 .columnOf("Series", Extra::getKey, Formatter.onObjectToString())
                 .columnOf("TimeUnit", Extra::getTimeUnit, Formatter.onObjectToString())
                 .columnOf("ValueUnit", Extra::getValueUnit)
@@ -75,7 +73,16 @@ public final class FetchExtraCommand implements Callable<Void> {
 
             SeriesMetaFactory factory = SeriesMetaFactory.getDefault(dsd);
 
-            return sort.applySort(conn.getData(web.getDatabase(), web.getFlow(), Query.builder().key(web.getKey()).detail(getDetail()).build()).getData(), SERIES_BY_KEY)
+            return sort.applySort(
+                            conn.getData(
+                                            web.getDatabase(),
+                                            web.getFlow(),
+                                            Query.builder()
+                                                    .key(web.getKey())
+                                                    .detail(getDetail())
+                                                    .build())
+                                    .getData(),
+                            BY_KEY)
                     .map(series -> {
                         SeriesMeta x = factory.get(series);
                         return new Extra(
@@ -84,8 +91,7 @@ public final class FetchExtraCommand implements Callable<Void> {
                                 x.getValueUnit(),
                                 x.getDecimals(),
                                 x.getName(),
-                                x.getDescription()
-                        );
+                                x.getDescription());
                     });
         }
     }

@@ -12,7 +12,7 @@ status <- system2(
 )
 if (status != 0) stop("sdmx-dl failed with exit code ", status)
 
-dat <- read.csv(outfile, check.names = FALSE)[, {{columns}}, drop = FALSE]
+dat <- read.csv(outfile, check.names = FALSE)
 unlink(outfile)
 
 write.csv(dat, {{output}}, row.names = FALSE)

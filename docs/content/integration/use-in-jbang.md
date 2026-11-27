@@ -18,17 +18,15 @@ import sdmxdl.DataRequest;
 import sdmxdl.web.SdmxWebManager;
 
 void main() throws Exception {
-    var data = SdmxWebManager.ofServiceLoader()
-        .usingName("ECB")
-        .getData(DataRequest.builder()
-            .flowOf("EXR")
-            .keyOf("M.CHF.EUR.SP00.A")
-            .lastNObservations(12)
-            .build());
+    var request = DataRequest.builder()
+        .flowOf("EXR")
+        .keyOf("M.CHF.EUR.SP00.A")
+        .lastNObservations(12)
+        .build();
 
-    IO.println("Series,ObsPeriod,ObsValue");
-    data.forEach(series -> series.getObs().forEach(obs ->
-        IO.println(series.getKey() + "," + obs.getPeriod().getStart() + "," + obs.getValue())));
+    SdmxWebManager.ofServiceLoader()
+        .usingName("ECB")
+        .exportData(request, "csv", System.out);
 }
 ```
 
@@ -52,6 +50,9 @@ sdmx-dl script data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -t jbang/java
 - Everything in a single `.java` file: no project setup, no build tools needed.
 - The `//JAVA 25+` line tells jbang which Java level the script expects.
 - The `//DEPS` line declares the sdmx-dl dependency; jbang downloads it automatically on first run.
+- `exportData(request, "csv", System.out)` fetches the data and writes it in an export format, like the `data:export` operation of the [web service]({{< relref "/ws" >}}). The format id ignores case, and an unknown format fails with the list of available ones. The bundled CSV format produces the same four columns, series ordering and formatting as CLI and REST CSV exports.
+- To write a UTF-8 CSV file instead, replace `System.out` with `java.nio.file.Path.of("data.csv")`.
+- Format properties can be passed with `exportData(request, "csv", Map.of("sdmxdl.persistence.csv.ignoreHeader", "true"), System.out)`.
 - Use jbang when you want to use the full sdmx-dl Java API without setting up a Maven/Gradle project.
 
 ## Related features

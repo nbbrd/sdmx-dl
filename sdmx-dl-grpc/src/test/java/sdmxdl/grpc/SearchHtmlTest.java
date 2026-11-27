@@ -324,6 +324,18 @@ class SearchHtmlTest {
         assertThat(eval("document.querySelector('#script-languages .active').textContent"))
                 .isEqualTo("python");
 
+        waitFor("!document.getElementById('series-download-toggle').hidden");
+        assertThat(
+                        eval(
+                                "[...document.querySelectorAll('#series-download-menu .export-item')].map(a => a.dataset.format)"))
+                .asList()
+                .contains("csv", "json");
+        assertThat(text("(() => { const xhr = new XMLHttpRequest();"
+                        + " xhr.open('GET', exportDataUrl(state.dataset.source, state.dataset.flow, {key: state.series.key}, 'csv'), false);"
+                        + " xhr.send(); return xhr.status + ' ' + xhr.responseText; })()"))
+                .startsWith("200 Series,ObsAttributes,ObsPeriod,ObsValue")
+                .contains("M.CHF.EUR.SP00.A");
+
         js.executeScript("closeSeries()");
         assertThat(eval("document.getElementById('drawer').classList.contains('open')"))
                 .isEqualTo(false);

@@ -4,24 +4,16 @@
 {{#hasWarnings}}
 
 {{/hasWarnings}}
+{{#dataSet}}
+dat <- read.csv({{url}}, check.names = FALSE, fileEncoding = "UTF-8")
+{{/dataSet}}
+{{#list}}
 library(jsonlite)
 
 or_else <- function(x, default) if (is.null(x)) default else x
 
 payload <- fromJSON({{url}}, simplifyDataFrame = FALSE)
 
-{{#dataSet}}
-dat <- do.call(rbind, lapply(payload$data, function(series) {
-  do.call(rbind, lapply(series$obs, function(obs) {
-    data.frame(
-      Series = series$key,
-      ObsPeriod = sub("/.*", "", obs$period),
-      ObsValue = or_else(obs$value, 0)
-    )
-  }))
-}))
-{{/dataSet}}
-{{#list}}
 dat <- do.call(rbind, lapply(payload$items, function(item) {
   data.frame(
 {{#fields}}

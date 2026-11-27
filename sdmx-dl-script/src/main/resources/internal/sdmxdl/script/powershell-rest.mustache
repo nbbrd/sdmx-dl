@@ -4,6 +4,18 @@
 {{#hasWarnings}}
 
 {{/hasWarnings}}
+{{#dataSet}}
+$ErrorActionPreference = 'Stop'
+
+{{#hasParameters}}
+Invoke-WebRequest -UseBasicParsing -Uri {{url}} `
+    -Body {{parameters}} {{webOutput}}
+{{/hasParameters}}
+{{^hasParameters}}
+Invoke-WebRequest -UseBasicParsing -Uri {{url}} {{webOutput}}
+{{/hasParameters}}
+{{/dataSet}}
+{{#list}}
 {{#hasParameters}}
 $response = Invoke-RestMethod -Uri {{url}} `
     -Body {{parameters}}
@@ -12,18 +24,5 @@ $response = Invoke-RestMethod -Uri {{url}} `
 $response = Invoke-RestMethod -Uri {{url}}
 {{/hasParameters}}
 
-{{#dataSet}}
-$response.data | ForEach-Object {
-    $series = $_
-    $series.obs | ForEach-Object {
-        [pscustomobject]@{
-            Series    = $series.key
-            ObsPeriod = ($_.period -split '/')[0]
-            ObsValue  = if ($null -eq $_.value) { 0.0 } else { $_.value }
-        }
-    }
-} | {{sink}}
-{{/dataSet}}
-{{#list}}
 $response.items | Select-Object {{fields}} | {{sink}}
 {{/list}}

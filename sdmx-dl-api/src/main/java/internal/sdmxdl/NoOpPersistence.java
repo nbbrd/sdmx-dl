@@ -1,16 +1,17 @@
 package internal.sdmxdl;
 
-import lombok.NonNull;
-import sdmxdl.HasPersistence;
-import sdmxdl.ext.FileFormat;
-import sdmxdl.ext.Persistence;
-
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Set;
+import java.util.Map;
+import lombok.NonNull;
+import sdmxdl.DataSet;
+import sdmxdl.HasPersistence;
+import sdmxdl.MetaSet;
+import sdmxdl.ext.FileFormat;
+import sdmxdl.ext.FileFormatInfo;
+import sdmxdl.ext.Persistence;
 
 public enum NoOpPersistence implements Persistence {
-
     INSTANCE;
 
     @Override
@@ -24,12 +25,18 @@ public enum NoOpPersistence implements Persistence {
     }
 
     @Override
-    public @NonNull Set<Class<? extends HasPersistence>> getFormatSupportedTypes() {
-        return Collections.emptySet();
+    public @NonNull Map<Class<? extends HasPersistence>, FileFormatInfo> getFormatInfos() {
+        return Collections.emptyMap();
     }
 
     @Override
-    public @NonNull <T extends HasPersistence> FileFormat<T> getFormat(@NonNull Class<T> type) {
+    public @NonNull <T extends HasPersistence> FileFormat<T> getFormat(
+            @NonNull Class<T> type, @NonNull Map<String, String> properties) {
+        return FileFormat.noOp();
+    }
+
+    @Override
+    public @NonNull FileFormat<DataSet> getDataFormat(@NonNull MetaSet meta, @NonNull Map<String, String> properties) {
         return FileFormat.noOp();
     }
 

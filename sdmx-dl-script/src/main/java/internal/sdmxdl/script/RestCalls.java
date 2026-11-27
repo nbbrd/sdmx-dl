@@ -30,8 +30,9 @@ public final class RestCalls implements RequestVisitor<RestCall> {
     public RestCall visitData(@NonNull DataRequest request) {
         RestCall.Builder result = RestCall.builder()
                 .path("/" + encodePathSegment(source) + "/"
-                        + encodePathSegment(request.getFlow().toShortString()) + "/data")
-                .shape(RestCall.Shape.DATA_SET);
+                        + encodePathSegment(request.getFlow().toShortString()) + "/data:export")
+                .shape(RestCall.Shape.CSV)
+                .parameter("format", "csv");
         if (!request.getKey().equals(Key.ALL)) {
             result.parameter("key", request.getKey().toString());
         }

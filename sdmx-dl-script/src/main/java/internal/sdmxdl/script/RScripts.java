@@ -15,7 +15,7 @@ import sdmxdl.script.Script;
 import sdmxdl.script.ScriptOptions;
 
 /**
- * Renders CLI and REST calls as R scripts; the REST ones rely on the jsonlite package.
+ * Renders CLI and REST calls as R scripts; REST flow lists rely on the jsonlite package.
  */
 @lombok.experimental.UtilityClass
 public class RScripts {
@@ -42,7 +42,6 @@ public class RScripts {
                 commandLine.subList(1, commandLine.size()).stream()
                         .map(RScripts::quote)
                         .collect(Collectors.joining(", ")));
-        scope.put("columns", toVector(call.getColumns()));
         result.content(ScriptTemplates.render(CLI_TEMPLATE, scope)).warnings(call.getWarnings());
     }
 
@@ -54,7 +53,7 @@ public class RScripts {
         RestCall call = RestCalls.of(source, request);
         Map<String, Object> scope = newScope(call.getWarnings(), options);
         scope.put("url", quote(toUrl(options.getRestEndpoint(), call.getPath(), call.getParameters())));
-        scope.put("dataSet", call.getShape() == RestCall.Shape.DATA_SET);
+        scope.put("dataSet", call.getShape() == RestCall.Shape.CSV);
         scope.put("list", call.getShape() == RestCall.Shape.LIST);
         List<Map<String, Object>> fields = new ArrayList<>();
         call.getFields().forEach((column, field) -> {
@@ -71,10 +70,6 @@ public class RScripts {
         Map<String, Object> result = ScriptTemplates.newScope(warnings);
         result.put("output", options.getOutputFile() != null ? quote(options.getOutputFile()) : "stdout()");
         return result;
-    }
-
-    private static String toVector(List<String> values) {
-        return values.stream().map(RScripts::quote).collect(Collectors.joining(", ", "c(", ")"));
     }
 
     /**

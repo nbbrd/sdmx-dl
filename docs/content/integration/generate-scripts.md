@@ -15,13 +15,13 @@ A target is written as `<language>/<transport>`, where the transport is the [app
 | Target            | Script                                     | Output                                   | Example page                                                        |
 |-------------------|--------------------------------------------|------------------------------------------|---------------------------------------------------------------------|
 | `batch/cli`       | Windows `.bat` file                        | Raw CLI CSV                              | [Use in batch file]({{< relref "/integration/use-in-batch-file" >}}) |
-| `bash/cli`        | bash script, reshaped with Miller (`mlr`)  | CSV                                      | [Use in bash script]({{< relref "/integration/use-in-bash" >}})     |
-| `bash/rest`       | bash script with `curl` and `jq`           | CSV                                      | [Use in bash script]({{< relref "/integration/use-in-bash" >}})     |
+| `bash/cli`        | bash script                               | CSV                                      | [Use in bash script]({{< relref "/integration/use-in-bash" >}})     |
+| `bash/rest`       | bash script with `curl` (`jq` for flows)   | CSV                                      | [Use in bash script]({{< relref "/integration/use-in-bash" >}})     |
 | `powershell/cli`  | PowerShell script                          | CSV                                      | [Use in PowerShell]({{< relref "/integration/use-in-powershell" >}}) |
 | `powershell/rest` | PowerShell script                          | CSV                                      | [Use in PowerShell]({{< relref "/integration/use-in-powershell" >}}) |
 | `powerquery/rest` | Power Query (M) query for Excel            | Table                                    | [Use in Excel]({{< relref "/integration/use-in-excel" >}})          |
 | `r/cli`           | R script                                   | CSV                                      | [Use in R]({{< relref "/integration/use-in-r" >}})                  |
-| `r/rest`          | R script (`jsonlite`)                      | CSV                                      | [Use in R]({{< relref "/integration/use-in-r" >}})                  |
+| `r/rest`          | R script (`jsonlite` for flows)            | CSV                                      | [Use in R]({{< relref "/integration/use-in-r" >}})                  |
 | `python/cli`      | Python 3.7+ script, standard library only  | CSV                                      | [Use in Python]({{< relref "/integration/use-in-python" >}})        |
 | `python/rest`     | Python 3.7+ script, standard library only  | CSV                                      | [Use in Python]({{< relref "/integration/use-in-python" >}})        |
 | `jupyter/cli`     | Notebook cell with pandas                  | DataFrame                                | [Use in Jupyter]({{< relref "/integration/use-in-jupyter" >}})      |
@@ -29,10 +29,16 @@ A target is written as `<language>/<transport>`, where the transport is the [app
 | `jbang/java`      | Single-file Java script for jbang          | CSV                                      | [Use in jbang script]({{< relref "/integration/use-in-jbang" >}})   |
 
 Every target supports two requests:
-- **data**: fetch observations, as `Series`, `ObsPeriod`, `ObsValue` columns;
+- **data**: fetch observations, as `Series`, `ObsAttributes`, `ObsPeriod`, `ObsValue` columns;
 - **flows**: list or search the flows of a source, as `Ref`, `Name`, `Description` columns.
 
 The list of targets is extensible (see [Custom targets](#custom-targets)); ask your installation for the current list with `sdmx-dl script targets`.
+
+REST data scripts use `data:export?format=csv` and require a server with CSV export support.
+They consume the same four-column CSV as the CLI, without flattening JSON.
+Notebook, R and Power Query scripts load this CSV into a table using their native type inference; select or convert columns explicitly if your workflow requires fixed types.
+REST flow scripts still reshape JSON responses.
+Java data scripts use the shared CSV persistence, bundled in `sdmx-dl-standalone`.
 
 ## Usage
 

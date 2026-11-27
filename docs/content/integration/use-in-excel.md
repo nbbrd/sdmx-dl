@@ -6,7 +6,7 @@ aliases:
 ---
 
 Bring **sdmx-dl** output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh.
-Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST endpoint's JSON output.
+Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.
 
 {{< tabs "use-excel-sheet" >}}
 
@@ -24,31 +24,28 @@ This approach works well for scheduled exports, shared folders, or manual refres
 
 {{< tab "From REST" >}}
 
-Excel Power Query can also pull JSON directly from the web service (see the [response format]({{< relref "/ws#response-format" >}})).
+Excel Power Query can also load CSV directly from the web service.
 Create a blank query and use this M script:
 
 ```powerquery
 let
-    Source = Json.Document(
+    Source = Csv.Document(
         Web.Contents(
             "http://localhost:4559",
             [
-                RelativePath = "sdmx-dl/v2/ECB/EXR/data",
-                Query = [key = "M.CHF.EUR.SP00.A", lastN = "12"]
+                RelativePath = "sdmx-dl/v2/ECB/EXR/data:export",
+                Query = [format = "csv", key = "M.CHF.EUR.SP00.A", lastN = "12"]
             ]
-        )
+        ),
+        [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]
     ),
-    SeriesTable = Table.FromRecords(Source[data]),
-    ExpandedObs = Table.ExpandListColumn(SeriesTable, "obs"),
-    ExpandedObsRecord = Table.ExpandRecordColumn(ExpandedObs, "obs", {"period", "value"}, {"ObsPeriod", "ObsValue"}),
-    RenamedColumns = Table.RenameColumns(ExpandedObsRecord, {{"key", "Series"}}),
-    SelectedColumns = Table.SelectColumns(RenamedColumns, {"Series", "ObsPeriod", "ObsValue"}),
-    TrimmedPeriod = Table.TransformColumns(SelectedColumns, {{"ObsPeriod", each Text.BeforeDelimiter(_, "/"), type text}})
+    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+    TypedColumns = Table.TransformColumnTypes(Headers, {{"ObsValue", type number}}, "en-US")
 in
-    TrimmedPeriod
+    TypedColumns
 ```
 
-For simpler discovery endpoints such as `/sources` or `/{source}/flows`, you can often skip the expansion steps and convert the returned JSON list straight into a table.
+For discovery endpoints such as `/sources` or `/{source}/flows`, convert the returned JSON list into a table instead.
 {{< /tab >}}
 
 {{< /tabs >}}
@@ -64,7 +61,7 @@ sdmx-dl script data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -t powerquery/rest
 ## Notes
 
 - The CLI route is the simplest option when Excel only needs a file to open or refresh from disk.
-- The REST route avoids an intermediate file and lets Power Query refresh directly from a running sdmx-dl service, but you usually need one or two transformation steps because the response is JSON rather than flat CSV.
+- The REST route avoids an intermediate file and lets Power Query refresh directly from a running sdmx-dl service.
 - If your workbook is shared, document whether it depends on a local service (`localhost:4559`) or on a remote one available to every user.
 - Start with discovery calls if the final dataset is not fixed yet; for example, identify the source and flow first, then wire the final data URL into Excel.
 

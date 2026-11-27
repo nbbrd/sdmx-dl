@@ -114,6 +114,17 @@ Options used by the `script` commands to [generate scripts]({{< relref "/integra
 | <a id="script-file" href="#script-file">`--script-file`</a>         | -        | [`<file>`](../datatypes#file)   | File where the generated script is saved (default: standard output).                               |
 | <a id="property" href="#property">`--property`</a>                  | `-P`     | `<name=value>`                  | Generator-specific property of the target (repeatable); see `script targets` for the supported ones. |
 
+## Export
+
+Options used by the `fetch data` command to export the data set in a chosen format.
+The output options `-o`, `-z` and `--append` still apply; `--encoding` is ignored because the format defines it.
+For CSV export, `-P sdmxdl.persistence.csv.ignoreHeader=true` omits the header.
+
+| Name                                                                | Shortcut | Parameter      | Description                                                                                   |
+|---------------------------------------------------------------------|----------|----------------|-----------------------------------------------------------------------------------------------|
+| <a id="format" href="#format">`--format`</a>                        | -        | `<format>`     | Export format, e.g. `csv` or `json` (case-insensitive); see `list formats`.                   |
+| <a id="export-property" href="#export-property">`--property`</a>    | `-P`     | `<name=value>` | Format-specific property (repeatable); see `list formats` for the supported ones.             |
+
 ## CSV
 
 CSV options used to output content.  

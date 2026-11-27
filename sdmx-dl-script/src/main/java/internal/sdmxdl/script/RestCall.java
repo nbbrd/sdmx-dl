@@ -5,7 +5,7 @@ import java.util.Map;
 import lombok.NonNull;
 
 /**
- * Language-agnostic description of a REST call and of the way its JSON response is reshaped.
+ * Language-agnostic description of a REST call and its tabular response.
  */
 @lombok.Value
 @lombok.Builder
@@ -13,9 +13,9 @@ public class RestCall {
 
     public enum Shape {
         /**
-         * Data set object whose series are flattened to one row per observation.
+         * CSV export with one row per observation.
          */
-        DATA_SET,
+        CSV,
         /**
          * Array of objects mapped to one row per object.
          */

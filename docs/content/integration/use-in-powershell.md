@@ -16,7 +16,7 @@ If `sdmx-dl` is on your `PATH`, a script can call it directly and parse its CSV 
 $data = sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 | ConvertFrom-Csv
 if ($LASTEXITCODE -ne 0) { throw "sdmx-dl failed with exit code $LASTEXITCODE" }
 
-$data | Select-Object Series, ObsPeriod, ObsValue | Format-Table
+$data | Format-Table
 ```
 
 To download several series into files, loop over their keys:
@@ -34,25 +34,18 @@ foreach ($currency in 'CHF', 'USD', 'GBP') {
 
 {{< tab "REST" >}}
 
-If the web service is running, `Invoke-RestMethod` returns the JSON response as objects that can be reshaped directly (see the [response format]({{< relref "/ws#response-format" >}})):
+If the web service is running, `Invoke-WebRequest` downloads the same CSV, which PowerShell can turn into objects:
 
 ```powershell
-$response = Invoke-RestMethod -Uri 'http://localhost:4559/sdmx-dl/v2/ECB/EXR/data' `
-    -Body @{ key = 'M.CHF.EUR.SP00.A'; lastN = 12 }
+$ErrorActionPreference = 'Stop'
 
-$response.data | ForEach-Object {
-    $series = $_
-    $series.obs | ForEach-Object {
-        [pscustomobject]@{
-            Series    = $series.key
-            ObsPeriod = ($_.period -split '/')[0]
-            ObsValue  = $_.value
-        }
-    }
-} | Format-Table
+$response = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export' `
+    -Body @{ format = 'csv'; key = 'M.CHF.EUR.SP00.A'; lastN = 12 }
+
+$response.Content | ConvertFrom-Csv | Format-Table
 ```
 
-The same pattern works for discovery endpoints such as `sources`, `flows`, or `dimensions`:
+For discovery endpoints such as `sources`, `flows`, or `dimensions`, use `Invoke-RestMethod` to read JSON:
 
 ```powershell
 (Invoke-RestMethod 'http://localhost:4559/sdmx-dl/v2/ECB/flows').items | Select-Object -First 5

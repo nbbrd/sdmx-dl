@@ -25,7 +25,7 @@ The commands follow a **verb+noun hierarchy**.
 flowchart TB
     r{{sdmx-dl}}
     r --- f([fetch]) --- data & meta & keys
-    r --- l([list]) --- sources & databases & flows & dimensions & attributes & codes & availability & features & plugins
+    r --- l([list]) --- sources & databases & flows & dimensions & attributes & codes & availability & features & plugins & formats
     r --- q([search]) --- qflows[flows]
     r --- c([check]) --- health & config & xsources[sources]
     r --- s([setup]) --- completion & launcher
@@ -42,7 +42,7 @@ flowchart TB
     click keys "#fetch-keys" "fetch keys command"
    
     classDef lx fill:#859900
-    class l,sources,databases,flows,dimensions,attributes,codes,availability,features,plugins lx;
+    class l,sources,databases,flows,dimensions,attributes,codes,availability,features,plugins,formats lx;
     click l "#list" "list command"
     click sources "#list-sources" "list sources command"
     click databases "#list-databases" "list databases command"
@@ -53,6 +53,7 @@ flowchart TB
     click availability "#list-availability" "list availability command"
     click features "#list-features" "list features command"
     click plugins "#list-plugins" "list plugins command"
+    click formats "#list-formats" "list formats command"
 
     classDef qx fill:#2aa198
     class q,qflows qx;
@@ -106,7 +107,8 @@ Subcommands:
 [codes](#list-codes),
 [availability](#list-availability),
 [features](#list-features),
-[plugins](#list-plugins)
+[plugins](#list-plugins),
+[formats](#list-formats)
 
 [Examples]({{< relref "examples#list-examples" >}})
 
@@ -169,12 +171,13 @@ Main options:
 Other options:
 [`CSV`](../options#csv),
 [`Series paging`](../options#series-paging),
+[`Export`](../options#export),
 [`Network`](../options#network)
 
 {{< /tab >}}
 {{< tab "Output" >}}
 
-CSV columns:
+CSV columns (unless [`--format`](../options#format) is set):
 1. [`Series:key`](../datatypes#key)
 2. [`ObsAttributes:map`](../datatypes#map)
 3. [`ObsPeriod:datetime`](../datatypes#datetime)
@@ -644,6 +647,38 @@ CSV columns:
 {{< expand "Output sample" >}}
 <small>{{< include file="/tmp/usage/list-plugins-sample.md" >}}</small>
 {{< /expand >}}
+
+{{< shields_io/badge label="list" message="formats" color="859900" >}}
+
+List the formats available to export data with [`fetch data --format`](../options#format).
+
+Example: <code>sdmx-dl <font color="#859900">list formats</font></code>  
+
+{{< tabs "list-formats" >}}
+{{< tab "Parameters" >}}
+
+- _no parameters_
+
+{{< /tab >}}
+{{< tab "Options" >}}
+
+Main options:
+- [`-s, --sources<file>`](../options#sources) - File that provides data source definitions.
+
+Other options: 
+[`CSV`](../options#csv)
+
+{{< /tab >}}
+{{< tab "Output" >}}
+
+CSV columns:
+1. [`Format:string`](../datatypes#string)
+2. [`MediaType:string`](../datatypes#string)
+3. [`Extension:string`](../datatypes#string)
+4. [`Properties:list`](../datatypes#list)
+
+{{< /tab >}}
+{{< /tabs >}}
 
 {{< shields_io/badge label="search" message="flows" color="2aa198" >}}
 

@@ -14,7 +14,7 @@ import sdmxdl.script.Script;
 import sdmxdl.script.ScriptOptions;
 
 /**
- * Renders CLI and REST calls as bash scripts; the CLI ones rely on Miller and the REST ones on curl and jq.
+ * Renders CLI and REST calls as bash scripts; REST flow lists rely on curl and jq, data exports on curl only.
  */
 @lombok.experimental.UtilityClass
 public class BashScripts {
@@ -37,7 +37,6 @@ public class BashScripts {
         CliCall call = CliCalls.of(source, request);
         Map<String, Object> scope = newScope(call.getWarnings(), options);
         scope.put("command", toWords(toCommandLine(options, call)));
-        scope.put("columns", quote(String.join(",", call.getColumns())));
         result.content(ScriptTemplates.render(CLI_TEMPLATE, scope)).warnings(call.getWarnings());
     }
 
@@ -54,23 +53,15 @@ public class BashScripts {
                 call.getParameters().entrySet().stream()
                         .map(entry -> quote(entry.getKey() + "=" + entry.getValue()))
                         .collect(Collectors.toList()));
-        switch (call.getShape()) {
-            case DATA_SET:
-                scope.put("header", quote("Series,ObsPeriod,ObsValue"));
-                scope.put(
-                        "filter",
-                        quote("(.data // [])[] | .key as $key | (.obs // [])[]"
-                                + " | [$key, (.period | split(\"/\")[0]), (.value // 0)] | @csv"));
-                break;
-            case LIST:
-                scope.put("header", quote(String.join(",", call.getFields().keySet())));
-                scope.put(
-                        "filter",
-                        quote(call.getFields().values().stream()
-                                .map(field -> "." + field + " // \"\"")
-                                .collect(Collectors.joining(", ", "(.items // [])[] | [", "] | @csv"))));
-                break;
+        if (call.getShape() == RestCall.Shape.LIST) {
+            scope.put("header", quote(String.join(",", call.getFields().keySet())));
+            scope.put(
+                    "filter",
+                    quote(call.getFields().values().stream()
+                            .map(field -> "." + field + " // \"\"")
+                            .collect(Collectors.joining(", ", "(.items // [])[] | [", "] | @csv"))));
         }
+        scope.put("list", call.getShape() == RestCall.Shape.LIST);
         result.content(ScriptTemplates.render(REST_TEMPLATE, scope)).warnings(call.getWarnings());
     }
 

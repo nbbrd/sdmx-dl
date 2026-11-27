@@ -77,7 +77,7 @@ class ProtoScript {
                 int index = property.indexOf('=');
                 if (index <= 0) {
                     throw new IllegalArgumentException(
-                            "Invalid script property: '" + property + "', expecting <name>=<value>");
+                            "Invalid property: '" + property + "', expecting <name>=<value>");
                 }
                 result.put(property.substring(0, index), property.substring(index + 1));
             }

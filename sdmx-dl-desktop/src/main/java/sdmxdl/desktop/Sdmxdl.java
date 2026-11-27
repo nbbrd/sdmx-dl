@@ -1,6 +1,7 @@
 package sdmxdl.desktop;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Collections.emptyMap;
 
 import internal.sdmxdl.desktop.SdmxIconSupport;
 import internal.sdmxdl.desktop.util.AsyncSupport;
@@ -52,9 +53,10 @@ public enum Sdmxdl implements HasSdmxProperties<SdmxWebManager> {
 
     public <T extends HasPersistence> String formatAsJson(Class<T> type, T value) {
         Optional<FileFormat<T>> dsdFormat = getSdmxManager().getPersistences().stream()
-                .filter(persistence -> persistence.getFormatSupportedTypes().contains(type))
-                .map(persistence -> persistence.getFormat(type))
-                .filter(format -> format.getFileExtension().equals(".json"))
+                .filter(persistence -> persistence.getFormatInfos().containsKey(type))
+                .map(persistence -> persistence.getFormat(type, emptyMap()))
+                .filter(FileFormat::isFormattingSupported)
+                .filter(format -> format.getMediaType().equals("application/json"))
                 .findFirst();
         if (dsdFormat.isPresent()) {
             try (ByteArrayOutputStream stream = new ByteArrayOutputStream()) {

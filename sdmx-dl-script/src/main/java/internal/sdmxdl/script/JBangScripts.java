@@ -45,6 +45,7 @@ public class JBangScripts {
                 outputFile == null
                         ? "new PrintWriter(System.out)"
                         : "new PrintWriter(Files.newBufferedWriter(Path.of(" + quote(outputFile) + ")))");
+        scope.put("exportOutput", outputFile == null ? "System.out" : "Path.of(" + quote(outputFile) + ")");
         scope.put("dataSet", call.getShape() == ApiCall.Shape.DATA_SET);
         scope.put("list", call.getShape() == ApiCall.Shape.LIST);
         scope.put("header", quote(String.join(",", call.getGetters().keySet())));

@@ -16,10 +16,9 @@
  */
 package sdmxdl.cli;
 
+import java.util.concurrent.Callable;
 import picocli.CommandLine;
 import sdmxdl.cli.experimental.ListUpptimeCommand;
-
-import java.util.concurrent.Callable;
 
 /**
  * @author Philippe Charles
@@ -27,18 +26,18 @@ import java.util.concurrent.Callable;
 @CommandLine.Command(
         name = "list",
         subcommands = {
-                ListSourcesCommand.class,
-                ListDatabasesCommand.class,
-                ListFlowsCommand.class,
-                ListDimensionsCommand.class,
-                ListAttributesCommand.class,
-                ListCodesCommand.class,
-                ListAvailabilityCommand.class,
-                ListFeaturesCommand.class,
-                ListPluginsCommand.class,
-                ListUpptimeCommand.class
-        }
-)
+            ListSourcesCommand.class,
+            ListDatabasesCommand.class,
+            ListFlowsCommand.class,
+            ListDimensionsCommand.class,
+            ListAttributesCommand.class,
+            ListCodesCommand.class,
+            ListAvailabilityCommand.class,
+            ListFeaturesCommand.class,
+            ListFormatsCommand.class,
+            ListPluginsCommand.class,
+            ListUpptimeCommand.class
+        })
 public final class ListCommand implements Callable<Void> {
 
     @CommandLine.Spec

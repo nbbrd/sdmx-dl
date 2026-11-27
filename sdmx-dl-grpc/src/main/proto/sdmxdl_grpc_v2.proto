@@ -41,6 +41,10 @@ service SdmxWebManager {
   rpc GenerateDataScript(WebDataScriptRequestDto) returns (ScriptDto);
 
   rpc GenerateFlowsScript(WebFlowsScriptRequestDto) returns (ScriptDto);
+
+  rpc ListExportFormats(EmptyDto) returns (ListExportFormatsResponseDto);
+
+  rpc ExportData(WebDataExportRequestDto) returns (ExportDto);
 }
 
 message EmptyDto {
@@ -279,5 +283,30 @@ message CheckHealthResponseDto {
 
 message ListScriptTargetsResponseDto {
   repeated ScriptTargetDto items = 1;
+  int32 total = 2;
+}
+
+message WebDataExportRequestDto {
+  WebDataRequestDto request = 1;
+  optional string format = 2; /* export format, as listed by ListExportFormats (case-insensitive); absent = "csv" */
+  map<string, string> properties = 3; /* format-specific properties, as listed by ListExportFormats */
+}
+
+message ExportFormatDto {
+  string format = 1; /* e.g. "csv" */
+  string media_type = 2; /* e.g. "text/csv" */
+  string file_extension = 3; /* e.g. "csv" */
+  repeated string properties = 4; /* names of the format-specific properties */
+}
+
+message ExportDto {
+  string format = 1;
+  string media_type = 2;
+  string file_extension = 3;
+  bytes content = 4;
+}
+
+message ListExportFormatsResponseDto {
+  repeated ExportFormatDto items = 1;
   int32 total = 2;
 }

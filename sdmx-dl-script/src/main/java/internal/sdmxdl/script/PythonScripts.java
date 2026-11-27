@@ -41,10 +41,13 @@ public class PythonScripts {
             @NonNull ScriptOptions options,
             Script.@NonNull Builder result) {
         CliCall call = CliCalls.of(source, request);
-        Map<String, Object> scope = newScope(call.getWarnings(), options);
-        scope.put("arguments", toList(toCommandLine(options, call)));
-        scope.put("header", toList(call.getColumns()));
-        scope.put("row", toList(call.getColumns(), column -> "row[" + quote(column) + "]"));
+        List<String> arguments = toCommandLine(options, call);
+        if (options.getOutputFile() != null) {
+            arguments.add("-o");
+            arguments.add(options.getOutputFile());
+        }
+        Map<String, Object> scope = ScriptTemplates.newScope(call.getWarnings());
+        scope.put("arguments", toList(arguments));
         result.content(ScriptTemplates.render(CLI_TEMPLATE, scope)).warnings(call.getWarnings());
     }
 
@@ -74,7 +77,6 @@ public class PythonScripts {
         arguments.add("outfile");
         Map<String, Object> scope = newScope(call.getWarnings(), options);
         scope.put("arguments", arguments.stream().collect(Collectors.joining(", ", "[", "]")));
-        scope.put("columns", toList(call.getColumns()));
         result.content(ScriptTemplates.render(JUPYTER_CLI_TEMPLATE, scope)).warnings(call.getWarnings());
     }
 
@@ -100,6 +102,11 @@ public class PythonScripts {
                 outputFile == null
                         ? "contextlib.nullcontext(sys.stdout)"
                         : "open(" + quote(outputFile) + ", \"w\", newline=\"\", encoding=\"utf-8\")");
+        result.put(
+                "binaryOutput",
+                outputFile == null
+                        ? "contextlib.nullcontext(sys.stdout.buffer)"
+                        : "open(" + quote(outputFile) + ", \"wb\")");
         return result;
     }
 
@@ -107,7 +114,7 @@ public class PythonScripts {
         Map<String, Object> result = newScope(call.getWarnings(), options);
         result.put("hasParameters", !call.getParameters().isEmpty());
         result.put("parameters", toDict(call.getParameters()));
-        result.put("dataSet", call.getShape() == RestCall.Shape.DATA_SET);
+        result.put("dataSet", call.getShape() == RestCall.Shape.CSV);
         result.put("list", call.getShape() == RestCall.Shape.LIST);
         result.put("header", toList(new ArrayList<>(call.getFields().keySet())));
         result.put(

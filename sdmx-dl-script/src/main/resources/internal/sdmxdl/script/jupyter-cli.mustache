@@ -15,7 +15,7 @@ with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
 
 subprocess.run({{arguments}}, check=True)
 
-df = pd.read_csv(outfile)[{{columns}}]
+df = pd.read_csv(outfile)
 os.unlink(outfile)
 {{#hasOutputFile}}
 df.to_csv({{outputFile}}, index=False)

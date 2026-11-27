@@ -1,14 +1,14 @@
 package internal.sdmxdl.cli.ext;
 
-import nbbrd.console.picocli.csv.CsvOutput;
-import nbbrd.io.text.Formatter;
-import nbbrd.picocsv.Csv;
-
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import nbbrd.console.picocli.csv.CsvOutput;
+import nbbrd.io.function.IOConsumer;
+import nbbrd.io.text.Formatter;
+import nbbrd.picocsv.Csv;
 
 @lombok.Value
 @lombok.Builder
@@ -27,7 +27,8 @@ public class CsvTable<T> {
             return column(new CsvColumn<>(name, extractor::apply));
         }
 
-        public <C> Builder<T> columnOf(String name, Function<? super T, ? extends C> extractor, Formatter<C> formatter) {
+        public <C> Builder<T> columnOf(
+                String name, Function<? super T, ? extends C> extractor, Formatter<C> formatter) {
             return column(new CsvColumn<>(name, formatter.compose(extractor)));
         }
     }
@@ -41,7 +42,7 @@ public class CsvTable<T> {
     }
 
     public void write(CsvOutput csv, Iterator<T> rows) throws IOException {
-        CsvUtil.write(csv, this::writeNames, w -> {
+        write(csv, this::writeNames, w -> {
             while (rows.hasNext()) {
                 writeValues(w, rows.next());
             }
@@ -60,5 +61,13 @@ public class CsvTable<T> {
             column.writeValue(writer, row);
         }
         writer.writeEndOfLine();
+    }
+
+    public static void write(CsvOutput csv, IOConsumer<Csv.Writer> head, IOConsumer<Csv.Writer> body)
+            throws IOException {
+        try (Csv.Writer w = csv.newCsvWriter()) {
+            if (!csv.isAppending()) head.acceptWithIO(w);
+            body.acceptWithIO(w);
+        }
     }
 }

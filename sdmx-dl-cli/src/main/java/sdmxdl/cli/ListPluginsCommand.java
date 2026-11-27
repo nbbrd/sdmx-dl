@@ -19,14 +19,13 @@ package sdmxdl.cli;
 import internal.sdmxdl.cli.Plugin;
 import internal.sdmxdl.cli.WebOptions;
 import internal.sdmxdl.cli.ext.CsvTable;
-import internal.sdmxdl.cli.ext.CsvUtil;
 import internal.sdmxdl.cli.ext.RFC4180OutputOptions;
-import nbbrd.io.text.Formatter;
-import picocli.CommandLine;
-
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.Callable;
+import nbbrd.io.text.Formatter;
+import picocli.CommandLine;
+import sdmxdl.format.csv.CsvUtil;
 
 /**
  * @author Philippe Charles
@@ -47,8 +46,7 @@ public final class ListPluginsCommand implements Callable<Void> {
     }
 
     private CsvTable<Plugin> getTable() {
-        return CsvTable
-                .builderOf(Plugin.class)
+        return CsvTable.builderOf(Plugin.class)
                 .columnOf("Type", Plugin::getType, Formatter.onEnum())
                 .columnOf("Id", Plugin::getId)
                 .columnOf("Properties", Plugin::getProperties, CsvUtil.DEFAULT_LIST_FORMATTER)

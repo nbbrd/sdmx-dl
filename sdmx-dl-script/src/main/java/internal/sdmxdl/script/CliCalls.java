@@ -56,7 +56,7 @@ public final class CliCalls implements RequestVisitor<CliCall> {
         if (request.getDetail() != Detail.FULL) {
             result.warning("Detail '" + request.getDetail() + "' is not supported by the CLI; FULL is used instead");
         }
-        return result.column("Series").column("ObsPeriod").column("ObsValue").build();
+        return result.build();
     }
 
     @Override
@@ -72,7 +72,7 @@ public final class CliCalls implements RequestVisitor<CliCall> {
         if (request.getTruncate() != HasDescription.NO_DESCRIPTION_LIMIT) {
             result.argument("--truncate").argument(String.valueOf(request.getTruncate()));
         }
-        return result.column("Ref").column("Name").column("Description").build();
+        return result.build();
     }
 
     @Override

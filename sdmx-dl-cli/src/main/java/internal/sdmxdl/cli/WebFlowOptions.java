@@ -16,7 +16,6 @@
  */
 package internal.sdmxdl.cli;
 
-import java.util.Comparator;
 import picocli.CommandLine;
 import sdmxdl.*;
 
@@ -33,7 +32,4 @@ public class WebFlowOptions extends WebSourceOptions {
             converter = DataflowRefConverter.class,
             descriptionKey = "cli.sdmx.flow")
     private FlowRef flow;
-
-    public static final Comparator<Series> SERIES_BY_KEY =
-            Comparator.comparing(series -> series.getKey().toString());
 }

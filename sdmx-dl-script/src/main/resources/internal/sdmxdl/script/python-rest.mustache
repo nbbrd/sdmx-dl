@@ -7,8 +7,13 @@
 {{#stdout}}
 import contextlib
 {{/stdout}}
+{{#list}}
 import csv
 import json
+{{/list}}
+{{#dataSet}}
+import shutil
+{{/dataSet}}
 {{#stdout}}
 import sys
 {{/stdout}}
@@ -24,17 +29,15 @@ with urllib.request.urlopen(f{{urlWithParameters}}) as response:
 {{^hasParameters}}
 with urllib.request.urlopen({{url}}) as response:
 {{/hasParameters}}
+{{#dataSet}}
+    with {{binaryOutput}} as output:
+        shutil.copyfileobj(response, output)
+{{/dataSet}}
+{{#list}}
     payload = json.load(response)
 
 with {{output}} as output:
     writer = csv.writer(output)
-{{#dataSet}}
-    writer.writerow(["Series", "ObsPeriod", "ObsValue"])
-    for series in payload.get("data", []):
-        for obs in series.get("obs", []):
-            writer.writerow([series["key"], obs["period"].split("/")[0], obs.get("value", 0.0)])
-{{/dataSet}}
-{{#list}}
     writer.writerow({{header}})
     for item in payload.get("items", []):
         writer.writerow({{row}})

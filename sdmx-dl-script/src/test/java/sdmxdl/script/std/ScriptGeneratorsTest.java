@@ -24,6 +24,59 @@ import sdmxdl.script.spi.ScriptGenerator;
 public class ScriptGeneratorsTest {
 
     @Test
+    public void testJBangDataOutputFile() {
+        DataRequest request = DataRequest.builder()
+                .databaseOf("db")
+                .flowOf("ECB,EXR,1.0")
+                .languagesOf("fr")
+                .seriesOffset(20)
+                .seriesLimit(10)
+                .detail(Detail.DATA_ONLY)
+                .build();
+        ScriptOptions options =
+                ScriptOptions.builder().outputFile("out dir\\it's.csv").build();
+
+        assertThat(ScriptManager.ofServiceLoader()
+                        .generate(ScriptTarget.parse("jbang/java"), "my source", request, options)
+                        .getContent())
+                .contains(
+                        ".usingName(\"my source\")\n",
+                        ".databaseOf(\"db\")",
+                        ".flowOf(\"ECB,EXR,1.0\")",
+                        ".languagesOf(\"fr\")",
+                        ".seriesOffset(20)",
+                        ".seriesLimit(10)",
+                        ".detailOf(\"DATA_ONLY\")",
+                        ".exportData(request, \"csv\", Path.of(\"out dir\\\\it's.csv\"));")
+                .doesNotContain(
+                        "PrintWriter",
+                        "String csv(",
+                        "System.out",
+                        "java.nio.file.Files",
+                        "MetaRequest",
+                        "getDataFormat");
+    }
+
+    @Test
+    public void testPowerShellDataOutputFile() {
+        ScriptOptions options =
+                ScriptOptions.builder().outputFile("out dir\\it's.csv").build();
+        DataRequest request = DataRequest.builder().flowOf("EXR").build();
+        ScriptManager manager = ScriptManager.ofServiceLoader();
+
+        assertThat(manager.generate(ScriptTarget.parse("powershell/rest"), "ECB", request, options)
+                        .getContent())
+                .contains("$ErrorActionPreference = 'Stop'\n")
+                .contains("-Body @{ format = 'csv' } -OutFile 'out dir\\it''s.csv'\n")
+                .doesNotContain("ConvertFrom-Csv", "ConvertTo-Csv", "Export-Csv");
+        assertThat(manager.generate(ScriptTarget.parse("powershell/cli"), "ECB", request, options)
+                        .getContent())
+                .contains("& sdmx-dl fetch data ECB EXR all -o 'out dir\\it''s.csv'\n")
+                .contains("if ($LASTEXITCODE -ne 0)")
+                .doesNotContain("ConvertFrom-Csv", "ConvertTo-Csv", "Export-Csv");
+    }
+
+    @Test
     public void testTargets() {
         assertThat(ScriptManager.ofServiceLoader().getTargets())
                 .extracting(ScriptTarget::toString)

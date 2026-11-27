@@ -334,3 +334,25 @@ function downloadSeriesCsv() {
     const rows = sortedObs(series).map(item => [formatPeriod(item.period), String(item.value), (item.meta || {}).OBS_STATUS || ''].map(quote).join(','));
     downloadText(['period,value,status', ...rows].join('\n') + '\n', `${state.dataset.source}_${flowIdOf(state.dataset.flow)}_${series.key}.csv`, 'text/csv');
 }
+
+/**
+ * Download the current series as a server-side export
+ * @param {string} format - Export format id
+ */
+function downloadSeriesExport(format) {
+    const series = state.series;
+    if (!series) return;
+    const dataset = state.dataset;
+    downloadFromApi(exportDataUrl(dataset.source, dataset.flow, { key: series.key, database: dataset.database }, format));
+}
+
+/**
+ * Add the server export formats to the series download menu
+ */
+async function loadSeriesExportFormats() {
+    const formats = await loadExportFormats();
+    if (formats.length === 0) return;
+    byId('series-download-menu').innerHTML = '<li><h6 class="dropdown-header">Export formats</h6></li>'
+        + exportFormatItems(formats, 'downloadSeriesExport');
+    byId('series-download-toggle').hidden = false;
+}

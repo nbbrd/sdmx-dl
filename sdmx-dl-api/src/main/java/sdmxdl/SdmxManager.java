@@ -16,12 +16,18 @@
  */
 package sdmxdl;
 
+import static java.util.stream.Collectors.toList;
+
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 import lombok.NonNull;
 import nbbrd.design.SealedType;
 import nbbrd.design.ThreadSafe;
 import org.jspecify.annotations.Nullable;
+import sdmxdl.ext.FileFormatInfo;
+import sdmxdl.ext.Persistence;
 import sdmxdl.file.SdmxFileManager;
 import sdmxdl.web.SdmxWebManager;
 
@@ -42,4 +48,63 @@ public abstract class SdmxManager<SOURCE extends Source> {
     public abstract @Nullable Function<? super SOURCE, EventListener> getOnEvent();
 
     public abstract @Nullable Function<? super SOURCE, ErrorListener> getOnError();
+
+    public abstract @NonNull List<Persistence> getPersistences();
+
+    /**
+     * Gets the persistences that can format data sets, used as export formats.
+     *
+     * @return a non-null list of persistences, sorted like {@link #getPersistences()}
+     * @see Provider#exportData(DataRequest, String, java.io.OutputStream)
+     */
+    public final @NonNull List<Persistence> getExportPersistences() {
+        return getPersistences().stream()
+                .filter(SdmxManager::isExportPersistence)
+                .collect(toList());
+    }
+
+    /**
+     * Gets the export persistence of a format.
+     *
+     * @param format the id of an export format, ignoring case (e.g. {@code csv})
+     * @return a non-null persistence
+     * @throws IllegalArgumentException if the format is unknown
+     * @see #getExportPersistences()
+     */
+    public final @NonNull Persistence getExportPersistence(@NonNull String format) throws IllegalArgumentException {
+        List<Persistence> exportPersistences = getExportPersistences();
+        return exportPersistences.stream()
+                .filter(persistence -> persistence.getPersistenceId().equalsIgnoreCase(format))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown export format: '" + format
+                        + "', expecting one of "
+                        + exportPersistences.stream()
+                                .map(SdmxManager::getExportFormatId)
+                                .collect(toList())));
+    }
+
+    /**
+     * Gets the id of the export format of a persistence.
+     *
+     * @param persistence a non-null persistence
+     * @return the lower-case id of the persistence
+     */
+    public static @NonNull String getExportFormatId(@NonNull Persistence persistence) {
+        return persistence.getPersistenceId().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Gets the info about the exported content of a persistence.
+     *
+     * @param persistence a non-null persistence
+     * @return the info if the persistence can format data sets, {@code null} otherwise
+     */
+    public static @Nullable FileFormatInfo getExportInfoOrNull(@NonNull Persistence persistence) {
+        FileFormatInfo result = persistence.getFormatInfos().get(DataSet.class);
+        return result != null && result.isFormattingSupported() ? result : null;
+    }
+
+    private static boolean isExportPersistence(Persistence persistence) {
+        return getExportInfoOrNull(persistence) != null;
+    }
 }

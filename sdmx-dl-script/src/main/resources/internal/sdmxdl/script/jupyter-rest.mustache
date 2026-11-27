@@ -4,6 +4,10 @@
 {{#hasWarnings}}
 
 {{/hasWarnings}}
+{{#dataSet}}
+import io
+
+{{/dataSet}}
 import pandas as pd
 import requests
 
@@ -14,21 +18,13 @@ response = requests.get({{url}}, params={{parameters}})
 response = requests.get({{url}})
 {{/hasParameters}}
 response.raise_for_status()
-payload = response.json()
 
 {{#dataSet}}
-records = []
-for series in payload.get("data", []):
-    for obs in series.get("obs", []):
-        records.append({
-            "Series": series["key"],
-            "ObsPeriod": obs["period"].split("/")[0],
-            "ObsValue": obs.get("value", 0.0),
-        })
-
-df = pd.DataFrame(records, columns=["Series", "ObsPeriod", "ObsValue"])
+df = pd.read_csv(io.BytesIO(response.content))
 {{/dataSet}}
 {{#list}}
+payload = response.json()
+
 df = pd.DataFrame([{{row}} for item in payload.get("items", [])], columns={{header}})
 {{/list}}
 {{#hasOutputFile}}

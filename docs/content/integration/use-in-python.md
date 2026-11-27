@@ -10,46 +10,33 @@ This is a good fit for scheduled jobs and data pipelines; for interactive analys
 
 {{< tab "CLI" >}}
 
-If `sdmx-dl` is on your `PATH`, a script can run it with `subprocess` and parse its CSV output with the `csv` module:
+If `sdmx-dl` is on your `PATH`, a script can run it with `subprocess` and forward its CSV output directly:
 
 ```python
-import csv
-import io
 import subprocess
-import sys
 
-result = subprocess.run(
+subprocess.run(
     ["sdmx-dl", "fetch", "data", "ECB", "EXR", "M.CHF.EUR.SP00.A", "--last-n", "12"],
-    capture_output=True, text=True, check=True,
+    check=True,
 )
-
-writer = csv.writer(sys.stdout)
-writer.writerow(["Series", "ObsPeriod", "ObsValue"])
-for row in csv.DictReader(io.StringIO(result.stdout)):
-    writer.writerow([row["Series"], row["ObsPeriod"], row["ObsValue"]])
 ```
 {{< /tab >}}
 
 {{< tab "REST" >}}
 
-If the web service is running, a script can query it with `urllib` and reshape the JSON response (see the [response format]({{< relref "/ws#response-format" >}})):
+If the web service is running, a script can download the same CSV with `urllib`:
 
 ```python
-import csv
-import json
+import contextlib
+import shutil
 import sys
 import urllib.parse
 import urllib.request
 
-params = urllib.parse.urlencode({"key": "M.CHF.EUR.SP00.A", "lastN": 12})
-with urllib.request.urlopen(f"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?{params}") as response:
-    payload = json.load(response)
-
-writer = csv.writer(sys.stdout)
-writer.writerow(["Series", "ObsPeriod", "ObsValue"])
-for series in payload["data"]:
-    for obs in series["obs"]:
-        writer.writerow([series["key"], obs["period"].split("/")[0], obs["value"]])
+params = urllib.parse.urlencode({"format": "csv", "key": "M.CHF.EUR.SP00.A", "lastN": 12})
+with urllib.request.urlopen(f"http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export?{params}") as response:
+    with contextlib.nullcontext(sys.stdout.buffer) as output:
+        shutil.copyfileobj(response, output)
 ```
 {{< /tab >}}
 

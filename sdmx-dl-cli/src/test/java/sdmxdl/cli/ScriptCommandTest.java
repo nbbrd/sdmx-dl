@@ -54,10 +54,10 @@ public class ScriptCommandTest {
                 .isEqualTo(CommandLine.ExitCode.OK);
         assertThat(watcher.getErr()).isEmpty();
         assertThat(watcher.getOut())
-                .startsWith("import contextlib")
+                .startsWith("import subprocess")
                 .contains(
                         "[\"sdmx-dl\", \"fetch\", \"data\", \"ECB\", \"EXR\", \"M.CHF.EUR.SP00.A\", \"--last-n\", \"12\"]")
-                .contains("sys.stdout");
+                .contains("check=True");
     }
 
     @Test
@@ -76,7 +76,7 @@ public class ScriptCommandTest {
                         "http://example.org/api"))
                 .isEqualTo(CommandLine.ExitCode.OK);
         assertThat(watcher.getErr()).isEmpty();
-        assertThat(watcher.getOut()).contains("http://example.org/api/ECB/EXR/data?");
+        assertThat(watcher.getOut()).contains("http://example.org/api/ECB/EXR/data:export?");
     }
 
     @Test
@@ -154,7 +154,7 @@ public class ScriptCommandTest {
 
         assertThat(cmd.execute("ECB", "EXR", "M.CHF.EUR.SP00.A", "--no-log", "-P", "sdmxdl.script.python.x=y"))
                 .isEqualTo(CommandLine.ExitCode.OK);
-        assertThat(watcher.getOut()).startsWith("import contextlib");
+        assertThat(watcher.getOut()).startsWith("import subprocess");
         assertThat(watcher.getErr()).contains("Warning: Unsupported property 'sdmxdl.script.python.x' was ignored");
     }
 }
