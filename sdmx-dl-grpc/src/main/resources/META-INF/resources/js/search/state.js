@@ -16,7 +16,8 @@ const RECENT_LIMIT = 6;
 const STORAGE_KEYS = {
     recents: 'sdmxdl-search-recents',
     favorites: 'sdmxdl-search-favorites',
-    compare: 'sdmxdl-search-compare'
+    compare: 'sdmxdl-search-compare',
+    scope: 'sdmxdl-search-scope'
 };
 
 const state = {
@@ -308,7 +309,7 @@ function routeFromUrl() {
         openDataset(ref, { key: params.get('key') || '', series: params.get('series') || '', push: false });
     } else if (params.get('q') || params.get('scope')) {
         byId('q').value = params.get('q') || '';
-        byId('scope').value = params.get('scope') || '';
+        if (params.has('scope')) setScope(params.get('scope'));
         runSearch({ push: false });
     } else {
         goHome(false);

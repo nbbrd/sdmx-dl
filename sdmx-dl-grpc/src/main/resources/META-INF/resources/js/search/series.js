@@ -123,8 +123,8 @@ function sortedObs(series) {
 
 function renderSeriesKpis() {
     const obs = sortedObs(state.series);
-    const kpi = (label, value, detail) => `
-        <div class="col-6 col-sm-3"><div class="border rounded p-2 h-100">
+    const kpi = (label, value, detail, index) => `
+        <div class="col-6 col-sm-3"><div class="border rounded p-2 h-100${index === undefined ? '' : ` kpi-obs" tabindex="0" title="Show in the chart" onmouseenter="highlightObs(${index})" onmouseleave="highlightObs(-1)" onfocus="highlightObs(${index})" onblur="highlightObs(-1)`}">
             <div class="small text-secondary">${label}</div>
             <div class="fs-5 fw-semibold">${value}</div>
             <div class="small text-secondary">${detail}</div>
@@ -135,17 +135,19 @@ function renderSeriesKpis() {
     }
     const last = obs[obs.length - 1];
     const previous = obs[obs.length - 2];
-    const peak = obs.reduce((a, b) => Number(b.value) > Number(a.value) ? b : a);
-    const low = obs.reduce((a, b) => Number(b.value) < Number(a.value) ? b : a);
+    const peakIndex = obs.reduce((best, item, index) => Number(item.value) > Number(obs[best].value) ? index : best, 0);
+    const lowIndex = obs.reduce((best, item, index) => Number(item.value) < Number(obs[best].value) ? index : best, 0);
+    const peak = obs[peakIndex];
+    const low = obs[lowIndex];
     let change = formatPeriod(last.period);
     if (previous && Number(previous.value) !== 0) {
         const percent = (Number(last.value) - Number(previous.value)) / Math.abs(Number(previous.value)) * 100;
         const css = percent > 0 ? 'text-success' : percent < 0 ? 'text-danger' : '';
         change += ` · <span class="${css}">${percent > 0 ? '+' : ''}${percent.toFixed(2)}%</span>`;
     }
-    byId('series-kpis').innerHTML = kpi('Latest', formatValue(last.value), change)
-        + kpi('Peak', formatValue(peak.value), formatPeriod(peak.period))
-        + kpi('Low', formatValue(low.value), formatPeriod(low.period))
+    byId('series-kpis').innerHTML = kpi('Latest', formatValue(last.value), change, obs.length - 1)
+        + kpi('Peak', formatValue(peak.value), formatPeriod(peak.period), peakIndex)
+        + kpi('Low', formatValue(low.value), formatPeriod(low.period), lowIndex)
         + kpi('Observations', formatCount(obs.length), `${formatPeriod(obs[0].period)} → ${formatPeriod(last.period)}`);
 }
 
@@ -213,6 +215,13 @@ async function renderSeriesChart() {
         hovertemplate: '%{text}: %{y}<extra></extra>',
         fill: 'tozeroy',
         fillcolor: 'rgba(0, 68, 149, 0.08)'
+    }, {
+        x: [],
+        y: [],
+        type: 'scatter',
+        mode: 'markers',
+        marker: { size: 13, color: theme.layout.colorway[1], line: { width: 2, color: 'white' } },
+        hoverinfo: 'skip'
     }], {
         ...theme.layout,
         margin: { t: 10, r: 10, b: 30, l: 50 },
@@ -221,6 +230,26 @@ async function renderSeriesChart() {
         yaxis: { ...theme.layout.yaxis, rangemode: 'normal' }
     }, theme.config);
     applyRange();
+}
+
+/**
+ * Highlight an observation of the current series in the chart
+ * @param {number} index - Index in the sorted observations, or -1 to clear
+ */
+function highlightObs(index) {
+    const chart = byId('series-chart');
+    const obs = state.series ? sortedObs(state.series) : [];
+    if (typeof Plotly === 'undefined' || !chart.classList.contains('js-plotly-plot')) return;
+    const item = obs[index];
+    Plotly.restyle(chart, {
+        x: [item ? [periodStartOf(item.period)] : []],
+        y: [item ? [Number(item.value)] : []]
+    }, [1]);
+    if (item) {
+        Plotly.Fx.hover(chart, [{ curveNumber: 0, pointNumber: index }]);
+    } else {
+        Plotly.Fx.unhover(chart);
+    }
 }
 
 let rangeYears = 0;

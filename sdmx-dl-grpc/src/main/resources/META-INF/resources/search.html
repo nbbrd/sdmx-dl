@@ -43,9 +43,13 @@
                 <i class="bi bi-search text-secondary" aria-hidden="true"></i>
                 <input id="q" class="form-control" type="search" autocomplete="off" aria-label="Search"
                        placeholder="Search datasets, or paste SOURCE/FLOW/KEY">
-                <select id="scope" class="form-select form-select-sm w-auto border-0 bg-body-tertiary rounded-pill" aria-label="Source" onchange="onScopeChange()">
-                    <option value="">All sources</option>
-                </select>
+                <div class="dropdown" id="scope-dropdown">
+                    <button id="scope" class="btn btn-sm bg-body-tertiary rounded-pill dropdown-toggle text-nowrap" type="button"
+                            data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Sources">
+                        <span id="scope-label">All sources</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end scope-menu shadow" id="scope-menu"></div>
+                </div>
                 <button class="btn btn-primary rounded-pill px-3" type="submit" id="search-btn">Search</button>
             </form>
             <div id="suggest" class="suggest list-group shadow d-none" role="listbox"></div>
@@ -151,7 +155,7 @@
                                 </div>
                                 <button class="btn btn-sm btn-outline-warning" id="favorite-btn" type="button" title="Add to favorites" onclick="toggleFavorite()"><i id="favorite-icon" class="bi bi-star"></i></button>
                             </div>
-                            <p class="small text-secondary mt-2 mb-0" id="dataset-description"></p>
+                            <p class="small text-secondary mt-2 mb-0 dataset-description" id="dataset-description" tabindex="0"></p>
                         </div>
                     </div>
 
@@ -291,7 +295,7 @@
             </div>
         </div>
 
-        <div class="d-flex flex-wrap gap-2 mt-3">
+        <div class="d-flex flex-wrap gap-2 drawer-actions" id="drawer-actions">
             <div class="btn-group" id="series-download">
                 <button class="btn btn-primary" type="button" onclick="downloadSeriesCsv()" title="Period, value and status of the observations"><i class="bi bi-download"></i> Download CSV</button>
                 <button class="btn btn-primary dropdown-toggle dropdown-toggle-split" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More formats" id="series-download-toggle" hidden><span class="visually-hidden">More formats</span></button>

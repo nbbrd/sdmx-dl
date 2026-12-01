@@ -223,13 +223,36 @@ main,
     border-color: var(--bs-warning-border-subtle);
 }
 
-#scope option {
-    color: var(--bs-body-color);
-    background-color: var(--bs-body-bg);
+.scope-menu {
+    max-height: min(24rem, 70vh);
+    max-width: min(22rem, 90vw);
+    overflow-y: auto;
 }
 
-#scope option.restricted {
+.scope-menu .dropdown-item {
+    cursor: pointer;
+}
+
+.scope-menu .restricted {
     color: var(--bs-warning-text-emphasis);
+}
+
+.dataset-description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    cursor: help;
+}
+
+.dataset-description:hover,
+.dataset-description:focus {
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+    max-height: 40vh;
+    overflow-y: auto;
+    outline: none;
 }
 
 .score {
@@ -303,6 +326,8 @@ main,
     visibility: hidden;
     transition: transform .25s, visibility 0s linear .25s;
     overflow: auto;
+    display: flex;
+    flex-direction: column;
 }
 
 .drawer.open {
@@ -333,8 +358,57 @@ main,
 }
 
 .obs-table {
-    max-height: 14rem;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
+}
+
+.obs-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+/* the observation table fills the drawer and scrolls alone, unless the screen is too small */
+#series-body {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+#tab-obs,
+#tab-dims,
+#tab-use {
+    margin-bottom: 1rem;
+}
+
+#tab-obs:not(.d-none) {
+    flex: 1 1 0;
+    min-height: 12rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.kpi-obs {
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+}
+
+.kpi-obs:hover,
+.kpi-obs:focus {
+    border-color: var(--bs-primary) !important;
+    background-color: var(--bs-primary-bg-subtle);
+    outline: none;
+}
+
+.drawer-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: auto -1rem -1rem;
+    padding: .75rem 1rem;
+    background: var(--bs-body-bg);
+    border-top: var(--bs-border-width) solid var(--bs-border-color);
 }
 
 pre.code {

@@ -13,7 +13,7 @@ function goHome(push = true) {
     state.search.query = '';
     state.search.token++;
     byId('q').value = '';
-    byId('scope').value = state.search.scope = '';
+    state.search.scope = '';
     updateScopeStyle();
     byId('crumb-dataset-text').textContent = 'Narrow down';
     byId('crumb-series-text').textContent = 'Inspect a series';
@@ -157,8 +157,8 @@ function showSuggestions() {
     suggestTimer = setTimeout(async () => {
         try {
             const result = await getJSON(apiUrl(['flows'], {
-                sources: byId('scope').value || 'all',
-                maxConfidentiality: byId('scope').value ? '' : 'PUBLIC',
+                sources: getScope() || 'all',
+                maxConfidentiality: getScope() ? '' : 'PUBLIC',
                 query,
                 maxResults: SUGGEST_MAX_RESULTS,
                 timeout: SUGGEST_TIMEOUT_MS,

@@ -22,6 +22,7 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.logging.LogEntry;
 import org.openqa.selenium.logging.LogType;
 import org.openqa.selenium.logging.LoggingPreferences;
@@ -117,8 +118,9 @@ class SearchHtmlTest {
 
         assertThat(eval("document.body.classList.contains('landing')")).isEqualTo(true);
         assertThat(eval("document.getElementById('source-count').textContent")).isEqualTo("3 sources");
-        assertThat(eval("[...document.querySelectorAll('#scope option')].map(o => o.value).join(',')"))
-                .isEqualTo(",BBK,ECB,ESTAT");
+        assertThat(eval("[...document.querySelectorAll('#scope-menu input')].map(o => o.value).join(',')"))
+                .isEqualTo("BBK,ECB,ESTAT");
+        assertThat(text("document.getElementById('scope-label').textContent")).isEqualTo("All sources");
         assertThat(eval("getComputedStyle(document.getElementById('crumbbar')).display"))
                 .isEqualTo("none");
 
@@ -393,25 +395,114 @@ class SearchHtmlTest {
     void testRestrictedSources() {
         open("?q=exchange");
         waitFor("document.querySelector('#results .result')");
-        assertThat(text("document.querySelector('#scope option[value=\"\"]').textContent"))
+        assertThat(text("document.querySelector('#scope-menu .scope-all').textContent.trim()"))
                 .isEqualTo("All sources");
-        assertThat(eval("document.querySelectorAll('#scope optgroup').length")).isEqualTo(0L);
+        assertThat(eval("document.querySelectorAll('#scope-menu .dropdown-header').length"))
+                .isEqualTo(0L);
 
         js.executeScript("state.sources.find(s => s.id === 'ECB').confidentiality = 'CONFIDENTIAL';"
                 + "renderSources(); renderResults();");
 
-        assertThat(text("document.querySelector('#scope option[value=\"\"]').textContent"))
+        assertThat(text("document.querySelector('#scope-menu .scope-all').textContent.trim()"))
                 .isEqualTo("All public sources");
-        assertThat(text("document.querySelector('#scope optgroup:last-child option.restricted').value"))
+        assertThat(text("document.querySelector('#scope-menu .restricted input').value"))
                 .isEqualTo("ECB");
         assertThat(eval("!!document.querySelector('#results .source-tile.restricted .bi-lock-fill')"))
                 .isEqualTo(true);
         assertThat(eval("!!document.querySelector('#facet-source .bi-lock-fill')"))
                 .isEqualTo(true);
 
-        js.executeScript("document.getElementById('scope').value = 'ECB'; updateScopeStyle();");
+        js.executeScript("setScope('ECB')");
         assertThat(eval("document.getElementById('scope').classList.contains('scope-restricted')"))
                 .isEqualTo(true);
         assertThat(text("document.getElementById('scope').title")).contains("CONFIDENTIAL");
+    }
+
+    @Test
+    @DisplayName("Several sources can be selected and the selection persists across reloads")
+    void testMultiSourceScope() {
+        open("");
+        driver.findElement(By.id("scope")).click();
+        driver.findElement(By.cssSelector("#scope-menu input[value='ECB']")).click();
+        driver.findElement(By.cssSelector("#scope-menu input[value='BBK']")).click();
+        assertThat(text("document.getElementById('scope-label').textContent")).isEqualTo("ECB +1");
+
+        driver.findElement(By.id("q")).click();
+        waitFor("state.view === 'search' && state.search.scope === 'ECB,BBK'");
+        assertThat(eval("new URLSearchParams(window.location.search).get('scope')"))
+                .isEqualTo("ECB,BBK");
+
+        open("");
+        assertThat(eval("getScope()")).isEqualTo("ECB,BBK");
+        assertThat(eval("[...document.querySelectorAll('#scope-menu input:checked')].map(o => o.value).join(',')"))
+                .isEqualTo("BBK,ECB");
+
+        js.executeScript("setScope('')");
+        open("");
+        assertThat(text("document.getElementById('scope-label').textContent")).isEqualTo("All sources");
+    }
+
+    @Test
+    @DisplayName("Dataset description is shown as plain text and series show a loading state")
+    void testDatasetDescriptionAndLoading() {
+        openExchangeRates();
+        js.executeScript("state.dataset.description = '<p>Rates &amp; <b>spreads</b></p>&lt;br&gt;daily';"
+                + " renderDatasetHeader();");
+        assertThat(text("document.getElementById('dataset-description').textContent"))
+                .isEqualTo("Rates & spreads daily");
+
+        js.executeScript("window.slowData = new Promise(resolve => window.releaseData = resolve);"
+                + " const original = getJSON;"
+                + " window.getJSON = async (url, ...rest) => { if (url.includes('/data')) await window.slowData; return original(url, ...rest); };"
+                + " refreshDataset();");
+        waitFor("document.querySelector('#series .placeholder-message')");
+        assertThat(text("document.getElementById('series').textContent"))
+                .contains("Loading series")
+                .doesNotContain("No series");
+
+        js.executeScript("window.releaseData()");
+        waitFor("document.querySelectorAll('#series tr.series-row').length === 2");
+    }
+
+    @Test
+    @DisplayName("Series drawer keeps its actions visible above long content")
+    void testDrawerActionsVisible() {
+        open("?source=ECB&flow=EXR&key=M.CHF.EUR.SP00.A&series=M.CHF.EUR.SP00.A");
+        waitFor("document.querySelectorAll('#obs-body tr').length === 312");
+        js.executeScript("showSeriesTab('dims')");
+        js.executeScript("document.getElementById('dimension-list').style.minHeight = '3000px'");
+        assertThat(
+                        eval(
+                                "document.getElementById('drawer-actions').getBoundingClientRect().bottom <= window.innerHeight"))
+                .isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("Series KPIs highlight their observation and only the observation table scrolls")
+    void testSeriesKpisAndLayout() {
+        open("?source=ECB&flow=EXR&key=M.CHF.EUR.SP00.A&series=M.CHF.EUR.SP00.A");
+        waitFor("document.querySelectorAll('#obs-body tr').length === 312");
+        waitFor("document.querySelector('#series-chart.js-plotly-plot')");
+
+        assertThat(eval("document.querySelectorAll('#series-kpis .kpi-obs').length"))
+                .isEqualTo(3L);
+        new Actions(driver)
+                .moveToElement(driver.findElement(By.cssSelector("#series-kpis .kpi-obs")))
+                .perform();
+        waitFor("document.getElementById('series-chart').data[1].x.length === 1");
+        assertThat(eval("document.getElementById('series-chart').data[1].x[0]"))
+                .isEqualTo(eval("periodStartOf(sortedObs(state.series).at(-1).period)"));
+        js.executeScript("highlightObs(-1)");
+        assertThat(eval("document.getElementById('series-chart').data[1].x.length"))
+                .isEqualTo(0L);
+
+        assertThat(
+                        eval(
+                                "(() => { const d = document.getElementById('drawer'); return d.scrollHeight <= d.clientHeight; })()"))
+                .isEqualTo(true);
+        assertThat(
+                        eval(
+                                "(() => { const o = document.querySelector('.obs-table'); return o.scrollHeight > o.clientHeight; })()"))
+                .isEqualTo(true);
     }
 }

@@ -9,7 +9,7 @@
 async function runSearch(options = {}) {
     const push = options.push !== false;
     const query = byId('q').value.trim();
-    const scope = byId('scope').value;
+    const scope = getScope();
     hideSuggestions();
     updateScopeStyle();
 
@@ -183,7 +183,7 @@ function renderSearchStatus() {
         const pending = search.pending;
         const label = pending.length
             ? `${pending.length} slow source${plural(pending.length)} still searching, results will be added when ${pending.length === 1 ? 'it answers' : 'they answer'}`
-            : (search.scope ? `Searching ${escapeHtml(search.scope)}…` : 'Searching all sources…');
+            : (search.scope ? `Searching ${escapeHtml(search.scope.replace(/,/g, ', '))}…` : 'Searching all sources…');
         html = `
             <div class="search-progress card card-body py-2 mb-2 small">
                 <div class="d-flex align-items-center gap-2">
@@ -211,7 +211,7 @@ function renderSearchStatus() {
 
 function onScopeChange() {
     updateScopeStyle();
-    if (byId('q').value.trim() || byId('scope').value || state.view === 'search') runSearch();
+    if (byId('q').value.trim() || getScope() || state.view === 'search') runSearch();
 }
 
 function onSortChange() {
@@ -268,7 +268,7 @@ function renderResults() {
     const page = entries.slice(first, first + SEARCH_PAGE_SIZE);
 
     byId('result-count').textContent = `${formatCount(search.total)} dataset${search.total === 1 ? '' : 's'}`;
-    byId('result-time').textContent = (search.query ? `for “${search.query}”` : `in ${search.scope}`) + ` · ${formatCount(search.elapsed)} ms`;
+    byId('result-time').textContent = (search.query ? `for “${search.query}”` : `in ${search.scope.replace(/,/g, ', ')}`) + ` · ${formatCount(search.elapsed)} ms`;
     byId('prev-page').disabled = search.page === 0;
     byId('next-page').disabled = first + SEARCH_PAGE_SIZE >= count;
     byId('page-info').textContent = count

@@ -69,7 +69,7 @@ async function openDataset(ref, options = {}) {
     renderDatasetHeader();
     byId('dimensions').innerHTML = loadingMessage('Loading structure…');
     byId('keybar').innerHTML = '';
-    byId('series').innerHTML = '';
+    byId('series').innerHTML = `<tr><td colspan="2">${loadingMessage('Loading series…')}</td></tr>`;
     byId('series-grid').innerHTML = '';
     byId('series-footer').textContent = '';
     byId('more-series-btn').classList.add('d-none');
@@ -137,8 +137,19 @@ function renderDatasetHeader() {
         + escapeHtml(sourceName ? `${dataset.source} · ${sourceName}` : dataset.source);
     byId('dataset-name').textContent = dataset.name || flowIdOf(dataset.flow);
     byId('dataset-ref').textContent = dataset.flow + (dataset.database ? ` (${dataset.database})` : '');
-    byId('dataset-description').textContent = dataset.description && dataset.description !== dataset.name ? dataset.description : '';
+    byId('dataset-description').textContent = dataset.description && dataset.description !== dataset.name ? toPlainText(dataset.description) : '';
     updateFavoriteButton();
+}
+
+/**
+ * Strip the markup of a description, as the plainText option of the API does, and decode the entities
+ * @param {string} text - Text that may contain HTML
+ * @returns {string} - Plain text
+ */
+function toPlainText(text) {
+    const stripped = String(text || '').replace(/<[^>]*>/g, ' ');
+    const decoded = new DOMParser().parseFromString(stripped, 'text/html').documentElement.textContent;
+    return decoded.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -182,7 +193,8 @@ async function loadAvailability(dataset, token) {
 async function loadSeries(dataset, token, append) {
     const offset = append ? dataset.series.length : 0;
     if (!append) {
-        byId('series-footer').innerHTML = `<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading series…`;
+        dataset.seriesLoading = true;
+        renderSeriesList();
     }
     byId('more-series-btn').disabled = true;
     try {
@@ -211,6 +223,7 @@ async function loadSeries(dataset, token, append) {
         }
         dataset.seriesError = error.message;
     }
+    if (!append) dataset.seriesLoading = false;
     byId('more-series-btn').disabled = false;
     renderDataset();
 }
@@ -254,7 +267,7 @@ function renderDataset() {
 
     const total = dataset.seriesTotal;
     const unfiltered = dataset.unfilteredTotal;
-    byId('match-count').textContent = formatCount(total);
+    byId('match-count').textContent = dataset.seriesLoading ? '…' : formatCount(total);
     byId('total-count').textContent = typeof unfiltered === 'number' ? formatCount(unfiltered) : '…';
     byId('match-bar').style.width = (typeof unfiltered === 'number' && unfiltered > 0 ? Math.max(2, total / unfiltered * 100) : 100) + '%';
     byId('crumb-dataset-text').textContent = `${flowIdOf(dataset.flow)} · ${formatCount(total)} series`;
@@ -362,6 +375,13 @@ function renderSeriesList() {
     const dataset = state.dataset;
     const list = filteredSeries();
     const selectedKey = state.series && state.series.key;
+    if (dataset.seriesLoading) {
+        byId('series').innerHTML = `<tr><td colspan="2">${loadingMessage('Loading series…')}</td></tr>`;
+        byId('series-grid').innerHTML = `<div class="col-12">${loadingMessage('Loading series…')}</div>`;
+        byId('series-footer').textContent = '';
+        byId('more-series-btn').classList.add('d-none');
+        return;
+    }
     const empty = dataset.seriesError
         ? errorMessage(dataset.seriesError)
         : `No series match this selection. <a href="#" onclick="event.preventDefault(); resetDimensions()">Reset</a>`;
