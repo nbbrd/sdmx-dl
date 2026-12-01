@@ -49,7 +49,7 @@ Targets A target is written as &lt;language&gt;/&lt;transport&gt;, where the tra
 <meta property="article:section" content="Integration" />
     <meta
       property="article:modified_time"
-      content="2026-11-27T13:44:24+01:00"
+      content="2026-11-27T16:35:49+01:00"
     />
 
 
@@ -69,7 +69,7 @@ Targets A target is written as &lt;language&gt;/&lt;transport&gt;, where the tra
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/integration/generate-scripts/",
       "headline": "Generate scripts",
       "description": "Let sdmx-dl write the integration script for you. Describe a request once (source, flow, key, filters…) and get a ready-to-run script in the language and transport of your choice, already reshaped into a table like the examples of this section.\nThe script is only generated, never executed: copy it into your own workflow and run it there.\nTargets A target is written as \u003clanguage\u003e\/\u003ctransport\u003e, where the transport is the approach used by the script: cli, rest or java.",
-      "wordCount": "829",
+      "wordCount": "900",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -80,7 +80,7 @@ Targets A target is written as &lt;language&gt;/&lt;transport&gt;, where the tra
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-11-27T13:44:24.00Z",
+      "dateModified": "2026-11-27T16:35:49.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -1826,7 +1826,7 @@ Describe a request once (source, flow, key, filters…) and get a ready-to-run s
 			</tr>
 			<tr>
 					<td><code>bash/cli</code></td>
-					<td>bash script, reshaped with Miller (<code>mlr</code>)</td>
+					<td>bash script</td>
 					<td>CSV</td>
 					<td><a
   class="gdoc-markdown__link"
@@ -1835,7 +1835,7 @@ Describe a request once (source, flow, key, filters…) and get a ready-to-run s
 			</tr>
 			<tr>
 					<td><code>bash/rest</code></td>
-					<td>bash script with <code>curl</code> and <code>jq</code></td>
+					<td>bash script with <code>curl</code> (<code>jq</code> for flows)</td>
 					<td>CSV</td>
 					<td><a
   class="gdoc-markdown__link"
@@ -1880,7 +1880,7 @@ Describe a request once (source, flow, key, filters…) and get a ready-to-run s
 			</tr>
 			<tr>
 					<td><code>r/rest</code></td>
-					<td>R script (<code>jsonlite</code>)</td>
+					<td>R script (<code>jsonlite</code> for flows)</td>
 					<td>CSV</td>
 					<td><a
   class="gdoc-markdown__link"
@@ -1936,13 +1936,18 @@ Describe a request once (source, flow, key, filters…) and get a ready-to-run s
 </table> </div>
 <p>Every target supports two requests:</p>
 <ul>
-<li><strong>data</strong>: fetch observations, as <code>Series</code>, <code>ObsPeriod</code>, <code>ObsValue</code> columns;</li>
+<li><strong>data</strong>: fetch observations, as <code>Series</code>, <code>ObsAttributes</code>, <code>ObsPeriod</code>, <code>ObsValue</code> columns;</li>
 <li><strong>flows</strong>: list or search the flows of a source, as <code>Ref</code>, <code>Name</code>, <code>Description</code> columns.</li>
 </ul>
 <p>The list of targets is extensible (see <a
   class="gdoc-markdown__link"
   href="#custom-targets"
 >Custom targets</a>); ask your installation for the current list with <code>sdmx-dl script targets</code>.</p>
+<p>REST data scripts use <code>data:export?format=csv</code> and require a server with CSV export support.
+They consume the same four-column CSV as the CLI, without flattening JSON.
+Notebook, R and Power Query scripts load this CSV into a table using their native type inference; select or convert columns explicitly if your workflow requires fixed types.
+REST flow scripts still reshape JSON responses.
+Java data scripts use the shared CSV persistence, bundled in <code>sdmx-dl-standalone</code>.</p>
 <div class="flex align-center gdoc-page__anchorwrap">
     <h2 id="usage"
     >

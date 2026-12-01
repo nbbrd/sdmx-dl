@@ -14,9 +14,9 @@
 
   <meta name="description" content="Bring sdmx-dl into Jupyter notebooks when you want interactive exploration, live charting, or reproducible analysis alongside your data fetching.
 CLI Jupyter can call sdmx-dl using shell commands and then load the output:
-import subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=&#39;w&#39;, suffix=&#39;.csv&#39;, delete=False).name subprocess.run([ &#39;sdmx-dl&#39;, &#39;fetch&#39;, &#39;data&#39;, &#39;ECB&#39;, &#39;EXR&#39;, &#39;M.CHF.EUR.SP00.A&#39;, &#39;--last-n&#39;, &#39;12&#39;, &#39;-o&#39;, outfile ], check=True) df = pd.read_csv(outfile)[[&#39;Series&#39;, &#39;ObsPeriod&#39;, &#39;ObsValue&#39;]] os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.
-REST If the web service is running, notebooks can fetch JSON directly and reshape it (see the response format):
-import requests import pandas as pd url = &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; payload = requests.get(url).json() records = [] for series in payload[&#39;data&#39;]: for obs in series[&#39;obs&#39;]: records.append({ &#39;Series&#39;: series[&#39;key&#39;], &#39;ObsPeriod&#39;: obs[&#39;period&#39;].split(&#39;/&#39;)[0], &#39;ObsValue&#39;: obs[&#39;value&#39;] }) df = pd.DataFrame(records) df The same pattern works for discovery endpoints like sources, flows, or dimensions:
+import subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=&#39;w&#39;, suffix=&#39;.csv&#39;, delete=False).name subprocess.run([ &#39;sdmx-dl&#39;, &#39;fetch&#39;, &#39;data&#39;, &#39;ECB&#39;, &#39;EXR&#39;, &#39;M.CHF.EUR.SP00.A&#39;, &#39;--last-n&#39;, &#39;12&#39;, &#39;-o&#39;, outfile ], check=True) df = pd.read_csv(outfile) os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.
+REST If the web service is running, notebooks can load its CSV export directly:
+import io import requests import pandas as pd url = &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34; response = requests.get(url, params={&#34;format&#34;: &#34;csv&#34;, &#34;key&#34;: &#34;M.CHF.EUR.SP00.A&#34;, &#34;lastN&#34;: 12}) response.raise_for_status() df = pd.read_csv(io.BytesIO(response.content)) df Discovery endpoints like sources, flows, or dimensions still return JSON:
 import requests import pandas as pd sources = requests.get(&#34;http://localhost:4559/sdmx-dl/v2/sources&#34;).json() df = pd.DataFrame(sources.get(&#34;items&#34;, [])) df.head() " />
 
     <title>Use in Jupyter | sdmx-dl</title>
@@ -45,9 +45,9 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
   <meta property="og:site_name" content="sdmx-dl" />
   <meta property="og:description" content="Bring sdmx-dl into Jupyter notebooks when you want interactive exploration, live charting, or reproducible analysis alongside your data fetching.
 CLI Jupyter can call sdmx-dl using shell commands and then load the output:
-import subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=&#39;w&#39;, suffix=&#39;.csv&#39;, delete=False).name subprocess.run([ &#39;sdmx-dl&#39;, &#39;fetch&#39;, &#39;data&#39;, &#39;ECB&#39;, &#39;EXR&#39;, &#39;M.CHF.EUR.SP00.A&#39;, &#39;--last-n&#39;, &#39;12&#39;, &#39;-o&#39;, outfile ], check=True) df = pd.read_csv(outfile)[[&#39;Series&#39;, &#39;ObsPeriod&#39;, &#39;ObsValue&#39;]] os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.
-REST If the web service is running, notebooks can fetch JSON directly and reshape it (see the response format):
-import requests import pandas as pd url = &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; payload = requests.get(url).json() records = [] for series in payload[&#39;data&#39;]: for obs in series[&#39;obs&#39;]: records.append({ &#39;Series&#39;: series[&#39;key&#39;], &#39;ObsPeriod&#39;: obs[&#39;period&#39;].split(&#39;/&#39;)[0], &#39;ObsValue&#39;: obs[&#39;value&#39;] }) df = pd.DataFrame(records) df The same pattern works for discovery endpoints like sources, flows, or dimensions:
+import subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=&#39;w&#39;, suffix=&#39;.csv&#39;, delete=False).name subprocess.run([ &#39;sdmx-dl&#39;, &#39;fetch&#39;, &#39;data&#39;, &#39;ECB&#39;, &#39;EXR&#39;, &#39;M.CHF.EUR.SP00.A&#39;, &#39;--last-n&#39;, &#39;12&#39;, &#39;-o&#39;, outfile ], check=True) df = pd.read_csv(outfile) os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.
+REST If the web service is running, notebooks can load its CSV export directly:
+import io import requests import pandas as pd url = &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34; response = requests.get(url, params={&#34;format&#34;: &#34;csv&#34;, &#34;key&#34;: &#34;M.CHF.EUR.SP00.A&#34;, &#34;lastN&#34;: 12}) response.raise_for_status() df = pd.read_csv(io.BytesIO(response.content)) df Discovery endpoints like sources, flows, or dimensions still return JSON:
 import requests import pandas as pd sources = requests.get(&#34;http://localhost:4559/sdmx-dl/v2/sources&#34;).json() df = pd.DataFrame(sources.get(&#34;items&#34;, [])) df.head() " />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://nbbrd.github.io/sdmx-dl/docs/develop/integration/use-in-jupyter/" />
@@ -55,7 +55,7 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
 <meta property="article:section" content="Integration" />
     <meta
       property="article:modified_time"
-      content="2026-11-27T13:44:24+01:00"
+      content="2026-11-27T16:35:49+01:00"
     />
 
 
@@ -63,9 +63,9 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
 <meta name="twitter:title" content="Use in Jupyter" />
   <meta name="twitter:description" content="Bring sdmx-dl into Jupyter notebooks when you want interactive exploration, live charting, or reproducible analysis alongside your data fetching.
 CLI Jupyter can call sdmx-dl using shell commands and then load the output:
-import subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=&#39;w&#39;, suffix=&#39;.csv&#39;, delete=False).name subprocess.run([ &#39;sdmx-dl&#39;, &#39;fetch&#39;, &#39;data&#39;, &#39;ECB&#39;, &#39;EXR&#39;, &#39;M.CHF.EUR.SP00.A&#39;, &#39;--last-n&#39;, &#39;12&#39;, &#39;-o&#39;, outfile ], check=True) df = pd.read_csv(outfile)[[&#39;Series&#39;, &#39;ObsPeriod&#39;, &#39;ObsValue&#39;]] os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.
-REST If the web service is running, notebooks can fetch JSON directly and reshape it (see the response format):
-import requests import pandas as pd url = &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; payload = requests.get(url).json() records = [] for series in payload[&#39;data&#39;]: for obs in series[&#39;obs&#39;]: records.append({ &#39;Series&#39;: series[&#39;key&#39;], &#39;ObsPeriod&#39;: obs[&#39;period&#39;].split(&#39;/&#39;)[0], &#39;ObsValue&#39;: obs[&#39;value&#39;] }) df = pd.DataFrame(records) df The same pattern works for discovery endpoints like sources, flows, or dimensions:
+import subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=&#39;w&#39;, suffix=&#39;.csv&#39;, delete=False).name subprocess.run([ &#39;sdmx-dl&#39;, &#39;fetch&#39;, &#39;data&#39;, &#39;ECB&#39;, &#39;EXR&#39;, &#39;M.CHF.EUR.SP00.A&#39;, &#39;--last-n&#39;, &#39;12&#39;, &#39;-o&#39;, outfile ], check=True) df = pd.read_csv(outfile) os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.
+REST If the web service is running, notebooks can load its CSV export directly:
+import io import requests import pandas as pd url = &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34; response = requests.get(url, params={&#34;format&#34;: &#34;csv&#34;, &#34;key&#34;: &#34;M.CHF.EUR.SP00.A&#34;, &#34;lastN&#34;: 12}) response.raise_for_status() df = pd.read_csv(io.BytesIO(response.content)) df Discovery endpoints like sources, flows, or dimensions still return JSON:
 import requests import pandas as pd sources = requests.get(&#34;http://localhost:4559/sdmx-dl/v2/sources&#34;).json() df = pd.DataFrame(sources.get(&#34;items&#34;, [])) df.head() " />
 
 
@@ -77,8 +77,8 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
       "name": "Use in Jupyter",
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/integration/use-in-jupyter/",
       "headline": "Use in Jupyter",
-      "description": "Bring sdmx-dl into Jupyter notebooks when you want interactive exploration, live charting, or reproducible analysis alongside your data fetching.\nCLI Jupyter can call sdmx-dl using shell commands and then load the output:\nimport subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=\u0027w\u0027, suffix=\u0027.csv\u0027, delete=False).name subprocess.run([ \u0027sdmx-dl\u0027, \u0027fetch\u0027, \u0027data\u0027, \u0027ECB\u0027, \u0027EXR\u0027, \u0027M.CHF.EUR.SP00.A\u0027, \u0027--last-n\u0027, \u002712\u0027, \u0027-o\u0027, outfile ], check=True) df = pd.read_csv(outfile)[[\u0027Series\u0027, \u0027ObsPeriod\u0027, \u0027ObsValue\u0027]] os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.\nREST If the web service is running, notebooks can fetch JSON directly and reshape it (see the response format):\nimport requests import pandas as pd url = \u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/ECB\/EXR\/data?key=M.CHF.EUR.SP00.A\u0026lastN=12\u0022 payload = requests.get(url).json() records = [] for series in payload[\u0027data\u0027]: for obs in series[\u0027obs\u0027]: records.append({ \u0027Series\u0027: series[\u0027key\u0027], \u0027ObsPeriod\u0027: obs[\u0027period\u0027].split(\u0027\/\u0027)[0], \u0027ObsValue\u0027: obs[\u0027value\u0027] }) df = pd.DataFrame(records) df The same pattern works for discovery endpoints like sources, flows, or dimensions:\nimport requests import pandas as pd sources = requests.get(\u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/sources\u0022).json() df = pd.DataFrame(sources.get(\u0022items\u0022, [])) df.head() ",
-      "wordCount": "363",
+      "description": "Bring sdmx-dl into Jupyter notebooks when you want interactive exploration, live charting, or reproducible analysis alongside your data fetching.\nCLI Jupyter can call sdmx-dl using shell commands and then load the output:\nimport subprocess import pandas as pd import tempfile import os outfile = tempfile.NamedTemporaryFile(mode=\u0027w\u0027, suffix=\u0027.csv\u0027, delete=False).name subprocess.run([ \u0027sdmx-dl\u0027, \u0027fetch\u0027, \u0027data\u0027, \u0027ECB\u0027, \u0027EXR\u0027, \u0027M.CHF.EUR.SP00.A\u0027, \u0027--last-n\u0027, \u002712\u0027, \u0027-o\u0027, outfile ], check=True) df = pd.read_csv(outfile) os.unlink(outfile) df This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.\nREST If the web service is running, notebooks can load its CSV export directly:\nimport io import requests import pandas as pd url = \u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/ECB\/EXR\/data:export\u0022 response = requests.get(url, params={\u0022format\u0022: \u0022csv\u0022, \u0022key\u0022: \u0022M.CHF.EUR.SP00.A\u0022, \u0022lastN\u0022: 12}) response.raise_for_status() df = pd.read_csv(io.BytesIO(response.content)) df Discovery endpoints like sources, flows, or dimensions still return JSON:\nimport requests import pandas as pd sources = requests.get(\u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/sources\u0022).json() df = pd.DataFrame(sources.get(\u0022items\u0022, [])) df.head() ",
+      "wordCount": "346",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -89,7 +89,7 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-11-27T13:44:24.00Z",
+      "dateModified": "2026-11-27T16:35:49.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -1827,7 +1827,7 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
 </span></span><span class="line"><span class="cl">    <span class="s1">&#39;-o&#39;</span><span class="p">,</span> <span class="n">outfile</span>
 </span></span><span class="line"><span class="cl"><span class="p">],</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">outfile</span><span class="p">)[[</span><span class="s1">&#39;Series&#39;</span><span class="p">,</span> <span class="s1">&#39;ObsPeriod&#39;</span><span class="p">,</span> <span class="s1">&#39;ObsValue&#39;</span><span class="p">]]</span>
+</span></span><span class="line"><span class="cl"><span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">outfile</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl"><span class="n">os</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">outfile</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl"><span class="n">df</span>
 </span></span></code></pre></div><p>This approach is ideal when you already use the CLI interactively and want your notebook to reuse the same commands.</p>
@@ -1842,28 +1842,18 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
       REST
     </label>
     <div class="gdoc-markdown--nested gdoc-tabs__content">
-      <p>If the web service is running, notebooks can fetch JSON directly and reshape it (see the <a
-  class="gdoc-markdown__link"
-  href="/sdmx-dl/docs/develop/ws/#response-format"
->response format</a>):</p>
-<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">requests</span>
+      <p>If the web service is running, notebooks can load its CSV export directly:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">io</span>
+</span></span><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">requests</span>
 </span></span><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">pandas</span> <span class="k">as</span> <span class="nn">pd</span>
 </span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">url</span> <span class="o">=</span> <span class="s2">&#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34;</span>
-</span></span><span class="line"><span class="cl"><span class="n">payload</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">url</span><span class="p">)</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl"><span class="n">url</span> <span class="o">=</span> <span class="s2">&#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="n">response</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">&#34;format&#34;</span><span class="p">:</span> <span class="s2">&#34;csv&#34;</span><span class="p">,</span> <span class="s2">&#34;key&#34;</span><span class="p">:</span> <span class="s2">&#34;M.CHF.EUR.SP00.A&#34;</span><span class="p">,</span> <span class="s2">&#34;lastN&#34;</span><span class="p">:</span> <span class="mi">12</span><span class="p">})</span>
+</span></span><span class="line"><span class="cl"><span class="n">response</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
 </span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">records</span> <span class="o">=</span> <span class="p">[]</span>
-</span></span><span class="line"><span class="cl"><span class="k">for</span> <span class="n">series</span> <span class="ow">in</span> <span class="n">payload</span><span class="p">[</span><span class="s1">&#39;data&#39;</span><span class="p">]:</span>
-</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="n">obs</span> <span class="ow">in</span> <span class="n">series</span><span class="p">[</span><span class="s1">&#39;obs&#39;</span><span class="p">]:</span>
-</span></span><span class="line"><span class="cl">        <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
-</span></span><span class="line"><span class="cl">            <span class="s1">&#39;Series&#39;</span><span class="p">:</span> <span class="n">series</span><span class="p">[</span><span class="s1">&#39;key&#39;</span><span class="p">],</span>
-</span></span><span class="line"><span class="cl">            <span class="s1">&#39;ObsPeriod&#39;</span><span class="p">:</span> <span class="n">obs</span><span class="p">[</span><span class="s1">&#39;period&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span>
-</span></span><span class="line"><span class="cl">            <span class="s1">&#39;ObsValue&#39;</span><span class="p">:</span> <span class="n">obs</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">]</span>
-</span></span><span class="line"><span class="cl">        <span class="p">})</span>
-</span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">content</span><span class="p">))</span>
 </span></span><span class="line"><span class="cl"><span class="n">df</span>
-</span></span></code></pre></div><p>The same pattern works for discovery endpoints like <code>sources</code>, <code>flows</code>, or <code>dimensions</code>:</p>
+</span></span></code></pre></div><p>Discovery endpoints like <code>sources</code>, <code>flows</code>, or <code>dimensions</code> still return JSON:</p>
 <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">requests</span>
 </span></span><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">pandas</span> <span class="k">as</span> <span class="nn">pd</span>
 </span></span><span class="line"><span class="cl">
@@ -1900,7 +1890,7 @@ import requests import pandas as pd sources = requests.get(&#34;http://localhost
 <ul>
 <li><strong>Windows launcher</strong>: On Windows, if <code>subprocess</code> cannot find <code>sdmx-dl</code>, ensure the launcher is on your <code>PATH</code>. You may need to create it first. Alternatively, use the full path to the jar or <code>.bat</code> file in the subprocess call.</li>
 <li>The CLI examples produce CSV files that <code>pandas.read_csv(...)</code> can load directly.</li>
-<li>The REST examples return JSON (via <code>requests.get(...).json()</code>), which you reshape with <code>pandas.DataFrame(...)</code> or list comprehension.</li>
+<li>REST data exports return CSV; discovery calls return JSON, which you reshape with <code>pandas.DataFrame(...)</code> or list comprehension.</li>
 <li>The CLI approach is simplest when <code>sdmx-dl</code> is already installed and available on your notebook server.</li>
 <li>The REST approach is often better when the notebook server and the sdmx-dl service run on different machines, or when you want to query the service from multiple notebooks without invoking subprocess.</li>
 <li>For real-time or exploratory work, combine discovery calls first (e.g. list sources, list flows, list dimensions) to interactively build your final data request before committing it to analysis code.</li>

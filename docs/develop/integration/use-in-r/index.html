@@ -14,9 +14,9 @@
 
   <meta name="description" content="Automate sdmx-dl from R when you want to blend discovery or retrieval with analysis, plotting, or reporting. Two common approaches are to call the CLI from R, or to query the local/remote web service directly.
 CLI If sdmx-dl is on your PATH, R can launch it and then read the generated CSV:
-outfile &lt;- tempfile(fileext = &#34;.csv&#34;) system2( command = &#34;sdmx-dl&#34;, args = c(&#34;fetch&#34;, &#34;data&#34;, &#34;ECB&#34;, &#34;EXR&#34;, &#34;M.CHF.EUR.SP00.A&#34;, &#34;--last-n&#34;, &#34;12&#34;, &#34;-o&#34;, outfile) ) dat &lt;- read.csv(outfile)[, c(&#34;Series&#34;, &#34;ObsPeriod&#34;, &#34;ObsValue&#34;)] head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.
-REST If the web service is running, R can fetch the JSON response directly and then reshape it in R (see the response format):
-library(jsonlite) url &lt;- paste0( &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data&#34;, &#34;?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; ) payload &lt;- fromJSON(url, simplifyDataFrame = FALSE) dat &lt;- do.call(rbind, lapply(payload$data, function(series) { do.call(rbind, lapply(series$obs, function(obs) { data.frame( Series = series$key, ObsPeriod = sub(&#34;/.*&#34;, &#34;&#34;, obs$period), ObsValue = obs$value ) })) })) head(dat) The same pattern also works for discovery endpoints such as sources, flows, or dimensions:
+outfile &lt;- tempfile(fileext = &#34;.csv&#34;) system2( command = &#34;sdmx-dl&#34;, args = c(&#34;fetch&#34;, &#34;data&#34;, &#34;ECB&#34;, &#34;EXR&#34;, &#34;M.CHF.EUR.SP00.A&#34;, &#34;--last-n&#34;, &#34;12&#34;, &#34;-o&#34;, outfile) ) dat &lt;- read.csv(outfile, check.names = FALSE) head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.
+REST If the web service is running, R can read its CSV export directly, without any extra package:
+url &lt;- paste0( &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34;, &#34;?format=csv&amp;key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; ) dat &lt;- read.csv(url, check.names = FALSE, fileEncoding = &#34;UTF-8&#34;) head(dat) Discovery endpoints such as sources, flows, or dimensions still return JSON:
 library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/sources&#34;) head(sources$items) " />
 
     <title>Use in R | sdmx-dl</title>
@@ -45,9 +45,9 @@ library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/s
   <meta property="og:site_name" content="sdmx-dl" />
   <meta property="og:description" content="Automate sdmx-dl from R when you want to blend discovery or retrieval with analysis, plotting, or reporting. Two common approaches are to call the CLI from R, or to query the local/remote web service directly.
 CLI If sdmx-dl is on your PATH, R can launch it and then read the generated CSV:
-outfile &lt;- tempfile(fileext = &#34;.csv&#34;) system2( command = &#34;sdmx-dl&#34;, args = c(&#34;fetch&#34;, &#34;data&#34;, &#34;ECB&#34;, &#34;EXR&#34;, &#34;M.CHF.EUR.SP00.A&#34;, &#34;--last-n&#34;, &#34;12&#34;, &#34;-o&#34;, outfile) ) dat &lt;- read.csv(outfile)[, c(&#34;Series&#34;, &#34;ObsPeriod&#34;, &#34;ObsValue&#34;)] head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.
-REST If the web service is running, R can fetch the JSON response directly and then reshape it in R (see the response format):
-library(jsonlite) url &lt;- paste0( &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data&#34;, &#34;?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; ) payload &lt;- fromJSON(url, simplifyDataFrame = FALSE) dat &lt;- do.call(rbind, lapply(payload$data, function(series) { do.call(rbind, lapply(series$obs, function(obs) { data.frame( Series = series$key, ObsPeriod = sub(&#34;/.*&#34;, &#34;&#34;, obs$period), ObsValue = obs$value ) })) })) head(dat) The same pattern also works for discovery endpoints such as sources, flows, or dimensions:
+outfile &lt;- tempfile(fileext = &#34;.csv&#34;) system2( command = &#34;sdmx-dl&#34;, args = c(&#34;fetch&#34;, &#34;data&#34;, &#34;ECB&#34;, &#34;EXR&#34;, &#34;M.CHF.EUR.SP00.A&#34;, &#34;--last-n&#34;, &#34;12&#34;, &#34;-o&#34;, outfile) ) dat &lt;- read.csv(outfile, check.names = FALSE) head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.
+REST If the web service is running, R can read its CSV export directly, without any extra package:
+url &lt;- paste0( &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34;, &#34;?format=csv&amp;key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; ) dat &lt;- read.csv(url, check.names = FALSE, fileEncoding = &#34;UTF-8&#34;) head(dat) Discovery endpoints such as sources, flows, or dimensions still return JSON:
 library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/sources&#34;) head(sources$items) " />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://nbbrd.github.io/sdmx-dl/docs/develop/integration/use-in-r/" />
@@ -55,7 +55,7 @@ library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/s
 <meta property="article:section" content="Integration" />
     <meta
       property="article:modified_time"
-      content="2026-11-27T13:44:24+01:00"
+      content="2026-11-27T16:35:49+01:00"
     />
 
 
@@ -63,9 +63,9 @@ library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/s
 <meta name="twitter:title" content="Use in R" />
   <meta name="twitter:description" content="Automate sdmx-dl from R when you want to blend discovery or retrieval with analysis, plotting, or reporting. Two common approaches are to call the CLI from R, or to query the local/remote web service directly.
 CLI If sdmx-dl is on your PATH, R can launch it and then read the generated CSV:
-outfile &lt;- tempfile(fileext = &#34;.csv&#34;) system2( command = &#34;sdmx-dl&#34;, args = c(&#34;fetch&#34;, &#34;data&#34;, &#34;ECB&#34;, &#34;EXR&#34;, &#34;M.CHF.EUR.SP00.A&#34;, &#34;--last-n&#34;, &#34;12&#34;, &#34;-o&#34;, outfile) ) dat &lt;- read.csv(outfile)[, c(&#34;Series&#34;, &#34;ObsPeriod&#34;, &#34;ObsValue&#34;)] head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.
-REST If the web service is running, R can fetch the JSON response directly and then reshape it in R (see the response format):
-library(jsonlite) url &lt;- paste0( &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data&#34;, &#34;?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; ) payload &lt;- fromJSON(url, simplifyDataFrame = FALSE) dat &lt;- do.call(rbind, lapply(payload$data, function(series) { do.call(rbind, lapply(series$obs, function(obs) { data.frame( Series = series$key, ObsPeriod = sub(&#34;/.*&#34;, &#34;&#34;, obs$period), ObsValue = obs$value ) })) })) head(dat) The same pattern also works for discovery endpoints such as sources, flows, or dimensions:
+outfile &lt;- tempfile(fileext = &#34;.csv&#34;) system2( command = &#34;sdmx-dl&#34;, args = c(&#34;fetch&#34;, &#34;data&#34;, &#34;ECB&#34;, &#34;EXR&#34;, &#34;M.CHF.EUR.SP00.A&#34;, &#34;--last-n&#34;, &#34;12&#34;, &#34;-o&#34;, outfile) ) dat &lt;- read.csv(outfile, check.names = FALSE) head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.
+REST If the web service is running, R can read its CSV export directly, without any extra package:
+url &lt;- paste0( &#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34;, &#34;?format=csv&amp;key=M.CHF.EUR.SP00.A&amp;lastN=12&#34; ) dat &lt;- read.csv(url, check.names = FALSE, fileEncoding = &#34;UTF-8&#34;) head(dat) Discovery endpoints such as sources, flows, or dimensions still return JSON:
 library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/sources&#34;) head(sources$items) " />
 
 
@@ -77,8 +77,8 @@ library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/s
       "name": "Use in R",
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/integration/use-in-r/",
       "headline": "Use in R",
-      "description": "Automate sdmx-dl from R when you want to blend discovery or retrieval with analysis, plotting, or reporting. Two common approaches are to call the CLI from R, or to query the local\/remote web service directly.\nCLI If sdmx-dl is on your PATH, R can launch it and then read the generated CSV:\noutfile \u003c- tempfile(fileext = \u0022.csv\u0022) system2( command = \u0022sdmx-dl\u0022, args = c(\u0022fetch\u0022, \u0022data\u0022, \u0022ECB\u0022, \u0022EXR\u0022, \u0022M.CHF.EUR.SP00.A\u0022, \u0022--last-n\u0022, \u002212\u0022, \u0022-o\u0022, outfile) ) dat \u003c- read.csv(outfile)[, c(\u0022Series\u0022, \u0022ObsPeriod\u0022, \u0022ObsValue\u0022)] head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.\nREST If the web service is running, R can fetch the JSON response directly and then reshape it in R (see the response format):\nlibrary(jsonlite) url \u003c- paste0( \u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/ECB\/EXR\/data\u0022, \u0022?key=M.CHF.EUR.SP00.A\u0026lastN=12\u0022 ) payload \u003c- fromJSON(url, simplifyDataFrame = FALSE) dat \u003c- do.call(rbind, lapply(payload$data, function(series) { do.call(rbind, lapply(series$obs, function(obs) { data.frame( Series = series$key, ObsPeriod = sub(\u0022\/.*\u0022, \u0022\u0022, obs$period), ObsValue = obs$value ) })) })) head(dat) The same pattern also works for discovery endpoints such as sources, flows, or dimensions:\nlibrary(jsonlite) sources \u003c- fromJSON(\u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/sources\u0022) head(sources$items) ",
-      "wordCount": "319",
+      "description": "Automate sdmx-dl from R when you want to blend discovery or retrieval with analysis, plotting, or reporting. Two common approaches are to call the CLI from R, or to query the local\/remote web service directly.\nCLI If sdmx-dl is on your PATH, R can launch it and then read the generated CSV:\noutfile \u003c- tempfile(fileext = \u0022.csv\u0022) system2( command = \u0022sdmx-dl\u0022, args = c(\u0022fetch\u0022, \u0022data\u0022, \u0022ECB\u0022, \u0022EXR\u0022, \u0022M.CHF.EUR.SP00.A\u0022, \u0022--last-n\u0022, \u002212\u0022, \u0022-o\u0022, outfile) ) dat \u003c- read.csv(outfile, check.names = FALSE) head(dat) This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.\nREST If the web service is running, R can read its CSV export directly, without any extra package:\nurl \u003c- paste0( \u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/ECB\/EXR\/data:export\u0022, \u0022?format=csv\u0026key=M.CHF.EUR.SP00.A\u0026lastN=12\u0022 ) dat \u003c- read.csv(url, check.names = FALSE, fileEncoding = \u0022UTF-8\u0022) head(dat) Discovery endpoints such as sources, flows, or dimensions still return JSON:\nlibrary(jsonlite) sources \u003c- fromJSON(\u0022http:\/\/localhost:4559\/sdmx-dl\/v2\/sources\u0022) head(sources$items) ",
+      "wordCount": "275",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -89,7 +89,7 @@ library(jsonlite) sources &lt;- fromJSON(&#34;http://localhost:4559/sdmx-dl/v2/s
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-11-27T13:44:24.00Z",
+      "dateModified": "2026-11-27T16:35:49.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -1822,7 +1822,7 @@ Two common approaches are to call the CLI from R, or to query the local/remote w
 </span></span><span class="line"><span class="cl">  <span class="n">args</span> <span class="o">=</span> <span class="nf">c</span><span class="p">(</span><span class="s">&#34;fetch&#34;</span><span class="p">,</span> <span class="s">&#34;data&#34;</span><span class="p">,</span> <span class="s">&#34;ECB&#34;</span><span class="p">,</span> <span class="s">&#34;EXR&#34;</span><span class="p">,</span> <span class="s">&#34;M.CHF.EUR.SP00.A&#34;</span><span class="p">,</span> <span class="s">&#34;--last-n&#34;</span><span class="p">,</span> <span class="s">&#34;12&#34;</span><span class="p">,</span> <span class="s">&#34;-o&#34;</span><span class="p">,</span> <span class="n">outfile</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl"><span class="p">)</span>
 </span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">dat</span> <span class="o">&lt;-</span> <span class="nf">read.csv</span><span class="p">(</span><span class="n">outfile</span><span class="p">)</span><span class="n">[</span><span class="p">,</span> <span class="nf">c</span><span class="p">(</span><span class="s">&#34;Series&#34;</span><span class="p">,</span> <span class="s">&#34;ObsPeriod&#34;</span><span class="p">,</span> <span class="s">&#34;ObsValue&#34;</span><span class="p">)</span><span class="n">]</span>
+</span></span><span class="line"><span class="cl"><span class="n">dat</span> <span class="o">&lt;-</span> <span class="nf">read.csv</span><span class="p">(</span><span class="n">outfile</span><span class="p">,</span> <span class="n">check.names</span> <span class="o">=</span> <span class="kc">FALSE</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl"><span class="nf">head</span><span class="p">(</span><span class="n">dat</span><span class="p">)</span>
 </span></span></code></pre></div><p>This is convenient when you already use the CLI interactively and want your R script to reuse the same commands.</p>
 </div>
@@ -1836,31 +1836,16 @@ Two common approaches are to call the CLI from R, or to query the local/remote w
       REST
     </label>
     <div class="gdoc-markdown--nested gdoc-tabs__content">
-      <p>If the web service is running, R can fetch the JSON response directly and then reshape it in R (see the <a
-  class="gdoc-markdown__link"
-  href="/sdmx-dl/docs/develop/ws/#response-format"
->response format</a>):</p>
-<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-r" data-lang="r"><span class="line"><span class="cl"><span class="nf">library</span><span class="p">(</span><span class="n">jsonlite</span><span class="p">)</span>
-</span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">url</span> <span class="o">&lt;-</span> <span class="nf">paste0</span><span class="p">(</span>
-</span></span><span class="line"><span class="cl">  <span class="s">&#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data&#34;</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">  <span class="s">&#34;?key=M.CHF.EUR.SP00.A&amp;lastN=12&#34;</span>
+      <p>If the web service is running, R can read its CSV export directly, without any extra package:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-r" data-lang="r"><span class="line"><span class="cl"><span class="n">url</span> <span class="o">&lt;-</span> <span class="nf">paste0</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">  <span class="s">&#34;http://localhost:4559/sdmx-dl/v2/ECB/EXR/data:export&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="s">&#34;?format=csv&amp;key=M.CHF.EUR.SP00.A&amp;lastN=12&#34;</span>
 </span></span><span class="line"><span class="cl"><span class="p">)</span>
 </span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">payload</span> <span class="o">&lt;-</span> <span class="nf">fromJSON</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">simplifyDataFrame</span> <span class="o">=</span> <span class="kc">FALSE</span><span class="p">)</span>
-</span></span><span class="line"><span class="cl">
-</span></span><span class="line"><span class="cl"><span class="n">dat</span> <span class="o">&lt;-</span> <span class="nf">do.call</span><span class="p">(</span><span class="n">rbind</span><span class="p">,</span> <span class="nf">lapply</span><span class="p">(</span><span class="n">payload</span><span class="o">$</span><span class="n">data</span><span class="p">,</span> <span class="kr">function</span><span class="p">(</span><span class="n">series</span><span class="p">)</span> <span class="p">{</span>
-</span></span><span class="line"><span class="cl">  <span class="nf">do.call</span><span class="p">(</span><span class="n">rbind</span><span class="p">,</span> <span class="nf">lapply</span><span class="p">(</span><span class="n">series</span><span class="o">$</span><span class="n">obs</span><span class="p">,</span> <span class="kr">function</span><span class="p">(</span><span class="n">obs</span><span class="p">)</span> <span class="p">{</span>
-</span></span><span class="line"><span class="cl">    <span class="nf">data.frame</span><span class="p">(</span>
-</span></span><span class="line"><span class="cl">      <span class="n">Series</span> <span class="o">=</span> <span class="n">series</span><span class="o">$</span><span class="n">key</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">      <span class="n">ObsPeriod</span> <span class="o">=</span> <span class="nf">sub</span><span class="p">(</span><span class="s">&#34;/.*&#34;</span><span class="p">,</span> <span class="s">&#34;&#34;</span><span class="p">,</span> <span class="n">obs</span><span class="o">$</span><span class="n">period</span><span class="p">),</span>
-</span></span><span class="line"><span class="cl">      <span class="n">ObsValue</span> <span class="o">=</span> <span class="n">obs</span><span class="o">$</span><span class="n">value</span>
-</span></span><span class="line"><span class="cl">    <span class="p">)</span>
-</span></span><span class="line"><span class="cl">  <span class="p">}))</span>
-</span></span><span class="line"><span class="cl"><span class="p">}))</span>
+</span></span><span class="line"><span class="cl"><span class="n">dat</span> <span class="o">&lt;-</span> <span class="nf">read.csv</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">check.names</span> <span class="o">=</span> <span class="kc">FALSE</span><span class="p">,</span> <span class="n">fileEncoding</span> <span class="o">=</span> <span class="s">&#34;UTF-8&#34;</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl">
 </span></span><span class="line"><span class="cl"><span class="nf">head</span><span class="p">(</span><span class="n">dat</span><span class="p">)</span>
-</span></span></code></pre></div><p>The same pattern also works for discovery endpoints such as <code>sources</code>, <code>flows</code>, or <code>dimensions</code>:</p>
+</span></span></code></pre></div><p>Discovery endpoints such as <code>sources</code>, <code>flows</code>, or <code>dimensions</code> still return JSON:</p>
 <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-r" data-lang="r"><span class="line"><span class="cl"><span class="nf">library</span><span class="p">(</span><span class="n">jsonlite</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl">
 </span></span><span class="line"><span class="cl"><span class="n">sources</span> <span class="o">&lt;-</span> <span class="nf">fromJSON</span><span class="p">(</span><span class="s">&#34;http://localhost:4559/sdmx-dl/v2/sources&#34;</span><span class="p">)</span>
@@ -1893,7 +1878,7 @@ Two common approaches are to call the CLI from R, or to query the local/remote w
     </a>
 </div>
 <ul>
-<li>The CLI examples write CSV, while the REST endpoint returns JSON, so use <code>jsonlite::fromJSON(...)</code> or a similar JSON client on the REST side.</li>
+<li>Both data examples read CSV. Use <code>jsonlite::fromJSON(...)</code> for REST discovery calls.</li>
 <li>The CLI approach is usually simplest when <code>sdmx-dl</code> is already installed and configured on the machine running the script.</li>
 <li>The REST approach is often better when the script runs on another machine, or when you want several R processes to share one long-lived sdmx-dl service.</li>
 <li>If you need a richer workflow, combine discovery calls first (for example <code>list sources</code>, <code>list flows</code>, or <code>list dimensions</code>) and then build the final data request in R.</li>

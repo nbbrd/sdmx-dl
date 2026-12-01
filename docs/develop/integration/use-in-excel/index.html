@@ -12,11 +12,11 @@
 <meta name="generator" content="Hugo 0.170.1">
 
 
-  <meta name="description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST endpoint&rsquo;s JSON output.
+  <meta name="description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.
 From CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:
 sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
-From REST Excel Power Query can also pull JSON directly from the web service (see the response format). Create a blank query and use this M script:
-let Source = Json.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data&#34;, Query = [key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ) ), SeriesTable = Table.FromRecords(Source[data]), ExpandedObs = Table.ExpandListColumn(SeriesTable, &#34;obs&#34;), ExpandedObsRecord = Table.ExpandRecordColumn(ExpandedObs, &#34;obs&#34;, {&#34;period&#34;, &#34;value&#34;}, {&#34;ObsPeriod&#34;, &#34;ObsValue&#34;}), RenamedColumns = Table.RenameColumns(ExpandedObsRecord, {{&#34;key&#34;, &#34;Series&#34;}}), SelectedColumns = Table.SelectColumns(RenamedColumns, {&#34;Series&#34;, &#34;ObsPeriod&#34;, &#34;ObsValue&#34;}), TrimmedPeriod = Table.TransformColumns(SelectedColumns, {{&#34;ObsPeriod&#34;, each Text.BeforeDelimiter(_, &#34;/&#34;), type text}}) in TrimmedPeriod For simpler discovery endpoints such as /sources or /{source}/flows, you can often skip the expansion steps and convert the returned JSON list straight into a table." />
+From REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:
+let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data:export&#34;, Query = [format = &#34;csv&#34;, key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ), [Delimiter = &#34;,&#34;, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{&#34;ObsValue&#34;, type number}}, &#34;en-US&#34;) in TypedColumns For discovery endpoints such as /sources or /{source}/flows, convert the returned JSON list into a table instead." />
 
     <title>Use in Excel | sdmx-dl</title>
 
@@ -42,28 +42,28 @@ let Source = Json.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rel
     content="Use in Excel"
   />
   <meta property="og:site_name" content="sdmx-dl" />
-  <meta property="og:description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST endpoint’s JSON output.
+  <meta property="og:description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.
 From CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:
 sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
-From REST Excel Power Query can also pull JSON directly from the web service (see the response format). Create a blank query and use this M script:
-let Source = Json.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data&#34;, Query = [key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ) ), SeriesTable = Table.FromRecords(Source[data]), ExpandedObs = Table.ExpandListColumn(SeriesTable, &#34;obs&#34;), ExpandedObsRecord = Table.ExpandRecordColumn(ExpandedObs, &#34;obs&#34;, {&#34;period&#34;, &#34;value&#34;}, {&#34;ObsPeriod&#34;, &#34;ObsValue&#34;}), RenamedColumns = Table.RenameColumns(ExpandedObsRecord, {{&#34;key&#34;, &#34;Series&#34;}}), SelectedColumns = Table.SelectColumns(RenamedColumns, {&#34;Series&#34;, &#34;ObsPeriod&#34;, &#34;ObsValue&#34;}), TrimmedPeriod = Table.TransformColumns(SelectedColumns, {{&#34;ObsPeriod&#34;, each Text.BeforeDelimiter(_, &#34;/&#34;), type text}}) in TrimmedPeriod For simpler discovery endpoints such as /sources or /{source}/flows, you can often skip the expansion steps and convert the returned JSON list straight into a table." />
+From REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:
+let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data:export&#34;, Query = [format = &#34;csv&#34;, key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ), [Delimiter = &#34;,&#34;, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{&#34;ObsValue&#34;, type number}}, &#34;en-US&#34;) in TypedColumns For discovery endpoints such as /sources or /{source}/flows, convert the returned JSON list into a table instead." />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://nbbrd.github.io/sdmx-dl/docs/develop/integration/use-in-excel/" />
 
 <meta property="article:section" content="Integration" />
     <meta
       property="article:modified_time"
-      content="2026-11-27T13:44:24+01:00"
+      content="2026-11-27T16:35:49+01:00"
     />
 
 
   <meta name="twitter:card" content="summary" />
 <meta name="twitter:title" content="Use in Excel" />
-  <meta name="twitter:description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST endpoint’s JSON output.
+  <meta name="twitter:description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.
 From CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:
 sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
-From REST Excel Power Query can also pull JSON directly from the web service (see the response format). Create a blank query and use this M script:
-let Source = Json.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data&#34;, Query = [key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ) ), SeriesTable = Table.FromRecords(Source[data]), ExpandedObs = Table.ExpandListColumn(SeriesTable, &#34;obs&#34;), ExpandedObsRecord = Table.ExpandRecordColumn(ExpandedObs, &#34;obs&#34;, {&#34;period&#34;, &#34;value&#34;}, {&#34;ObsPeriod&#34;, &#34;ObsValue&#34;}), RenamedColumns = Table.RenameColumns(ExpandedObsRecord, {{&#34;key&#34;, &#34;Series&#34;}}), SelectedColumns = Table.SelectColumns(RenamedColumns, {&#34;Series&#34;, &#34;ObsPeriod&#34;, &#34;ObsValue&#34;}), TrimmedPeriod = Table.TransformColumns(SelectedColumns, {{&#34;ObsPeriod&#34;, each Text.BeforeDelimiter(_, &#34;/&#34;), type text}}) in TrimmedPeriod For simpler discovery endpoints such as /sources or /{source}/flows, you can often skip the expansion steps and convert the returned JSON list straight into a table." />
+From REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:
+let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data:export&#34;, Query = [format = &#34;csv&#34;, key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ), [Delimiter = &#34;,&#34;, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{&#34;ObsValue&#34;, type number}}, &#34;en-US&#34;) in TypedColumns For discovery endpoints such as /sources or /{source}/flows, convert the returned JSON list into a table instead." />
 
 
   <script type="application/ld+json">
@@ -74,8 +74,8 @@ let Source = Json.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rel
       "name": "Use in Excel",
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/integration/use-in-excel/",
       "headline": "Use in Excel",
-      "description": "Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST endpoint’s JSON output.\nFrom CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:\nsdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text\/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.\nFrom REST Excel Power Query can also pull JSON directly from the web service (see the response format). Create a blank query and use this M script:\nlet Source = Json.Document( Web.Contents( \u0022http:\/\/localhost:4559\u0022, [ RelativePath = \u0022sdmx-dl\/v2\/ECB\/EXR\/data\u0022, Query = [key = \u0022M.CHF.EUR.SP00.A\u0022, lastN = \u002212\u0022] ] ) ), SeriesTable = Table.FromRecords(Source[data]), ExpandedObs = Table.ExpandListColumn(SeriesTable, \u0022obs\u0022), ExpandedObsRecord = Table.ExpandRecordColumn(ExpandedObs, \u0022obs\u0022, {\u0022period\u0022, \u0022value\u0022}, {\u0022ObsPeriod\u0022, \u0022ObsValue\u0022}), RenamedColumns = Table.RenameColumns(ExpandedObsRecord, {{\u0022key\u0022, \u0022Series\u0022}}), SelectedColumns = Table.SelectColumns(RenamedColumns, {\u0022Series\u0022, \u0022ObsPeriod\u0022, \u0022ObsValue\u0022}), TrimmedPeriod = Table.TransformColumns(SelectedColumns, {{\u0022ObsPeriod\u0022, each Text.BeforeDelimiter(_, \u0022\/\u0022), type text}}) in TrimmedPeriod For simpler discovery endpoints such as \/sources or \/{source}\/flows, you can often skip the expansion steps and convert the returned JSON list straight into a table.",
-      "wordCount": "345",
+      "description": "Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.\nFrom CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:\nsdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text\/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.\nFrom REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:\nlet Source = Csv.Document( Web.Contents( \u0022http:\/\/localhost:4559\u0022, [ RelativePath = \u0022sdmx-dl\/v2\/ECB\/EXR\/data:export\u0022, Query = [format = \u0022csv\u0022, key = \u0022M.CHF.EUR.SP00.A\u0022, lastN = \u002212\u0022] ] ), [Delimiter = \u0022,\u0022, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{\u0022ObsValue\u0022, type number}}, \u0022en-US\u0022) in TypedColumns For discovery endpoints such as \/sources or \/{source}\/flows, convert the returned JSON list into a table instead.",
+      "wordCount": "303",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -86,7 +86,7 @@ let Source = Json.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rel
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-11-27T13:44:24.00Z",
+      "dateModified": "2026-11-27T16:35:49.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -1796,7 +1796,7 @@ let Source = Json.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rel
     <h1>Use in Excel</h1>
     
     <p>Bring <strong>sdmx-dl</strong> output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh.
-Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST endpoint&rsquo;s JSON output.</p>
+Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.</p>
 
 
 
@@ -1826,30 +1826,24 @@ This approach works well for scheduled exports, shared folders, or manual refres
       From REST
     </label>
     <div class="gdoc-markdown--nested gdoc-tabs__content">
-      <p>Excel Power Query can also pull JSON directly from the web service (see the <a
-  class="gdoc-markdown__link"
-  href="/sdmx-dl/docs/develop/ws/#response-format"
->response format</a>).
+      <p>Excel Power Query can also load CSV directly from the web service.
 Create a blank query and use this M script:</p>
 <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-powerquery" data-lang="powerquery"><span class="line"><span class="cl"><span class="k">let</span>
-</span></span><span class="line"><span class="cl">    <span class="n">Source</span> <span class="o">=</span> <span class="n">Json.Document</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Source</span> <span class="o">=</span> <span class="n">Csv.Document</span><span class="p">(</span>
 </span></span><span class="line"><span class="cl">        <span class="n">Web.Contents</span><span class="p">(</span>
 </span></span><span class="line"><span class="cl">            <span class="s">&#34;http://localhost:4559&#34;</span><span class="o">,</span>
 </span></span><span class="line"><span class="cl">            <span class="p">[</span>
-</span></span><span class="line"><span class="cl">                <span class="n">RelativePath</span> <span class="o">=</span> <span class="s">&#34;sdmx-dl/v2/ECB/EXR/data&#34;</span><span class="o">,</span>
-</span></span><span class="line"><span class="cl">                <span class="n">Query</span> <span class="o">=</span> <span class="p">[</span><span class="n">key</span> <span class="o">=</span> <span class="s">&#34;M.CHF.EUR.SP00.A&#34;</span><span class="o">,</span> <span class="n">lastN</span> <span class="o">=</span> <span class="s">&#34;12&#34;</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl">                <span class="n">RelativePath</span> <span class="o">=</span> <span class="s">&#34;sdmx-dl/v2/ECB/EXR/data:export&#34;</span><span class="o">,</span>
+</span></span><span class="line"><span class="cl">                <span class="n">Query</span> <span class="o">=</span> <span class="p">[</span><span class="n">format</span> <span class="o">=</span> <span class="s">&#34;csv&#34;</span><span class="o">,</span> <span class="n">key</span> <span class="o">=</span> <span class="s">&#34;M.CHF.EUR.SP00.A&#34;</span><span class="o">,</span> <span class="n">lastN</span> <span class="o">=</span> <span class="s">&#34;12&#34;</span><span class="p">]</span>
 </span></span><span class="line"><span class="cl">            <span class="p">]</span>
-</span></span><span class="line"><span class="cl">        <span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">)</span><span class="o">,</span>
+</span></span><span class="line"><span class="cl">        <span class="p">[</span><span class="n">Delimiter</span> <span class="o">=</span> <span class="s">&#34;,&#34;</span><span class="o">,</span> <span class="n">Encoding</span> <span class="o">=</span> <span class="mi">65001</span><span class="o">,</span> <span class="n">QuoteStyle</span> <span class="o">=</span> <span class="n">QuoteStyle.Csv</span><span class="p">]</span>
 </span></span><span class="line"><span class="cl">    <span class="p">)</span><span class="o">,</span>
-</span></span><span class="line"><span class="cl">    <span class="n">SeriesTable</span> <span class="o">=</span> <span class="n">Table.FromRecords</span><span class="p">(</span><span class="n">Source</span><span class="p">[</span><span class="n">data</span><span class="p">])</span><span class="o">,</span>
-</span></span><span class="line"><span class="cl">    <span class="n">ExpandedObs</span> <span class="o">=</span> <span class="n">Table.ExpandListColumn</span><span class="p">(</span><span class="n">SeriesTable</span><span class="o">,</span> <span class="s">&#34;obs&#34;</span><span class="p">)</span><span class="o">,</span>
-</span></span><span class="line"><span class="cl">    <span class="n">ExpandedObsRecord</span> <span class="o">=</span> <span class="n">Table.ExpandRecordColumn</span><span class="p">(</span><span class="n">ExpandedObs</span><span class="o">,</span> <span class="s">&#34;obs&#34;</span><span class="o">,</span> <span class="p">{</span><span class="s">&#34;period&#34;</span><span class="o">,</span> <span class="s">&#34;value&#34;</span><span class="p">}</span><span class="o">,</span> <span class="p">{</span><span class="s">&#34;ObsPeriod&#34;</span><span class="o">,</span> <span class="s">&#34;ObsValue&#34;</span><span class="p">})</span><span class="o">,</span>
-</span></span><span class="line"><span class="cl">    <span class="n">RenamedColumns</span> <span class="o">=</span> <span class="n">Table.RenameColumns</span><span class="p">(</span><span class="n">ExpandedObsRecord</span><span class="o">,</span> <span class="p">{{</span><span class="s">&#34;key&#34;</span><span class="o">,</span> <span class="s">&#34;Series&#34;</span><span class="p">}})</span><span class="o">,</span>
-</span></span><span class="line"><span class="cl">    <span class="n">SelectedColumns</span> <span class="o">=</span> <span class="n">Table.SelectColumns</span><span class="p">(</span><span class="n">RenamedColumns</span><span class="o">,</span> <span class="p">{</span><span class="s">&#34;Series&#34;</span><span class="o">,</span> <span class="s">&#34;ObsPeriod&#34;</span><span class="o">,</span> <span class="s">&#34;ObsValue&#34;</span><span class="p">})</span><span class="o">,</span>
-</span></span><span class="line"><span class="cl">    <span class="n">TrimmedPeriod</span> <span class="o">=</span> <span class="n">Table.TransformColumns</span><span class="p">(</span><span class="n">SelectedColumns</span><span class="o">,</span> <span class="p">{{</span><span class="s">&#34;ObsPeriod&#34;</span><span class="o">,</span> <span class="k">each</span> <span class="n">Text.BeforeDelimiter</span><span class="p">(</span><span class="n">_</span><span class="o">,</span> <span class="s">&#34;/&#34;</span><span class="p">)</span><span class="o">,</span> <span class="k">type</span> <span class="n">text</span><span class="p">}})</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Headers</span> <span class="o">=</span> <span class="n">Table.PromoteHeaders</span><span class="p">(</span><span class="n">Source</span><span class="o">,</span> <span class="p">[</span><span class="n">PromoteAllScalars</span> <span class="o">=</span> <span class="k">true</span><span class="p">])</span><span class="o">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">TypedColumns</span> <span class="o">=</span> <span class="n">Table.TransformColumnTypes</span><span class="p">(</span><span class="n">Headers</span><span class="o">,</span> <span class="p">{{</span><span class="s">&#34;ObsValue&#34;</span><span class="o">,</span> <span class="k">type</span> <span class="n">number</span><span class="p">}}</span><span class="o">,</span> <span class="s">&#34;en-US&#34;</span><span class="p">)</span>
 </span></span><span class="line"><span class="cl"><span class="k">in</span>
-</span></span><span class="line"><span class="cl">    <span class="n">TrimmedPeriod</span>
-</span></span></code></pre></div><p>For simpler discovery endpoints such as <code>/sources</code> or <code>/{source}/flows</code>, you can often skip the expansion steps and convert the returned JSON list straight into a table.</p>
+</span></span><span class="line"><span class="cl">    <span class="n">TypedColumns</span>
+</span></span></code></pre></div><p>For discovery endpoints such as <code>/sources</code> or <code>/{source}/flows</code>, convert the returned JSON list into a table instead.</p>
 </div>
 </div>
 
@@ -1878,7 +1872,7 @@ Create a blank query and use this M script:</p>
 </div>
 <ul>
 <li>The CLI route is the simplest option when Excel only needs a file to open or refresh from disk.</li>
-<li>The REST route avoids an intermediate file and lets Power Query refresh directly from a running sdmx-dl service, but you usually need one or two transformation steps because the response is JSON rather than flat CSV.</li>
+<li>The REST route avoids an intermediate file and lets Power Query refresh directly from a running sdmx-dl service.</li>
 <li>If your workbook is shared, document whether it depends on a local service (<code>localhost:4559</code>) or on a remote one available to every user.</li>
 <li>Start with discovery calls if the final dataset is not fixed yet; for example, identify the source and flow first, then wire the final data URL into Excel.</li>
 </ul>

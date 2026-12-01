@@ -51,7 +51,7 @@ Common General-purpose options used by various commands." />
 <meta property="article:section" content="CLI" />
     <meta
       property="article:modified_time"
-      content="2026-11-27T13:44:24+01:00"
+      content="2026-11-27T16:35:49+01:00"
     />
 
 
@@ -72,7 +72,7 @@ Common General-purpose options used by various commands." />
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/cli/options/",
       "headline": "Options",
       "description": "An option has the following caracteristics:\nit has a name prefixed by two hyphens (e.g. --version). it may have a shortcut prefixed by one hyphen (e.g. -h is a shortcut of --help). it is case-sensitive Shortcuts can be grouped behind one hyphen (e.g. -vh is equivalent to -v -h).\nThe options default values are system-independent.\nCommon General-purpose options used by various commands.",
-      "wordCount": "804",
+      "wordCount": "876",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -83,7 +83,7 @@ Common General-purpose options used by various commands." />
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-11-27T13:44:24.00Z",
+      "dateModified": "2026-11-27T16:35:49.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -2218,6 +2218,42 @@ When paging is used, the number of series before paging is printed on the standa
 					<td><code>-P</code></td>
 					<td><code>&lt;name=value&gt;</code></td>
 					<td>Generator-specific property of the target (repeatable); see <code>script targets</code> for the supported ones.</td>
+			</tr>
+	</tbody>
+</table> </div>
+<div class="flex align-center gdoc-page__anchorwrap">
+    <h2 id="export"
+    >
+        Export
+    </h2>
+    <a data-clipboard-text="https://nbbrd.github.io/sdmx-dl/docs/develop/cli/options/#export" class="gdoc-page__anchor clip flex align-center" title="Anchor to: Export" aria-label="Anchor to: Export" href="#export">
+        <svg class="gdoc-icon gdoc_link"><use xlink:href="#gdoc_link"></use></svg>
+    </a>
+</div>
+<p>Options used by the <code>fetch data</code> command to export the data set in a chosen format.
+The output options <code>-o</code>, <code>-z</code> and <code>--append</code> still apply; <code>--encoding</code> is ignored because the format defines it.
+For CSV export, <code>-P sdmxdl.persistence.csv.ignoreHeader=true</code> omits the header.</p>
+<div class="table-wrap"> <table>
+	<thead>
+			<tr>
+					<th>Name</th>
+					<th>Shortcut</th>
+					<th>Parameter</th>
+					<th>Description</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><a id="format" href="#format"><code>--format</code></a></td>
+					<td>-</td>
+					<td><code>&lt;format&gt;</code></td>
+					<td>Export format, e.g. <code>csv</code> or <code>json</code> (case-insensitive); see <code>list formats</code>.</td>
+			</tr>
+			<tr>
+					<td><a id="export-property" href="#export-property"><code>--property</code></a></td>
+					<td><code>-P</code></td>
+					<td><code>&lt;name=value&gt;</code></td>
+					<td>Format-specific property (repeatable); see <code>list formats</code> for the supported ones.</td>
 			</tr>
 	</tbody>
 </table> </div>
