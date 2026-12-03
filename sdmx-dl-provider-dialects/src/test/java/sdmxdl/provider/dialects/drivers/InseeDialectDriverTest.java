@@ -1,7 +1,9 @@
 package sdmxdl.provider.dialects.drivers;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static nbbrd.io.text.BaseProperty.keysOf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIOException;
 import static sdmxdl.format.time.StandardReportingFormat.REPORTING_QUARTER;
 import static sdmxdl.format.time.StandardReportingFormat.REPORTING_SEMESTER;
 import static sdmxdl.format.time.TimeFormats.IGNORE_ERROR;
@@ -14,9 +16,12 @@ import static sdmxdl.provider.ri.http.RateLimitingDecoration.RATE_LIMITING_PROPE
 import static sdmxdl.provider.ri.http.RetryDecoration.MAX_RETRIES_PROPERTY;
 import static sdmxdl.provider.web.DriverProperties.*;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.time.Year;
 import java.time.YearMonth;
+import nbbrd.io.Resource;
 import nbbrd.io.text.Parser;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Tag;
@@ -75,6 +80,28 @@ public class InseeDialectDriverTest {
                 .isEqualTo(ReportingTimePeriod.of(REPORTING_TWO_MONTH, StandardReportingPeriod.parse("2012-B2")))
                 .extracting(o -> o.toStartTime(null), Assertions.LOCAL_DATE_TIME)
                 .isEqualTo("2012-03-01T00:00:00");
+    }
+
+    @Test
+    public void testCheckErrorMessage() throws IOException {
+        String error = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<mes:Error xmlns:mes=\"m\"><mes:ErrorMessage code=\"510\">"
+                + "<com:Text xmlns:com=\"c\">La réponse est trop volumineuse.</com:Text>"
+                + "<com:Text xmlns:com=\"c\">/data/IPPI-2005/M...CPF_08-12.INDICE.FM.SO.BRUT.2005</com:Text>"
+                + "</mes:ErrorMessage></mes:Error>";
+        assertThatIOException()
+                .isThrownBy(() -> InseeDialectDriver.checkErrorMessage(streamOf(error)))
+                .withMessage("SDMX error 510: La réponse est trop volumineuse.");
+
+        String data = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<message:StructureSpecificData xmlns:message=\"m\"><message:Header/></message:StructureSpecificData>";
+        try (InputStream stream = InseeDialectDriver.checkErrorMessage(streamOf(data))) {
+            assertThat(new String(Resource.readAllBytes(stream), UTF_8)).isEqualTo(data);
+        }
+    }
+
+    private static InputStream streamOf(String text) {
+        return new ByteArrayInputStream(text.getBytes(UTF_8));
     }
 
     @ParameterizedTest

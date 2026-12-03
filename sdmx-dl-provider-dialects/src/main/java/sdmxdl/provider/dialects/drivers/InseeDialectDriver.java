@@ -20,16 +20,24 @@ import static sdmxdl.Confidentiality.PUBLIC;
 import static sdmxdl.format.time.TimeFormats.IGNORE_ERROR;
 import static sdmxdl.provider.SdmxFix.Category.*;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
 import nbbrd.design.VisibleForTesting;
 import nbbrd.io.FileParser;
+import nbbrd.io.Resource;
 import nbbrd.io.function.IOFunction;
+import nbbrd.io.function.IOSupplier;
 import nbbrd.io.http.UriQueryBuilder;
 import nbbrd.io.net.MediaType;
 import nbbrd.io.text.BaseProperty;
@@ -89,14 +97,6 @@ public final class InseeDialectDriver implements Driver {
                     .build())
             .build();
 
-    @SdmxFix(id = 3, category = CONTENT, cause = "Some dimension/code ids are invalid")
-    private static Dimension fixDimensionId(Dimension dimension) {
-        String id = dimension.getId();
-        return dimension.getId().endsWith("6")
-                ? dimension.toBuilder().id(id.substring(0, id.length() - 1)).build()
-                : dimension;
-    }
-
     @SdmxFix(
             id = 4,
             category = CONTENT,
@@ -118,6 +118,16 @@ public final class InseeDialectDriver implements Driver {
     @PropertyDefinition
     public static final BooleanProperty NO_COMMA_ENCODING_PROPERTY =
             BooleanProperty.of(DRIVER_PROPERTY_PREFIX + ".noCommaEncoding", false);
+
+    @SdmxFix(
+            id = 7,
+            category = CONTENT,
+            cause = "Third-party flows (IMF, OECD) reference codelists that the service does not provide")
+    private static boolean isOwnFlow(Flow flow) {
+        return INSEE_AGENCY.equals(flow.getRef().getAgency());
+    }
+
+    private static final String INSEE_AGENCY = "FR1";
 
     private static final class InseeRestClientFactory implements RestClientFactory {
 
@@ -149,7 +159,18 @@ public final class InseeDialectDriver implements Driver {
                             : InseeRestQueries.DEFAULT,
                     InseeRestParsers.INSTANCE,
                     Sdmx21RestErrors.DEFAULT,
-                    EnumSet.of(Feature.DATA_QUERY_ALL_KEYWORD, Feature.DATA_QUERY_DETAIL));
+                    EnumSet.of(
+                            Feature.DATA_QUERY_ALL_KEYWORD,
+                            Feature.DATA_QUERY_DETAIL,
+                            Feature.DATA_QUERY_TIME_RANGE,
+                            Feature.DATA_QUERY_OBS_COUNT));
+        }
+
+        @Override
+        public @NonNull List<Flow> getFlows() throws IOException {
+            return super.getFlows().stream()
+                    .filter(InseeDialectDriver::isOwnFlow)
+                    .collect(Collectors.toList());
         }
 
         @Override
@@ -157,7 +178,7 @@ public final class InseeDialectDriver implements Driver {
             Structure dsd = super.getStructure(ref);
             Structure.Builder result = dsd.toBuilder().clearDimensions();
             for (Dimension dimension : dsd.getDimensions()) {
-                result.dimension(fixDimensionCodes(fixDimensionId(dimension), super::getCodelist));
+                result.dimension(fixDimensionCodes(dimension, super::getCodelist));
             }
             return result.build();
         }
@@ -198,9 +219,53 @@ public final class InseeDialectDriver implements Driver {
         @Override
         public @NonNull FileParser<DataCursor> getDataParser(
                 @NonNull MediaType mediaType, @NonNull Structure dsd, @NonNull Supplier<ObsParser> dataFactory) {
-            return super.getDataParser(DATA_TYPE, dsd, dataFactory);
+            FileParser<DataCursor> delegate = super.getDataParser(DATA_TYPE, dsd, dataFactory);
+            return new FileParser<DataCursor>() {
+                @Override
+                public @NonNull DataCursor parseStream(@NonNull IOSupplier<? extends InputStream> source)
+                        throws IOException {
+                    return delegate.parseStream(() -> checkErrorMessage(source.getWithIO()));
+                }
+
+                @Override
+                public @NonNull DataCursor parseStream(@NonNull InputStream resource) throws IOException {
+                    return delegate.parseStream(checkErrorMessage(resource));
+                }
+            };
         }
     }
+
+    @SdmxFix(id = 8, category = CONTENT, cause = "Some errors are returned as an SDMX error message with HTTP 200")
+    @VisibleForTesting
+    static BufferedInputStream checkErrorMessage(InputStream stream) throws IOException {
+        BufferedInputStream result = new BufferedInputStream(stream);
+        result.mark(ERROR_PEEK_SIZE);
+        byte[] head = new byte[ERROR_PEEK_SIZE];
+        int length = 0;
+        int n;
+        while (length < head.length && (n = result.read(head, length, head.length - length)) != -1) {
+            length += n;
+        }
+        result.reset();
+        if (!ERROR_ROOT
+                .matcher(new String(head, 0, length, StandardCharsets.UTF_8))
+                .find()) {
+            return result;
+        }
+        try (InputStream ignore = result) {
+            String body = new String(Resource.readAllBytes(result), StandardCharsets.UTF_8);
+            Matcher code = ERROR_CODE.matcher(body);
+            Matcher text = ERROR_TEXT.matcher(body);
+            throw new IOException("SDMX error"
+                    + (code.find() ? " " + code.group(1) : "")
+                    + (text.find() ? ": " + text.group(1).trim() : ""));
+        }
+    }
+
+    private static final int ERROR_PEEK_SIZE = 1024;
+    private static final Pattern ERROR_ROOT = Pattern.compile("<(?:[\\w-]+:)?Error[\\s>]");
+    private static final Pattern ERROR_CODE = Pattern.compile("<(?:[\\w-]+:)?ErrorMessage[^>]*\\scode=\"([^\"]*)\"");
+    private static final Pattern ERROR_TEXT = Pattern.compile("<(?:[\\w-]+:)?Text[^>]*>([^<]*)<");
 
     @VisibleForTesting
     static final StandardReportingFormat REPORTING_TWO_MONTH = StandardReportingFormat.builder()
