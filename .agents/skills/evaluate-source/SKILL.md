@@ -13,6 +13,9 @@ Collect information about a candidate web source, probe its endpoint **end-to-en
 determine the best driver (existing or new), and produce a summary that can be used
 directly to add the source to sdmx-dl.
 
+For a source that is **already integrated**, use `reevaluate-source` instead: it reuses the
+probes below to re-check the existing driver, properties and `@SdmxFix` workarounds.
+
 ## Guiding principles (read first)
 
 These rules are the difference between an evaluation that *looks* done and one that

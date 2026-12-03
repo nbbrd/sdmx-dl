@@ -291,3 +291,127 @@ plus 4 issues the current driver does not address.**
 6. **Add HTTP 413 to the expected failure modes** in 6a alongside 404/500.
 7. **Test the `detail` parameter on data queries too**, not only on structure queries.
 
+---
+
+## Re-evaluation 2026-12-03
+
+> Mode: standard (`reevaluate-source` skill, first run) — Reason: periodic audit / skill trial
+> Code baseline: `8dc2ac0b` — CLI `sdmx-dl-cli-3.2.1-SNAPSHOT-bin.jar` built from it — Probes run live on 2026-12-03
+
+### Summary
+
+The source is healthy for its own (`FR1`) flows: fixes 4, 5 and 6 and the `B` time parser are
+still needed, and the 3 web-query rows pass. Two problems affect users today:
+**all 15 third-party flows (14 `IMF`, 1 `OECD`, 6 % of the catalog) cannot be used at all**,
+because fix 4 re-fetches codelists that do not exist on the server, and fix 3 only strips a
+`6` suffix while the server also uses `7` and `129313279`. Also, **some oversized queries
+return HTTP 200 with an SDMX error body, which sdmx-dl turns into a silent empty result**.
+The driver also under-declares its features: the server supports time-range and
+observation-count filters, which would make downloads much smaller.
+
+### Claims
+
+Code references are in `sdmx-dl-provider-dialects/.../drivers/InseeDialectDriver.java`.
+"Without" means the request sdmx-dl would send without the workaround.
+
+| # | Claim | Origin | Without | With | Verdict |
+|---|-------|--------|---------|------|---------|
+| 1 | Endpoint `https://bdm.insee.fr/series/sdmx` | declaration L84 | — | 200, 244 flows; `www.bdm.insee.fr` and `api.insee.fr/series/BDM/V1` serve the same body | ✅ Unchanged |
+| 2 | Encoded comma in the flow ref → HTTP 500 (fix 6, `noCommaEncoding=true`) | L88, L117, L183 | `data/FR1%2CIPCH-2005%2C1.0/…` → **500** `Une erreur inattendue est survenue.`; CLI with the property off: **500 on 3/3** web-query rows | raw commas → 200; CLI 3/3 OK | ✅ Still needed |
+| 3 | Data media type must be forced to structure-specific (fix 5) | L114, L201 | default `Accept: genericdata, structurespecificdata` → body is **structure-specific** but labelled `application/xml`, which `Sdmx21RestParsers` maps to the **generic** parser | parsing as structure-specific → 336/178/285 obs | ✅ Still needed (raw evidence only: plain RI fails earlier, on claim 5) |
+| 4 | Dimension ids carry a `6` suffix (fix 3) | L92 | `IMF:ECOFIN_DSD` still declares `DATA_DOMAIN6 … FREQ6`, data uses `DATA_DOMAIN …` | stripping `6` matches 5/5 dims | ❌ **Insufficient**: `IMF:NA_MAIN` uses `7` (`FREQ7`, 14 dims), `OECD:STES_COLLECT` uses `129313279` (`FREQ129313279`, 7 dims); 0 dims match the payload in both |
+| 5 | Codelists come back empty in the DSD, even with references (fix 4) | L100, L160 | empty in **27/27** sampled `FR1` DSDs (`CL_PERIODICITE`, `CL_UNITE`, `CL_ZONE_GEO`); plain `RI_SDMX21` fails on 3/3 rows: `Expecting key … to have a known code at position 1 for dimension 'FREQ'` | re-fetch works for `FR1` | ✅ Still needed for `FR1` — ❌ **Insufficient** for third-party DSDs (see New findings 1) |
+| 6 | `all` keyword supported (`DATA_QUERY_ALL_KEYWORD`) | L152 | all-wildcard dotted key → 200, 393 series | `all` → 200, 393 series | ✅ Confirmed (both forms work) |
+| 7 | `detail` supported (`DATA_QUERY_DETAIL`) | L152 | — | `serieskeysonly`, `dataonly`, `nodata`, `full` → 200, behaving as expected | ✅ Confirmed |
+| 8 | Two-month `B` frequency needs a custom parser | L206 | raw `TIME_PERIOD="2026-B6"` still served | CLI parses `B` periods (`1979-07-01`, `1979-09-01`, …) | ✅ Still needed (not isolable without changing code) |
+| 9 | Web-query row `IPI-2010` (9 dims, ≥ 332 obs) | test CSV | — | 9 dims, 1 series, 336 obs | ✅ Holds |
+| 10 | Web-query row `CHOMAGE-TRIM-NATIONAL` (9 dims, ≥ 178 obs, `T` = quarterly) | test CSV | — | 9 dims, 1 series, 178 obs, quarterly dates | ✅ Holds |
+| 11 | Web-query row `ENQ-CONJ-COM-GROS` (8 dims, ≥ 254 obs, `B` = two-monthly) | test CSV | — | 8 dims, 1 series, 285 obs | ✅ Holds |
+| 12 | `minFlowCount` = 214 | test CSV | — | 244 flows | 🔄 Changed (stale lower bound, still passes) |
+
+### Drift
+
+| Item | Before | Now | Status |
+|------|--------|-----|--------|
+| Flow count | 244 (2026-08-28) | 244 | unchanged |
+| Agencies | `FR1` 230, `IMF` 13, `OECD` 1 | `FR1` 229, `IMF` 14, `OECD` 1 (`NAG_GNA` is `IMF`, DSD `IMF:NA_MAIN:1.5`) | changed (the August per-flow list was not saved, so the cause is unknown) |
+| Distinct DSDs / flows with a description / duplicate English names | 232 / 0 / 40 | 232 / 0 / 40 | unchanged |
+| Language negotiation | ignored | ignored (fr/en bodies identical) | unchanged |
+| `detail=allcompletestubs` on structures | 400 | 400: `allowed parameters: full, allstubs, referencestubs` | unchanged |
+| Trailing-wildcard key (August Q3) | **400** `Not enough key values` | `A.IPCH.T07-3-1.POND.FE.P10000.BRUT.` → 200; `A.IPCH......` → 200, 262 series; extra components are ignored | 🗑️ fixed by the server; sdmx-dl also expands double trailing wildcards in `RestConnection.fixTrailingWildcards` |
+| Unknown code (sole value / in a union) | 404 / 200 | 404 `Aucun résultat ne correspond à cette requête.` / 200 | unchanged; not reachable from sdmx-dl, which validates keys before sending |
+| Random sample, raw HTTP (seed 42, 27 `FR1` + `CPI`, `NAG_GNA`, `STES_COLLECT`) | 27/30 serve data, 3 × 413 | **27/30** serve data: 2 × **413** (`IPC-1998`, `DEMANDES-EMPLOIS-NATIONALES`), 1 × **200 + error 510** (`IPPI-2005`) | comparable |
+| Same sample, usable through sdmx-dl | not measured | **24/30**: the 3 third-party flows fail (New findings 1) | — |
+| Monitor (Upptime) | — | UP, uptime 98.38 %, average 1216 ms | healthy |
+| Open issues mentioning INSEE | — | none (#1070 and #157 closed) | — |
+
+### Through sdmx-dl
+
+| Source variant | Web-query rows passing | Notes |
+|----------------|------------------------|-------|
+| `INSEE` (current) | **3/3** | data URLs use raw commas: `data/FR1,IPI-2010,1.0/…` |
+| `DIALECTS_INSEE` with `noCommaEncoding=false` | 0/3 | `ThrowingStatusException: 500` on `data/FR1%2CIPI-2010%2C1.0/…` |
+| `RI_SDMX21` | 0/3 | fails before the data request: key validation sees empty codelists (claim 5) |
+
+### New findings
+
+#### 1. ❌ Third-party flows are unusable (15 flows)
+
+`fetch keys INSEE CPI all` → `ResourceNotFoundException: Missing codelist 'FR1,CL_DATA_DOMAIN6,1.0'`.
+The same happens for `NAG_GNA` (`FR1,CL_FREQ7,1.0`) and `STES_COLLECT`
+(`FR1,CL_UNIT_MEASURE129313279,1.0`). The DSDs reference codelists under agency `FR1`
+that are **never inlined** (`datastructure/IMF/ECOFIN_DSD/1.0?references=all` and
+`dataflow/IMF/CPI/1.0?references=descendants` return 0 codes) and that **do not exist**:
+`codelist/FR1/CL_DATA_DOMAIN6/1.0`, `codelist/IMF/CL_DATA_DOMAIN6/1.0`,
+`codelist/all/CL_DATA_DOMAIN6/latest`, `codelist/FR1/CL_DATA_DOMAIN/latest`,
+`codelist/IMF/CL_FREQ7/latest` all → 404. Fix 4 propagates the 404, so `getStructure` fails
+for all 14 `IMF` and 1 `OECD` flows, even though their raw data is served (e.g. `CPI` → 200, 1 series).
+This contradicts the August note that "the IMF ones do resolve when fetched standalone".
+
+#### 2. ❌ Oversized responses can be HTTP 200 with an error body → silent empty result
+
+`data/FR1,IPPI-2005,1.0/all/all?detail=serieskeysonly` (and `?lastNObservations=1`) →
+**200**, 48 KB, `<mes:Error><mes:ErrorMessage code="510">La réponse est trop volumineuse,
+il faut limiter la quantité d'informations demandée.` followed by a list of narrower queries
+(`/data/IPPI-2005/M...CPF_08-12.INDICE.FM.SO.BRUT.2005`, …). `fetch keys INSEE IPPI-2005 all`
+and `fetch data … --last-n 1` exit with **code 0 and 0 rows**. Other oversized flows
+(`IPC-1998`) return **413** with the same body, which sdmx-dl reports as
+`ThrowingStatusException: 413`, without the server's suggestions.
+
+#### 3. 🆕 Time-range and observation-count filters are supported but not declared
+
+`startPeriod`, `endPeriod`, `firstNObservations` and `lastNObservations` all work
+(`IPI-2010`: `endPeriod=2000-12` → 132 obs, `lastNObservations=3` → 3 obs). The driver
+declares only `ALL_KEYWORD` and `DETAIL`, so `RestConnection.deriveQuery` drops these
+parameters and filters on the client. `fetch data INSEE IPCH-2005 all --last-n 1` downloads
+**3.3 MB**; the same query with `lastNObservations=1` sent to the server is **242 KB**. The
+plain `RI_SDMX21` driver declares both features.
+
+### Recommended actions
+
+- [ ] Fix 3: strip any numeric suffix that the data payload does not carry (`6`, `7`,
+      `129313279`, …), not only `6`. Do not strip suffixes of real ids such as `NAF2`,
+      `COICOP1998` or `COICOP2018` (seen in `FR1` DSDs).
+- [ ] Fix 4: when the separate codelist fetch returns 404, keep the dimension non-enumerated
+      (or with an empty codelist) instead of failing the whole structure, so that the 15
+      third-party flows become usable. Alternatively, filter them out of `getFlows` and
+      document why.
+- [ ] Detect an SDMX `<mes:Error>` body in a 200 data response (code 510) and raise it as an
+      error instead of returning an empty result. Consider quoting the suggested narrower
+      queries in the 413/510 error message.
+- [ ] Declare `DATA_QUERY_TIME_RANGE` and `DATA_QUERY_OBS_COUNT` in the INSEE client
+      (`InseeDialectDriver.java` L152).
+- [ ] Update `InseeDialectDriverTest.csv`: `minFlowCount` 214 → 244 (and optionally add a
+      third-party flow row once it works).
+- [ ] Optionally make the cause of fix 5 more precise: the server ignores `Accept` unless
+      only `genericdata` is requested, and labels every data response `application/xml`.
+
+### Open questions
+
+- [ ] Was the `IMF`/`OECD` breakage already there in August (the dry-run may have checked
+      only `FR1` codelists), or did INSEE remove those codelists since then?
+- [ ] Should the 15 third-party flows be exposed at all, given that their DSDs reference
+      non-existent codelists?
+- [ ] `CONNECTORS_INSEE` (`sdmx-dl-provider-connectors/.../InseeDriver.java`) targets the
+      same endpoint, with its fix 3 commented out. It was not assessed here. Is it still worth keeping?
+
