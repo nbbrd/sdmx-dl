@@ -160,11 +160,13 @@ public final class BbkDialectDriver implements Driver {
                 cause = "Period parameters must match the frequency of the series, except full dates")
         @Override
         protected void applyPeriodAndCount(Query query, UriQueryBuilder result) {
-            if (query.getStartPeriod() != null) {
-                result.param(START_PERIOD_PARAM, formatFullDate(query.getStartPeriod()));
+            LocalDateTime startPeriod = query.getStartPeriod();
+            if (startPeriod != null) {
+                result.param(START_PERIOD_PARAM, formatFullDate(startPeriod));
             }
-            if (query.getEndPeriod() != null) {
-                result.param(END_PERIOD_PARAM, formatFullDate(query.getEndPeriod()));
+            LocalDateTime endPeriod = query.getEndPeriod();
+            if (endPeriod != null) {
+                result.param(END_PERIOD_PARAM, formatFullDate(endPeriod));
             }
             super.applyPeriodAndCount(
                     query.toBuilder().startPeriod(null).endPeriod(null).build(), result);

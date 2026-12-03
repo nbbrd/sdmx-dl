@@ -182,21 +182,35 @@ public final class EstatDialectDriver implements Driver {
         @Override
         public @NonNull RestClient createRestClient(
                 @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) {
-            return new RiRestClient(
-                    HasMarker.of(source),
-                    source.getEndpoint(),
-                    languages,
-                    ObsParser::newDefault,
-                    httpFactory.createHttpClient(source, context),
-                    Sdmx21RestQueries.DEFAULT,
-                    Sdmx21RestParsers.DEFAULT,
-                    Sdmx21RestErrors.DEFAULT,
-                    ESTAT_FEATURES);
+            return new EstatRestClient(source, languages, context, httpFactory);
         }
     }
 
-    @SdmxFix(id = 4, category = QUERY, cause = "Data key parameter does not support 'all' keyword")
-    private static final Set<Feature> ESTAT_FEATURES = EnumSet.of(Feature.DATA_QUERY_DETAIL);
+    private static final class EstatRestClient extends RiRestClient {
+
+        EstatRestClient(WebSource s, Languages languages, WebContext c, HttpFactory httpFactory) {
+            super(
+                    HasMarker.of(s),
+                    s.getEndpoint(),
+                    languages,
+                    ObsParser::newDefault,
+                    httpFactory.createHttpClient(s, c),
+                    Sdmx21RestQueries.DEFAULT,
+                    Sdmx21RestParsers.DEFAULT,
+                    Sdmx21RestErrors.DEFAULT,
+                    EnumSet.of(Feature.DATA_QUERY_ALL_KEYWORD, Feature.DATA_QUERY_DETAIL));
+        }
+
+        @SdmxFix(
+                id = 5,
+                category = QUERY,
+                cause =
+                        "Data key parameter rejects codes that are not used by the dataset, even if they are in the codelist")
+        @Override
+        public boolean isTrailingWildcardsSupported() {
+            return true;
+        }
+    }
 
     public static final class AsyncDecoration implements HttpDecoration {
 

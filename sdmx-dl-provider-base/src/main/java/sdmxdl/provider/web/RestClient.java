@@ -16,38 +16,42 @@
  */
 package sdmxdl.provider.web;
 
-import lombok.NonNull;
-import sdmxdl.*;
-import sdmxdl.provider.DataRef;
-import sdmxdl.provider.HasMarker;
-
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import lombok.NonNull;
+import sdmxdl.*;
+import sdmxdl.provider.DataRef;
+import sdmxdl.provider.HasMarker;
 
 /**
  * @author Philippe Charles
  */
 public interface RestClient extends HasMarker {
 
-    @NonNull
-    List<Flow> getFlows() throws IOException;
+    @NonNull List<Flow> getFlows() throws IOException;
 
-    @NonNull
-    Structure getStructure(@NonNull StructureRef ref) throws IOException;
+    @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException;
 
-    @NonNull
-    Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException;
+    @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException;
 
-    @NonNull
-    Codelist getCodelist(@NonNull CodelistRef ref) throws IOException;
+    @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException;
 
-    @NonNull
-    Set<Feature> getSupportedFeatures() throws IOException;
+    @NonNull Set<Feature> getSupportedFeatures() throws IOException;
 
-    @NonNull
-    Optional<URI> testClient() throws IOException;
+    @NonNull Optional<URI> testClient() throws IOException;
+
+    /**
+     * Checks if the data query accepts keys ending with several wildcards (e.g. "A.." or "."),
+     * in which case these keys are sent as is instead of being rewritten.
+     *
+     * @return true if trailing wildcards are supported, false otherwise
+     * @throws IOException if the client cannot be created
+     */
+    default boolean isTrailingWildcardsSupported() throws IOException {
+        return false;
+    }
 }

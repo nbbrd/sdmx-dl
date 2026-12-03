@@ -16,6 +16,15 @@
  */
 package sdmxdl.provider.web;
 
+import static sdmxdl.DataSet.toDataSet;
+
+import java.io.IOException;
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.VisibleForTesting;
 import sdmxdl.*;
@@ -25,16 +34,6 @@ import sdmxdl.provider.Marker;
 import sdmxdl.provider.TypedId;
 import sdmxdl.web.WebSource;
 
-import java.io.IOException;
-import java.net.URI;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
-
-import static sdmxdl.DataSet.toDataSet;
-
 /**
  * @author Philippe Charles
  */
@@ -42,8 +41,11 @@ import static sdmxdl.DataSet.toDataSet;
 final class CachedRestClientDecorator implements RestClientDecorator {
 
     static @NonNull CachedRestClientDecorator of(
-            @NonNull RestClient client, @NonNull Cache<DataRepository> cache, long ttlInMillis,
-            @NonNull WebSource source, @NonNull Languages languages) {
+            @NonNull RestClient client,
+            @NonNull Cache<DataRepository> cache,
+            long ttlInMillis,
+            @NonNull WebSource source,
+            @NonNull Languages languages) {
         return new CachedRestClientDecorator(client, cache, getBase(source, languages), Duration.ofMillis(ttlInMillis));
     }
 
@@ -53,17 +55,13 @@ final class CachedRestClientDecorator implements RestClientDecorator {
     }
 
     @lombok.Getter
-    @lombok.NonNull
-    private final RestClient decorated;
+    @lombok.NonNull private final RestClient decorated;
 
-    @lombok.NonNull
-    private final Cache<DataRepository> cache;
+    @lombok.NonNull private final Cache<DataRepository> cache;
 
-    @lombok.NonNull
-    private final URI base;
+    @lombok.NonNull private final URI base;
 
-    @lombok.NonNull
-    private final Duration ttl;
+    @lombok.NonNull private final Duration ttl;
 
     @lombok.Getter(lazy = true)
     private final TypedId<List<Flow>> idOfFlows = initIdOfFlows(base);
@@ -78,31 +76,35 @@ final class CachedRestClientDecorator implements RestClientDecorator {
     private final TypedId<DataSet> idOfNoData = initIdOfNoData(base);
 
     private static TypedId<List<Flow>> initIdOfFlows(URI base) {
-        return TypedId.of(base,
-                DataRepository::getFlows,
-                flows -> DataRepository.builder().flows(flows).build()
-        ).with("flows");
+        return TypedId.of(
+                        base,
+                        DataRepository::getFlows,
+                        flows -> DataRepository.builder().flows(flows).build())
+                .with("flows");
     }
 
     private static TypedId<Structure> initIdOfStruct(URI base) {
-        return TypedId.of(base,
-                repo -> repo.getStructures().stream().findFirst().orElse(null),
-                struct -> DataRepository.builder().structure(struct).build()
-        ).with("struct");
+        return TypedId.of(
+                        base,
+                        repo -> repo.getStructures().stream().findFirst().orElse(null),
+                        struct -> DataRepository.builder().structure(struct).build())
+                .with("struct");
     }
 
     private static TypedId<DataSet> initIdOfSeriesKeysOnly(URI base) {
-        return TypedId.of(base,
-                repo -> repo.getDataSets().stream().findFirst().orElse(null),
-                dataSet -> DataRepository.builder().dataSet(dataSet).build()
-        ).with("seriesKeysOnly");
+        return TypedId.of(
+                        base,
+                        repo -> repo.getDataSets().stream().findFirst().orElse(null),
+                        dataSet -> DataRepository.builder().dataSet(dataSet).build())
+                .with("seriesKeysOnly");
     }
 
     private static TypedId<DataSet> initIdOfNoData(URI base) {
-        return TypedId.of(base,
-                repo -> repo.getDataSets().stream().findFirst().orElse(null),
-                dataSet -> DataRepository.builder().dataSet(dataSet).build()
-        ).with("noData");
+        return TypedId.of(
+                        base,
+                        repo -> repo.getDataSets().stream().findFirst().orElse(null),
+                        dataSet -> DataRepository.builder().dataSet(dataSet).build())
+                .with("noData");
     }
 
     @Override
@@ -141,8 +143,12 @@ final class CachedRestClientDecorator implements RestClientDecorator {
         return decorated.getSupportedFeatures();
     }
 
-    @NonNull
     @Override
+    public boolean isTrailingWildcardsSupported() throws IOException {
+        return decorated.isTrailingWildcardsSupported();
+    }
+
+    @NonNull @Override
     public Optional<URI> testClient() throws IOException {
         return decorated.testClient();
     }
@@ -158,12 +164,20 @@ final class CachedRestClientDecorator implements RestClientDecorator {
 
     private DataSet loadSeriesKeysOnlyWithCache(DataRef ref, Structure dsd) throws IOException {
         TypedId<DataSet> id = getIdOfSeriesKeysOnly().with(ref.getFlowRef());
-        return id.load(cache, () -> copyData(ref, dsd), this::getTtl, o -> isNarrowerRequest(ref.getQuery().getKey(), o.getQuery()));
+        return id.load(
+                cache,
+                () -> copyData(ref, dsd),
+                this::getTtl,
+                o -> isNarrowerRequest(ref.getQuery().getKey(), o.getQuery()));
     }
 
     private DataSet loadNoDataWithCache(DataRef ref, Structure dsd) throws IOException {
         TypedId<DataSet> id = getIdOfNoData().with(ref.getFlowRef());
-        return id.load(cache, () -> copyData(ref, dsd), this::getTtl, o -> isNarrowerRequest(ref.getQuery().getKey(), o.getQuery()));
+        return id.load(
+                cache,
+                () -> copyData(ref, dsd),
+                this::getTtl,
+                o -> isNarrowerRequest(ref.getQuery().getKey(), o.getQuery()));
     }
 
     private boolean isNarrowerRequest(Key key, Query query) {

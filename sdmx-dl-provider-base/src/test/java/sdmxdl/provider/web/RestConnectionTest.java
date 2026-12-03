@@ -277,6 +277,17 @@ public class RestConnectionTest {
     }
 
     @Test
+    public void deriveQueryKeepsTrailingWildcardsWhenSupported() {
+        assertThat(deriveQuery(Query.builder().key(Key.of("M", "", "")).build(), emptySet(), true, STRUCT)
+                        .getKey())
+                .isEqualTo(Key.of("M", "", ""));
+
+        assertThat(deriveQuery(Query.builder().key(Key.ALL).build(), emptySet(), true, STRUCT)
+                        .getKey())
+                .isEqualTo(Key.of("", "", ""));
+    }
+
+    @Test
     public void deriveQueryKeepsLastDimensionWildcardWhenNotTrailingWildcardPair() {
         Query result = deriveQuery(Query.builder().key(Key.of("M", "BE", "")).build(), emptySet(), STRUCT);
 

@@ -1,10 +1,5 @@
 package sdmxdl.provider.web;
 
-import lombok.NonNull;
-import sdmxdl.*;
-import sdmxdl.provider.DataRef;
-import sdmxdl.provider.Marker;
-
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
@@ -12,6 +7,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import lombok.NonNull;
+import sdmxdl.*;
+import sdmxdl.provider.DataRef;
+import sdmxdl.provider.Marker;
 
 @lombok.RequiredArgsConstructor
 final class LazyRestClientDecorator implements RestClientDecorator {
@@ -49,6 +48,11 @@ final class LazyRestClientDecorator implements RestClientDecorator {
     @Override
     public @NonNull Optional<URI> testClient() throws IOException {
         return getDecorated().testClient();
+    }
+
+    @Override
+    public boolean isTrailingWildcardsSupported() throws IOException {
+        return getDecorated().isTrailingWildcardsSupported();
     }
 
     @Override

@@ -83,7 +83,8 @@ final class RestConnection implements Connection {
                 .key(query.getKey().normalize(meta.getStructure()))
                 .build();
 
-        Query realQuery = deriveQuery(normalizedQuery, getSupportedFeatures(), meta.getStructure());
+        Query realQuery = deriveQuery(
+                normalizedQuery, getSupportedFeatures(), client.isTrailingWildcardsSupported(), meta.getStructure());
 
         Stream<Series> result = client.getData(DataRef.of(meta.getFlow().getRef(), realQuery), meta.getStructure());
 
@@ -106,12 +107,16 @@ final class RestConnection implements Connection {
 
     @VisibleForTesting
     static Query deriveQuery(Query query, Set<Feature> features, Structure dsd) {
+        return deriveQuery(query, features, false, dsd);
+    }
+
+    @VisibleForTesting
+    static Query deriveQuery(Query query, Set<Feature> features, boolean trailingWildcardsSupported, Structure dsd) {
+        Key key = features.contains(DATA_QUERY_ALL_KEYWORD) || !Key.ALL.equals(query.getKey())
+                ? query.getKey()
+                : alternateAllOf(dsd);
         return Query.builder()
-                .key(fixTrailingWildcards(
-                        features.contains(DATA_QUERY_ALL_KEYWORD) || !Key.ALL.equals(query.getKey())
-                                ? query.getKey()
-                                : alternateAllOf(dsd),
-                        dsd))
+                .key(trailingWildcardsSupported ? key : fixTrailingWildcards(key, dsd))
                 .detail(features.contains(DATA_QUERY_DETAIL) ? query.getDetail() : Detail.FULL)
                 .startPeriod(features.contains(DATA_QUERY_TIME_RANGE) ? query.getStartPeriod() : null)
                 .endPeriod(features.contains(DATA_QUERY_TIME_RANGE) ? query.getEndPeriod() : null)

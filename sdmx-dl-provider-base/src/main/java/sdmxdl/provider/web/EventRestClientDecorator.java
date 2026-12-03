@@ -1,10 +1,5 @@
 package sdmxdl.provider.web;
 
-import lombok.NonNull;
-import sdmxdl.*;
-import sdmxdl.provider.DataRef;
-import sdmxdl.provider.Marker;
-
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
@@ -13,6 +8,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
+import lombok.NonNull;
+import sdmxdl.*;
+import sdmxdl.provider.DataRef;
+import sdmxdl.provider.Marker;
 
 /**
  * Decorator that emits execution plan events for query operations and result summaries.
@@ -24,11 +23,9 @@ final class EventRestClientDecorator implements RestClientDecorator {
     private static final int DEPTH = 0;
 
     @lombok.Getter
-    @lombok.NonNull
-    private final RestClient decorated;
+    @lombok.NonNull private final RestClient decorated;
 
-    @lombok.NonNull
-    private final EventListener onEvent;
+    @lombok.NonNull private final EventListener onEvent;
 
     @Override
     public @NonNull Marker getMarker() {
@@ -51,7 +48,14 @@ final class EventRestClientDecorator implements RestClientDecorator {
         long start = System.currentTimeMillis();
         Structure result = decorated.getStructure(ref);
         long elapsed = System.currentTimeMillis() - start;
-        onEvent.accept(QUERY_MARKER, String.format(Locale.ROOT, "Got structure with %d dimensions (%dms)", result.getDimensions().size(), elapsed), DEPTH);
+        onEvent.accept(
+                QUERY_MARKER,
+                String.format(
+                        Locale.ROOT,
+                        "Got structure with %d dimensions (%dms)",
+                        result.getDimensions().size(),
+                        elapsed),
+                DEPTH);
         return result;
     }
 
@@ -62,14 +66,14 @@ final class EventRestClientDecorator implements RestClientDecorator {
         Stream<Series> result = decorated.getData(ref, dsd);
         AtomicLong seriesCount = new AtomicLong();
         AtomicLong obsCount = new AtomicLong();
-        return result
-                .peek(series -> {
+        return result.peek(series -> {
                     seriesCount.incrementAndGet();
                     obsCount.addAndGet(series.getObs().size());
                 })
                 .onClose(() -> {
                     long elapsed = System.currentTimeMillis() - start;
-                    onEvent.accept(QUERY_MARKER, WebEvents.onDataReceived(seriesCount.get(), obsCount.get(), elapsed), DEPTH);
+                    onEvent.accept(
+                            QUERY_MARKER, WebEvents.onDataReceived(seriesCount.get(), obsCount.get(), elapsed), DEPTH);
                 });
     }
 
@@ -83,8 +87,12 @@ final class EventRestClientDecorator implements RestClientDecorator {
         return decorated.getSupportedFeatures();
     }
 
-    @NonNull
     @Override
+    public boolean isTrailingWildcardsSupported() throws IOException {
+        return decorated.isTrailingWildcardsSupported();
+    }
+
+    @NonNull @Override
     public Optional<URI> testClient() throws IOException {
         return decorated.testClient();
     }
