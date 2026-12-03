@@ -389,20 +389,26 @@ plain `RI_SDMX21` driver declares both features.
 
 ### Recommended actions
 
-- [ ] Fix 3: strip any numeric suffix that the data payload does not carry (`6`, `7`,
+Status as of commit `c3cbb5b2` (see "Applied" below).
+
+- [x] Fix 3: strip any numeric suffix that the data payload does not carry (`6`, `7`,
       `129313279`, …), not only `6`. Do not strip suffixes of real ids such as `NAF2`,
       `COICOP1998` or `COICOP2018` (seen in `FR1` DSDs).
-- [ ] Fix 4: when the separate codelist fetch returns 404, keep the dimension non-enumerated
+      → **Removed** instead: only third-party DSDs needed it, and they are now hidden.
+- [x] Fix 4: when the separate codelist fetch returns 404, keep the dimension non-enumerated
       (or with an empty codelist) instead of failing the whole structure, so that the 15
       third-party flows become usable. Alternatively, filter them out of `getFlows` and
       document why.
-- [ ] Detect an SDMX `<mes:Error>` body in a 200 data response (code 510) and raise it as an
+      → **Filtered out** (new fix 7); fix 4 is kept unchanged for `FR1`.
+- [x] Detect an SDMX `<mes:Error>` body in a 200 data response (code 510) and raise it as an
       error instead of returning an empty result. Consider quoting the suggested narrower
       queries in the 413/510 error message.
-- [ ] Declare `DATA_QUERY_TIME_RANGE` and `DATA_QUERY_OBS_COUNT` in the INSEE client
+      → **Done** (new fix 8); the suggested queries are not quoted.
+- [x] Declare `DATA_QUERY_TIME_RANGE` and `DATA_QUERY_OBS_COUNT` in the INSEE client
       (`InseeDialectDriver.java` L152).
-- [ ] Update `InseeDialectDriverTest.csv`: `minFlowCount` 214 → 244 (and optionally add a
+- [x] Update `InseeDialectDriverTest.csv`: `minFlowCount` 214 → 244 (and optionally add a
       third-party flow row once it works).
+      → Set to **229** (`FR1` flows only); added an `IPCH-2015` row instead.
 - [ ] Optionally make the cause of fix 5 more precise: the server ignores `Accept` unless
       only `genericdata` is requested, and labels every data response `application/xml`.
 
@@ -410,8 +416,23 @@ plain `RI_SDMX21` driver declares both features.
 
 - [ ] Was the `IMF`/`OECD` breakage already there in August (the dry-run may have checked
       only `FR1` codelists), or did INSEE remove those codelists since then?
-- [ ] Should the 15 third-party flows be exposed at all, given that their DSDs reference
-      non-existent codelists?
+- [x] Should the 15 third-party flows be exposed at all, given that their DSDs reference
+      non-existent codelists? → No, hidden by fix 7.
 - [ ] `CONNECTORS_INSEE` (`sdmx-dl-provider-connectors/.../InseeDriver.java`) targets the
       same endpoint, with its fix 3 commented out. It was not assessed here. Is it still worth keeping?
+
+### Applied (commit `c3cbb5b2`)
+
+| Change | Where | Verified |
+|--------|-------|----------|
+| Declare `DATA_QUERY_TIME_RANGE` and `DATA_QUERY_OBS_COUNT` | `InseeRestClient` features | CLI `--last-n 1` sends `lastNObservations=1` |
+| Fix 7: keep only `FR1` flows in `getFlows` | `isOwnFlow` | `list flows INSEE` → 229 flows |
+| Remove fix 3 (strip trailing `6` from dimension ids) | `getStructure` | `IPCH-2015` keys now load (see below) |
+| Fix 8: raise an `IOException` when a data response is an SDMX `<Error>` message | `checkErrorMessage`, wrapping the data parser | `fetch keys INSEE IPPI-2005 all` → `SDMX error 510: La réponse est trop volumineuse…`, exit 1; unit test |
+| Test data: `minFlowCount` 229, new row `IPCH-2015` | `InseeDialectDriverTest.csv` | 4/4 web-query rows pass |
+
+Found while applying: fix 3 was **harmful to `FR1`** too, which the claims table missed. The
+`FR1` DSDs of `IPC-2015` and `IPCH-2015` use a `COICOP2016` dimension, which fix 3 renamed to
+`COICOP201`, so `fetch keys INSEE IPCH-2015 …` failed with `Invalid series key`. A scan of all
+2,308 `FR1` dimensions found no other id ending in `6`.
 
