@@ -126,9 +126,9 @@ final class RestConnection implements Connection {
 
     /**
      * Rewrites keys ending with two trailing wildcards to avoid generating positional keys
-     * with a trailing ".." segment in REST URLs.
+     * with a trailing ".." segment (or a "." segment for two dimensions) in REST URLs.
      * <p>
-     * When the last two dimensions are wildcards and the key has at least 3 dimensions,
+     * When the last two dimensions are wildcards and the key has at least 2 dimensions,
      * one of these wildcards is expanded to an explicit '+'-joined list of all codes.
      * The dimension with fewer codes is chosen to keep the expanded key as short as possible.
      * In case of a tie, the last dimension is expanded to preserve previous behavior.
@@ -138,7 +138,7 @@ final class RestConnection implements Connection {
      */
     private static Key fixTrailingWildcards(Key key, Structure dsd) {
         int size = key.size();
-        if (size > 2 && key.isWildcard(size - 1) && key.isWildcard(size - 2)) {
+        if (size >= 2 && key.isWildcard(size - 1) && key.isWildcard(size - 2)) {
             int last = size - 1;
             int previous = size - 2;
             List<Dimension> dimensions = dsd.getDimensions();

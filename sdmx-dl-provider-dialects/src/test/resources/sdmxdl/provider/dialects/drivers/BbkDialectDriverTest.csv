@@ -1,2 +1,3 @@
 source,flow,key,minFlowCount,dimCount,minSeriesCount,minObsCount,details
-BBK,BBEX3,M.ISK.EUR+USD.CA.AC.A01,49,6,2,694,
+BBK,BBEX3,M.ISK.EUR+USD.CA.AC.A01,94,6,2,694,
+BBK,BBBK8,all,94,2,136,8375,

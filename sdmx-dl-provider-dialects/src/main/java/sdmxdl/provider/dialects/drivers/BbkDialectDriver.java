@@ -20,6 +20,7 @@ import static sdmxdl.Confidentiality.PUBLIC;
 import static sdmxdl.provider.SdmxFix.Category.QUERY;
 
 import java.net.URI;
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -100,7 +101,8 @@ public final class BbkDialectDriver implements Driver {
     }
 
     @SdmxFix(id = 6, category = QUERY, cause = "Data key parameter does not support 'all' keyword")
-    private static final Set<Feature> BBK_FEATURES = EnumSet.of(Feature.DATA_QUERY_DETAIL);
+    private static final Set<Feature> BBK_FEATURES =
+            EnumSet.of(Feature.DATA_QUERY_DETAIL, Feature.DATA_QUERY_TIME_RANGE, Feature.DATA_QUERY_OBS_COUNT);
 
     @VisibleForTesting
     static final class BbkQueries extends Sdmx21RestQueries {
@@ -150,6 +152,26 @@ public final class BbkDialectDriver implements Driver {
             } else {
                 super.applyFilter(detail, result);
             }
+        }
+
+        @SdmxFix(
+                id = 7,
+                category = QUERY,
+                cause = "Period parameters must match the frequency of the series, except full dates")
+        @Override
+        protected void applyPeriodAndCount(Query query, UriQueryBuilder result) {
+            if (query.getStartPeriod() != null) {
+                result.param(START_PERIOD_PARAM, formatFullDate(query.getStartPeriod()));
+            }
+            if (query.getEndPeriod() != null) {
+                result.param(END_PERIOD_PARAM, formatFullDate(query.getEndPeriod()));
+            }
+            super.applyPeriodAndCount(
+                    query.toBuilder().startPeriod(null).endPeriod(null).build(), result);
+        }
+
+        private static String formatFullDate(LocalDateTime period) {
+            return period.toLocalDate().toString();
         }
     }
 }

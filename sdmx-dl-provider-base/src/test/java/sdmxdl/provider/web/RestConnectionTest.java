@@ -284,10 +284,22 @@ public class RestConnectionTest {
     }
 
     @Test
-    public void deriveQueryKeepsWildcardPairForTwoDimensionsOnly() {
-        Query result = deriveQuery(Query.builder().key(Key.of("", "")).build(), emptySet(), STRUCT);
+    public void deriveQueryExpandsWildcardPairForTwoDimensions() {
+        Dimension uncodedLastDimension =
+                Dimension.builder().id("UNCLAST").name("Uncoded last").build();
 
-        assertThat(result.getKey()).isEqualTo(Key.of("", ""));
+        Structure structureWithTwoDimensions = Structure.builder()
+                .ref(STRUCT.getRef())
+                .dimension(RepoSamples.DIM1)
+                .dimension(uncodedLastDimension)
+                .timeDimensionId(STRUCT.getTimeDimensionId())
+                .primaryMeasureId(STRUCT.getPrimaryMeasureId())
+                .name(STRUCT.getName())
+                .build();
+
+        assertThat(deriveQuery(Query.builder().key(Key.ALL).build(), emptySet(), structureWithTwoDimensions)
+                        .getKey())
+                .returns("M.", Key::toString);
     }
 
     @Test

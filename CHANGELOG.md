@@ -43,6 +43,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![PROVIDER] Fix key trailing wildcards in rest queries [#1312](https://github.com/nbbrd/sdmx-dl/issues/1312)
 - ![API] Fix partial key support in drivers that don't expand keys themselves [#1086](https://github.com/nbbrd/sdmx-dl/issues/1086)
 - ![PROVIDER] Fix INSEE driver issues found during re-evaluation [#1416](https://github.com/nbbrd/sdmx-dl/issues/1416)
+- ![PROVIDER] Fix all-wildcard keys of two-dimension flows in rest queries
+- ![PROVIDER] Fix BBK driver to filter periods and observation counts on the server
 
 ## [3.2.0] - 2026-08-14
 

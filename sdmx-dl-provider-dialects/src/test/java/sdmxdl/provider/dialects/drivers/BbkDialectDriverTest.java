@@ -29,6 +29,7 @@ import static sdmxdl.provider.web.DriverProperties.*;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -109,6 +110,22 @@ public class BbkDialectDriverTest {
                 .describedAs("SdmxFix#5")
                 .hasToString(
                         "https://api.statistiken.bundesbank.de/rest/data/BBEX3/M.ISK.EUR%2BUSD.CA.AC.A01?detail=serieskeyonly");
+
+        assertThat(queries.getDataQuery(
+                                endpoint,
+                                DataRef.of(
+                                        FlowRef.parse("BBEX3"),
+                                        Query.builder()
+                                                .key(Key.parse("M.ISK.EUR+USD.CA.AC.A01"))
+                                                .startPeriod(LocalDateTime.of(2025, 1, 1, 0, 0))
+                                                .endPeriod(LocalDateTime.of(2025, 6, 1, 0, 0))
+                                                .lastNObservations(3)
+                                                .build()),
+                                StructureRef.parse("abc"))
+                        .build())
+                .describedAs("SdmxFix#7")
+                .hasToString(
+                        "https://api.statistiken.bundesbank.de/rest/data/BBEX3/M.ISK.EUR%2BUSD.CA.AC.A01?startPeriod=2025-01-01&endPeriod=2025-06-01&lastNObservations=3");
     }
 
     @ParameterizedTest

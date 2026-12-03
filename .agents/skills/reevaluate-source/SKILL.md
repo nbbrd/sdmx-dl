@@ -71,6 +71,7 @@ Collect everything sdmx-dl currently assumes about the source. Record each item 
 | Health                 | Monitor declared on the source (`upptime:` / `uptimerobot:`) and its history page                                                                           |
 | Open issues            | Issues of `nbbrd/sdmx-dl` mentioning the source id                                                                                                         |
 | Duplicates             | Other drivers targeting the same service (e.g. `CONNECTORS_INSEE` next to `DIALECTS_INSEE`)                                                                 |
+| Generic rewrites       | Query rewriting shared by all REST drivers in `sdmx-dl-provider-base` (e.g. `RestConnection.deriveQuery`, `fixTrailingWildcards` from #1312). Check them before attributing a quirk to the dialect |
 
 ## 3. Build the claims table
 
@@ -91,6 +92,8 @@ Rules:
 - Add one row per `Feature` that the plain `RI_SDMX21` driver declares but this driver does
   **not** (e.g. `DATA_QUERY_TIME_RANGE`, `DATA_QUERY_OBS_COUNT`). An under-declared feature
   makes `RestConnection` drop the parameter and filter on the client, so downloads get bigger.
+  Probe it in the exact format sdmx-dl sends (e.g. `formatPeriod` shortens `2025-01-01` to
+  `2025`, which BBK rejects on monthly data), not only in a format that happens to work.
 - Write the *expected* outcome **before** probing, so the verdict cannot be bent afterwards.
 - When the claim is about content (e.g. "codelists missing from the DSD", "dimension ids
   carry a `6` suffix"), the probe is a **measurement on a sample** (how many flows are
@@ -99,7 +102,9 @@ Rules:
 ## 4. Run the probes
 
 Keep saved payloads, temporary sources files and scripts in the session folder or a temp
-directory, never in the repository.
+directory, never in the repository. Cap every data probe with `curl --max-filesize` and `-m`:
+an all-wildcard key or a missing key segment can return gigabytes (BBK: 1.3 GB). Delete large
+payloads once measured.
 
 ### 4a. Claims — raw HTTP
 
@@ -120,7 +125,10 @@ Do not copy them; run them and compare with the previous numbers:
   website still point to it? are redirects involved?)
 - **6a** seeded random sample (record the seed) with all invariants: HTTP status
   (404/500/413), ≥ 1 series, key size == dim count, **dimension names** match the payload,
-  codelist completeness
+  codelist completeness. Build each probe key from that flow's dimension count, and cover
+  flows with 2–3 dimensions (short keys behave differently, see pitfalls). Count series and
+  obs through the CLI rather than with regexes, which depend on the format the server returns
+  (generic vs structure-specific).
 - **6b** full query-shape matrix — anything that deviates and is **not** covered by an
   existing claim is a *new quirk*
 
@@ -263,5 +271,15 @@ the INSEE dry-run of `.agents/evaluations/INSEE.md`):
   "strip `6`" fix also met `7` and `129313279` suffixes), and follow every fallback request
   the fix makes (a re-fetched codelist can itself be a 404).
 - Matching XML attribute names with `\w+`: ids may contain hyphens (`SECT-INST`); use `[\w-]+`.
+- Probing a key with the wrong number of components: a 7-component key on a 6-dimension
+  flow is a 404 that looks like a server quirk. Count the dimensions first.
+- Overlooking dot-segment keys: an all-wildcard key on a 2- or 3-dimension flow is `.` or `..`,
+  which some servers reject as a path segment (BBK: HTTP 400 from Spring, also with `%2E`).
+  Check what sdmx-dl actually sends with `-v`, since generic rewrites may already expand it.
+  Omitting the key segment is not a full workaround: BBK then ignores `detail`.
+- Concluding from a slow 404: a large query may time out on the server and be reported as
+  "no results" (BBK `BBFBOPV`). Retry with a narrower key before calling the flow empty.
+- If the issue search or the monitor page is unavailable, mark it *not assessed* in the
+  report instead of skipping it silently.
 - On Windows, `curl.exe` (Schannel) may fail with `CRYPT_E_NO_REVOCATION_CHECK` behind a
   corporate network; add `--ssl-no-revoke` to the probes.
