@@ -50,7 +50,7 @@ a gRPC endpoint which has the best performances but a limited set of clients a R
 <meta property="article:section" content="Ws" />
     <meta
       property="article:modified_time"
-      content="2026-12-04T11:48:56+01:00"
+      content="2026-12-04T17:17:25+01:00"
     />
 
 
@@ -71,7 +71,7 @@ a gRPC endpoint which has the best performances but a limited set of clients a R
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/ws/",
       "headline": "Web service",
       "description": "\nsdmx-dl WS is a web service that serves as a bridge to any application or language.\nThis service has three endpoints:\na gRPC endpoint which has the best performances but a limited set of clients a REST endpoint which has a wider range of clients but is less efficient an MCP endpoint which lets AI assistants and agents browse and fetch data It also serves a web UI to browse sources and fetch data from a browser, on top of the REST endpoint, and a search UI to find statistics across all sources.",
-      "wordCount": "1588",
+      "wordCount": "1627",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -82,7 +82,7 @@ a gRPC endpoint which has the best performances but a limited set of clients a R
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-12-04T11:48:56.00Z",
+      "dateModified": "2026-12-04T17:17:25.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -1865,6 +1865,14 @@ They are designed to operate locally as well as on remote machines.</p>
   class="gdoc-markdown__link"
   href="/sdmx-dl/docs/develop/ws/search-ui/"
 >search UI</a> and quit the service (default: <code>true</code>)</td>
+			</tr>
+			<tr>
+					<td><code>sdmxdl.search.flow-index.enabled</code></td>
+					<td>Keep the flows of the sources in memory to speed up the flow search across sources (default: <code>true</code>)</td>
+			</tr>
+			<tr>
+					<td><code>sdmxdl.search.flow-index.ttl</code></td>
+					<td>Time after which the flows kept in memory are refreshed in the background, as an ISO-8601 duration (default: <code>PT3H</code>)</td>
 			</tr>
 	</tbody>
 </table> </div>
