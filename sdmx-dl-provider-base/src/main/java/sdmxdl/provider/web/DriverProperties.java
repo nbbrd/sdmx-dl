@@ -16,18 +16,17 @@
  */
 package sdmxdl.provider.web;
 
+import static java.util.stream.Collectors.joining;
+import static sdmxdl.web.spi.Driver.DRIVER_PROPERTY_PREFIX;
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.MightBePromoted;
 import nbbrd.io.text.*;
 import sdmxdl.About;
 import sdmxdl.format.design.PropertyDefinition;
-
-import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
-
-import static java.util.stream.Collectors.joining;
-import static sdmxdl.web.spi.Driver.DRIVER_PROPERTY_PREFIX;
 
 /**
  * @author Philippe Charles
@@ -63,6 +62,16 @@ public class DriverProperties {
             LongProperty.of(DRIVER_PROPERTY_PREFIX + ".cacheTtl", TimeUnit.HOURS.toMillis(1));
 
     /**
+     * Defines the duration (in milliseconds) of data storage in the cache.
+     * Data is stored on disk only and is kept separately from metadata,
+     * so this duration is independent of {@link #CACHE_TTL_PROPERTY}.
+     * A duration of zero disables data caching. Default value is 5 minutes.
+     */
+    @PropertyDefinition
+    public static final LongProperty CACHE_DATA_TTL_PROPERTY =
+            LongProperty.of(DRIVER_PROPERTY_PREFIX + ".cacheDataTtl", TimeUnit.MINUTES.toMillis(5));
+
+    /**
      * Defines the max number of redirects to be followed by HTTP client. This
      * limit is intended to prevent infinite loop. Default value is 5.
      */
@@ -95,11 +104,19 @@ public class DriverProperties {
      * Defines the user-agent request header. Default value is library name and version.
      */
     @PropertyDefinition
-    public static final Property<String> USER_AGENT_PROPERTY =
-            Property.of(DRIVER_PROPERTY_PREFIX + ".userAgent", About.NAME + "/" + About.VERSION, Parser.onString(), Formatter.onString());
+    public static final Property<String> USER_AGENT_PROPERTY = Property.of(
+            DRIVER_PROPERTY_PREFIX + ".userAgent",
+            About.NAME + "/" + About.VERSION,
+            Parser.onString(),
+            Formatter.onString());
 
-    public static @NonNull Property<List<String>> commaSeparatedProperty(@NonNull String key, @NonNull List<String> defaultValue) {
-        return Property.of(key, defaultValue, Parser.onStringList(DriverProperties::split), Formatter.onStringList(DriverProperties::join));
+    public static @NonNull Property<List<String>> commaSeparatedProperty(
+            @NonNull String key, @NonNull List<String> defaultValue) {
+        return Property.of(
+                key,
+                defaultValue,
+                Parser.onStringList(DriverProperties::split),
+                Formatter.onStringList(DriverProperties::join));
     }
 
     @MightBePromoted

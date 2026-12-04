@@ -32,6 +32,7 @@ import sdmxdl.ext.Cache;
 import sdmxdl.provider.DataRef;
 import sdmxdl.provider.Marker;
 import sdmxdl.provider.TypedId;
+import sdmxdl.provider.caching.DiskCachingSupport;
 import sdmxdl.web.WebSource;
 
 /**
@@ -44,9 +45,15 @@ final class CachedRestClientDecorator implements RestClientDecorator {
             @NonNull RestClient client,
             @NonNull Cache<DataRepository> cache,
             long ttlInMillis,
+            long dataTtlInMillis,
             @NonNull WebSource source,
             @NonNull Languages languages) {
-        return new CachedRestClientDecorator(client, cache, getBase(source, languages), Duration.ofMillis(ttlInMillis));
+        return new CachedRestClientDecorator(
+                client,
+                cache,
+                getBase(source, languages),
+                Duration.ofMillis(ttlInMillis),
+                Duration.ofMillis(dataTtlInMillis));
     }
 
     @VisibleForTesting
@@ -63,6 +70,8 @@ final class CachedRestClientDecorator implements RestClientDecorator {
 
     @lombok.NonNull private final Duration ttl;
 
+    @lombok.NonNull private final Duration dataTtl;
+
     @lombok.Getter(lazy = true)
     private final TypedId<List<Flow>> idOfFlows = initIdOfFlows(base);
 
@@ -74,6 +83,9 @@ final class CachedRestClientDecorator implements RestClientDecorator {
 
     @lombok.Getter(lazy = true)
     private final TypedId<DataSet> idOfNoData = initIdOfNoData(base);
+
+    @lombok.Getter(lazy = true)
+    private final TypedId<DataSet> idOfData = initIdOfData(base);
 
     private static TypedId<List<Flow>> initIdOfFlows(URI base) {
         return TypedId.of(
@@ -107,6 +119,15 @@ final class CachedRestClientDecorator implements RestClientDecorator {
                 .with("noData");
     }
 
+    private static TypedId<DataSet> initIdOfData(URI base) {
+        return TypedId.of(
+                        base,
+                        repo -> repo.getDataSets().stream().findFirst().orElse(null),
+                        dataSet -> DataRepository.builder().dataSet(dataSet).build())
+                .with(DiskCachingSupport.DISK_ONLY_KEY_SEGMENT)
+                .with("data");
+    }
+
     @Override
     public @NonNull Marker getMarker() {
         return decorated.getMarker();
@@ -125,7 +146,7 @@ final class CachedRestClientDecorator implements RestClientDecorator {
     @Override
     public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
         if (!ref.getQuery().getDetail().isIgnoreData()) {
-            return decorated.getData(ref, dsd);
+            return isDataCacheEnabled() ? loadDataWithCache(ref, dsd).stream() : decorated.getData(ref, dsd);
         }
         DataSet result = ref.getQuery().getDetail().isIgnoreMeta()
                 ? loadSeriesKeysOnlyWithCache(ref, dsd)
@@ -184,6 +205,20 @@ final class CachedRestClientDecorator implements RestClientDecorator {
         return !key.supersedes(query.getKey()) && query.getKey().contains(key);
     }
 
+    private boolean isDataCacheEnabled() {
+        return !dataTtl.isZero() && !dataTtl.isNegative();
+    }
+
+    private DataSet loadDataWithCache(DataRef ref, Structure dsd) throws IOException {
+        TypedId<DataSet> id = getIdOfData().with(ref.getFlowRef()).with(ref.getQuery());
+        return id.load(cache, () -> copyData(ref, dsd), this::getDataTtl, o -> isSameRequest(ref, o));
+    }
+
+    // NB: guards against cache file name collisions
+    private static boolean isSameRequest(DataRef ref, DataSet dataSet) {
+        return ref.getFlowRef().equals(dataSet.getRef()) && ref.getQuery().equals(dataSet.getQuery());
+    }
+
     private DataSet copyData(DataRef ref, Structure structure) throws IOException {
         try (Stream<Series> stream = decorated.getData(ref, structure)) {
             return stream.collect(toDataSet(ref.getFlowRef(), ref.getQuery()));
@@ -192,5 +227,9 @@ final class CachedRestClientDecorator implements RestClientDecorator {
 
     private Duration getTtl(Object o) {
         return ttl;
+    }
+
+    private Duration getDataTtl(Object o) {
+        return dataTtl;
     }
 }

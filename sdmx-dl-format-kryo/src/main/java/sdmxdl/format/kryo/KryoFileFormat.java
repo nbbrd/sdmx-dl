@@ -45,6 +45,14 @@ public final class KryoFileFormat<T extends HasPersistence> implements FileForma
 
     @lombok.NonNull private final Class<T> type;
 
+    /**
+     * Header written at the beginning of each file to detect incompatible layouts.
+     * Increment {@link #VERSION} whenever the binary layout of a serializer changes.
+     */
+    static final int MAGIC = 0x53444C4B; // "SDLK"
+
+    static final int VERSION = 1;
+
     @Override
     public @NonNull T parsePath(@NonNull Path source) throws IOException {
         try (InputStream stream = Files.newInputStream(source)) {
@@ -58,6 +66,7 @@ public final class KryoFileFormat<T extends HasPersistence> implements FileForma
         Input input = INPUT_POOL.obtain();
         try {
             input.setInputStream(resource);
+            checkHeader(input.readInt(), input.readInt());
             return kryo.readObject(input, type);
         } catch (RuntimeException ex) {
             throw new IOException(ex);
@@ -65,6 +74,15 @@ public final class KryoFileFormat<T extends HasPersistence> implements FileForma
             input.setInputStream(null);
             INPUT_POOL.free(input);
             KRYO_POOL.free(kryo);
+        }
+    }
+
+    private static void checkHeader(int magic, int version) throws IOException {
+        if (magic != MAGIC) {
+            throw new IOException("Invalid header: expected magic " + MAGIC + ", found " + magic);
+        }
+        if (version != VERSION) {
+            throw new IOException("Unsupported version: expected " + VERSION + ", found " + version);
         }
     }
 
@@ -81,6 +99,8 @@ public final class KryoFileFormat<T extends HasPersistence> implements FileForma
         Output output = OUTPUT_POOL.obtain();
         try {
             output.setOutputStream(resource);
+            output.writeInt(MAGIC);
+            output.writeInt(VERSION);
             kryo.writeObject(output, value);
             output.flush();
         } catch (RuntimeException ex) {
@@ -494,6 +514,10 @@ public final class KryoFileFormat<T extends HasPersistence> implements FileForma
         public void write(Kryo kryo, Output output, Query t) {
             kryo.writeObject(output, t.getKey());
             kryo.writeObject(output, t.getDetail());
+            kryo.writeObjectOrNull(output, t.getStartPeriod(), LocalDateTime.class);
+            kryo.writeObjectOrNull(output, t.getEndPeriod(), LocalDateTime.class);
+            kryo.writeObjectOrNull(output, t.getFirstNObservations(), Integer.class);
+            kryo.writeObjectOrNull(output, t.getLastNObservations(), Integer.class);
         }
 
         @Override
@@ -501,6 +525,10 @@ public final class KryoFileFormat<T extends HasPersistence> implements FileForma
             return Query.builder()
                     .key(kryo.readObject(input, Key.class))
                     .detail(kryo.readObject(input, Detail.class))
+                    .startPeriod(kryo.readObjectOrNull(input, LocalDateTime.class))
+                    .endPeriod(kryo.readObjectOrNull(input, LocalDateTime.class))
+                    .firstNObservations(kryo.readObjectOrNull(input, Integer.class))
+                    .lastNObservations(kryo.readObjectOrNull(input, Integer.class))
                     .build();
         }
     }

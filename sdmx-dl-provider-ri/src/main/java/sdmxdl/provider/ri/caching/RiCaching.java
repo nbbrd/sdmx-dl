@@ -1,5 +1,11 @@
 package sdmxdl.provider.ri.caching;
 
+import static java.util.Objects.requireNonNull;
+import static nbbrd.io.text.BaseProperty.keysOf;
+
+import java.time.Duration;
+import java.util.Collection;
+import java.util.function.Function;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
 import nbbrd.design.VisibleForTesting;
@@ -13,22 +19,16 @@ import sdmxdl.*;
 import sdmxdl.ext.Cache;
 import sdmxdl.file.FileSource;
 import sdmxdl.file.spi.FileCaching;
-import sdmxdl.provider.PropertiesSupport;
-import sdmxdl.provider.caching.DiskCachingSupport;
-import sdmxdl.provider.caching.MemCache;
 import sdmxdl.format.design.PropertyDefinition;
 import sdmxdl.format.kryo.KryoFileFormat;
+import sdmxdl.provider.PropertiesSupport;
+import sdmxdl.provider.caching.DiskCachingSupport;
+import sdmxdl.provider.caching.DualCache;
+import sdmxdl.provider.caching.MemCache;
 import sdmxdl.web.Credentials;
 import sdmxdl.web.MonitorReports;
 import sdmxdl.web.WebSource;
 import sdmxdl.web.spi.WebCaching;
-
-import java.time.Duration;
-import java.util.Collection;
-import java.util.function.Function;
-
-import static java.util.Objects.requireNonNull;
-import static nbbrd.io.text.BaseProperty.keysOf;
 
 @DirectImpl
 @ServiceProvider(FileCaching.class)
@@ -37,13 +37,15 @@ public final class RiCaching implements FileCaching, WebCaching {
 
     // Disable caching
     @PropertyDefinition
-    public static final BooleanProperty NO_CACHE_PROPERTY
-            = BooleanProperty.of("sdmxdl.caching.noCache", false);
+    public static final BooleanProperty NO_CACHE_PROPERTY = BooleanProperty.of("sdmxdl.caching.noCache", false);
 
     // Set max confidentiality
     @PropertyDefinition
-    public static final Property<Confidentiality> MAX_CONFIDENTIALITY_PROPERTY
-            = Property.of("sdmxdl.caching.maxConfidentiality", Confidentiality.RESTRICTED, Parser.onEnum(Confidentiality.class), Formatter.onEnum());
+    public static final Property<Confidentiality> MAX_CONFIDENTIALITY_PROPERTY = Property.of(
+            "sdmxdl.caching.maxConfidentiality",
+            Confidentiality.RESTRICTED,
+            Parser.onEnum(Confidentiality.class),
+            Formatter.onEnum());
 
     private static final String ID = "RI_CACHING";
 
@@ -53,21 +55,17 @@ public final class RiCaching implements FileCaching, WebCaching {
             NO_CACHE_PROPERTY,
             DiskCachingSupport.CACHE_FOLDER_PROPERTY,
             DiskCachingSupport.NO_COMPRESSION_PROPERTY,
-            MAX_CONFIDENTIALITY_PROPERTY
-    );
+            MAX_CONFIDENTIALITY_PROPERTY);
 
-    private final DiskCachingSupport diskCaching = DiskCachingSupport
-            .builder()
+    private final DiskCachingSupport diskCaching = DiskCachingSupport.builder()
             .id(ID)
             .rank(RANK)
             .repositoryFormat(KryoFileFormat.of(DataRepository.class))
             .monitorsFormat(KryoFileFormat.of(MonitorReports.class))
             .build();
 
-    private final VaultCachingSupport vaultCaching = VaultCachingSupport
-            .builder()
-            .id(ID)
-            .build();
+    private final VaultCachingSupport vaultCaching =
+            VaultCachingSupport.builder().id(ID).build();
 
     @Override
     public @NonNull String getWebCachingId() {
@@ -101,9 +99,7 @@ public final class RiCaching implements FileCaching, WebCaching {
 
     @Override
     public @NonNull Cache<DataRepository> getDriverCache(
-            @NonNull WebSource source,
-            @Nullable EventListener onEvent,
-            @Nullable ErrorListener onError) {
+            @NonNull WebSource source, @Nullable EventListener onEvent, @Nullable ErrorListener onError) {
 
         Function<? super String, ? extends CharSequence> properties = PropertiesSupport.asFunction(source);
 
@@ -115,15 +111,12 @@ public final class RiCaching implements FileCaching, WebCaching {
             return forbiddenCache(onEvent);
         }
 
-        return diskCaching
-                .getDriverCache(source, onEvent, onError);
+        return diskCaching.getDriverCache(source, onEvent, onError);
     }
 
     @Override
     public @NonNull Cache<MonitorReports> getMonitorCache(
-            @NonNull WebSource source,
-            @Nullable EventListener onEvent,
-            @Nullable ErrorListener onError) {
+            @NonNull WebSource source, @Nullable EventListener onEvent, @Nullable ErrorListener onError) {
 
         Function<? super String, ? extends CharSequence> properties = PropertiesSupport.asFunction(source);
 
@@ -135,25 +128,19 @@ public final class RiCaching implements FileCaching, WebCaching {
             return forbiddenCache(onEvent);
         }
 
-        return diskCaching
-                .getMonitorCache(source, onEvent, onError);
+        return diskCaching.getMonitorCache(source, onEvent, onError);
     }
 
     @Override
     public @NonNull Cache<Credentials> getCredentialsCache(
-            @NonNull WebSource source,
-            @Nullable EventListener onEvent,
-            @Nullable ErrorListener onError) {
+            @NonNull WebSource source, @Nullable EventListener onEvent, @Nullable ErrorListener onError) {
 
-        return vaultCaching
-                .getCredentialsCache(Duration.ofMinutes(5), onEvent, onError);
+        return vaultCaching.getCredentialsCache(Duration.ofMinutes(5), onEvent, onError);
     }
 
     @Override
     public @NonNull Cache<DataRepository> getReaderCache(
-            @NonNull FileSource source,
-            @Nullable EventListener onEvent,
-            @Nullable ErrorListener onError) {
+            @NonNull FileSource source, @Nullable EventListener onEvent, @Nullable ErrorListener onError) {
 
         Function<? super String, ? extends CharSequence> properties = PropertiesSupport.asFunction(source);
 
@@ -161,8 +148,7 @@ public final class RiCaching implements FileCaching, WebCaching {
             return noCache(onEvent);
         }
 
-        return diskCaching
-                .getReaderCache(source, onEvent, onError);
+        return diskCaching.getReaderCache(source, onEvent, onError);
     }
 
     private <V extends HasExpiration> Cache<V> noCache(EventListener onEvent) {
@@ -172,7 +158,13 @@ public final class RiCaching implements FileCaching, WebCaching {
 
     private static <V extends HasExpiration> Cache<V> forbiddenCache(EventListener onEvent) {
         if (onEvent != null) onEvent.accept(ID, "Cache forbidden");
-        return MemCache.<V>builder().build();
+        MemCache<V> memCache = MemCache.<V>builder().build();
+        return DualCache.<V>builder()
+                .first(memCache)
+                .second(Cache.noOp())
+                .clock(memCache.getClock())
+                .firstKeyPredicate(key -> !DiskCachingSupport.isDiskOnlyKey(key))
+                .build();
     }
 
     private static boolean isNoCache(Function<? super String, ? extends CharSequence> properties) {
@@ -180,7 +172,8 @@ public final class RiCaching implements FileCaching, WebCaching {
     }
 
     @VisibleForTesting
-    static boolean isForbidden(Function<? super String, ? extends CharSequence> properties, Confidentiality confidentiality) {
+    static boolean isForbidden(
+            Function<? super String, ? extends CharSequence> properties, Confidentiality confidentiality) {
         return confidentiality.compareTo(requireNonNull(MAX_CONFIDENTIALITY_PROPERTY.get(properties))) > 0;
     }
 }

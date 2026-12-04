@@ -42,6 +42,7 @@ public class EstatDialectDriverTest {
                         DUMP_FOLDER_PROPERTY,
                         COOKIE_PROPERTY,
                         CACHE_TTL_PROPERTY,
+                        CACHE_DATA_TTL_PROPERTY,
                         HTTP_CACHING_PROPERTY,
                         RATE_LIMITING_PROPERTY,
                         ASYNC_MAX_RETRIES_PROPERTY,

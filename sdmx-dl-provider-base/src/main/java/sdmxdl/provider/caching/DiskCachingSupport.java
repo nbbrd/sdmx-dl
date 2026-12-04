@@ -44,6 +44,15 @@ public final class DiskCachingSupport implements FileCaching, WebCaching {
     public static final BooleanProperty NO_COMPRESSION_PROPERTY =
             BooleanProperty.of("sdmxdl.caching.noCompression", false);
 
+    /**
+     * Cache key segment flagging values that must not be kept in memory, such as large data.
+     */
+    public static final String DISK_ONLY_KEY_SEGMENT = "diskOnly";
+
+    public static boolean isDiskOnlyKey(@NonNull String key) {
+        return key.contains("/" + DISK_ONLY_KEY_SEGMENT + "/");
+    }
+
     @lombok.Getter(AccessLevel.PRIVATE)
     private final @NonNull String id;
 
@@ -166,6 +175,7 @@ public final class DiskCachingSupport implements FileCaching, WebCaching {
                 .first(MemCache.<V>builder().clock(cache.getClock()).build())
                 .second(cache)
                 .clock(cache.getClock())
+                .firstKeyPredicate(key -> !isDiskOnlyKey(key))
                 .build();
     }
 

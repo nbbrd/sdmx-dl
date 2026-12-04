@@ -16,26 +16,6 @@
  */
 package sdmxdl.provider.web;
 
-import _test.sdmxdl.util.CachingAssert;
-import _test.sdmxdl.util.XCountingRestDecorator;
-import _test.sdmxdl.util.XRepoRestClient;
-import nbbrd.io.function.IOConsumer;
-import nbbrd.io.function.IOFunction;
-import org.assertj.core.api.HamcrestCondition;
-import org.junit.jupiter.api.Test;
-import sdmxdl.*;
-import sdmxdl.provider.DataRef;
-import sdmxdl.provider.TypedId;
-import sdmxdl.web.WebSource;
-import tests.sdmxdl.api.RepoSamples;
-
-import java.io.IOException;
-import java.net.URI;
-import java.time.Duration;
-import java.util.Collection;
-import java.util.List;
-import java.util.stream.Stream;
-
 import static _test.sdmxdl.util.CachingAssert.*;
 import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,6 +26,27 @@ import static sdmxdl.provider.web.CachedRestClientDecorator.getBase;
 import static tests.sdmxdl.api.KeyAssert.keys;
 import static tests.sdmxdl.api.RepoSamples.*;
 
+import _test.sdmxdl.util.CachingAssert;
+import _test.sdmxdl.util.XCountingRestDecorator;
+import _test.sdmxdl.util.XRepoRestClient;
+import java.io.IOException;
+import java.net.URI;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Stream;
+import nbbrd.io.function.IOConsumer;
+import nbbrd.io.function.IOFunction;
+import org.assertj.core.api.HamcrestCondition;
+import org.junit.jupiter.api.Test;
+import sdmxdl.*;
+import sdmxdl.provider.DataRef;
+import sdmxdl.provider.TypedId;
+import sdmxdl.provider.caching.DiskCachingSupport;
+import sdmxdl.web.WebSource;
+import tests.sdmxdl.api.RepoSamples;
+
 /**
  * @author Philippe Charles
  */
@@ -53,22 +54,36 @@ public class CachedRestClientDecoratorTest {
 
     private final URI base = URI.create("cache:rest");
     private final Duration ttl = Duration.ofMillis(100);
+    private final Duration dataTtl = Duration.ofMillis(50);
 
     private final String flowsId = TypedId.resolveURI(base, "flows").toString();
-    private final String flowId = TypedId.resolveURI(base, "flow", FLOW_REF.toString()).toString();
-    private final String structId = TypedId.resolveURI(base, "struct", STRUCT_REF.toString()).toString();
-    private final String seriesKeysOnlyId = TypedId.resolveURI(base, "seriesKeysOnly", FLOW_REF.toString()).toString();
-    private final String noDataId = TypedId.resolveURI(base, "noData", FLOW_REF.toString()).toString();
+    private final String flowId =
+            TypedId.resolveURI(base, "flow", FLOW_REF.toString()).toString();
+    private final String structId =
+            TypedId.resolveURI(base, "struct", STRUCT_REF.toString()).toString();
+    private final String seriesKeysOnlyId =
+            TypedId.resolveURI(base, "seriesKeysOnly", FLOW_REF.toString()).toString();
+    private final String noDataId =
+            TypedId.resolveURI(base, "noData", FLOW_REF.toString()).toString();
 
     private CachedRestClientDecorator getClient(CachingAssert.Context ctx) {
+        return getClient(ctx, dataTtl);
+    }
+
+    private CachedRestClientDecorator getClient(CachingAssert.Context ctx, Duration dataTtl) {
         RestClient original = XRepoRestClient.of(RepoSamples.REPO);
         RestClient counting = XCountingRestDecorator.of(original, ctx.getCount());
-        return new CachedRestClientDecorator(counting, ctx.newCache(), base, ttl);
+        return new CachedRestClientDecorator(counting, ctx.newCache(), base, ttl, dataTtl);
+    }
+
+    private String dataId(Query query) {
+        return TypedId.resolveURI(
+                        base, DiskCachingSupport.DISK_ONLY_KEY_SEGMENT, "data", FLOW_REF.toString(), query.toString())
+                .toString();
     }
 
     @FunctionalInterface
-    private interface Method<T> extends IOFunction<CachedRestClientDecorator, T> {
-    }
+    private interface Method<T> extends IOFunction<CachedRestClientDecorator, T> {}
 
     @Test
     public void testGetFlows() throws IOException {
@@ -88,7 +103,8 @@ public class CachedRestClientDecoratorTest {
     public void testGetData() throws IOException {
         for (Key key : keys("all", "M.BE.INDUSTRY", ".BE.INDUSTRY", "A.BE.INDUSTRY")) {
             for (Detail filter : Detail.values()) {
-                DataRef ref = DataRef.of(FLOW_REF, Query.builder().key(key).detail(filter).build());
+                DataRef ref = DataRef.of(
+                        FLOW_REF, Query.builder().key(key).detail(filter).build());
 
                 Method<Collection<Series>> x = client -> {
                     try (Stream<Series> cursor = client.getData(ref, STRUCT)) {
@@ -96,7 +112,8 @@ public class CachedRestClientDecoratorTest {
                     }
                 };
 
-                HamcrestCondition<Collection<Series>> validator = new HamcrestCondition<>(equalTo(DATA_SET.getDataStream(ref.getQuery()).collect(toList())));
+                HamcrestCondition<Collection<Series>> validator = new HamcrestCondition<>(
+                        equalTo(DATA_SET.getDataStream(ref.getQuery()).collect(toList())));
 
                 if (filter.isIgnoreData()) {
                     if (filter.isIgnoreMeta()) {
@@ -105,11 +122,39 @@ public class CachedRestClientDecoratorTest {
                         checkCacheHit(this::getClient, x, validator, noDataId, ttl);
                     }
                 } else {
-                    checkCacheMiss(this::getClient, x, validator, noDataId, ttl);
-                    checkCacheMiss(this::getClient, x, validator, seriesKeysOnlyId, ttl);
+                    checkCacheHit(this::getClient, x, validator, dataId(ref.getQuery()), dataTtl);
+                    checkCacheMiss(ctx -> getClient(ctx, Duration.ZERO), x, validator, dataId(ref.getQuery()), dataTtl);
+                    checkCacheMiss(ctx -> getClient(ctx, Duration.ZERO), x, validator, noDataId, ttl);
+                    checkCacheMiss(ctx -> getClient(ctx, Duration.ZERO), x, validator, seriesKeysOnlyId, ttl);
                 }
             }
         }
+    }
+
+    @Test
+    public void testDataCacheIsPerQuery() throws IOException {
+        Context ctx = new Context();
+        CachedRestClientDecorator client = getClient(ctx);
+
+        IOConsumer<Query> method =
+                query -> client.getData(DataRef.of(FLOW_REF, query), STRUCT).close();
+
+        Query all = Query.builder().key(Key.ALL).build();
+        Query recent =
+                all.toBuilder().startPeriod(LocalDateTime.of(2010, 1, 1, 0, 0)).build();
+
+        ctx.reset();
+        method.acceptWithIO(all);
+        method.acceptWithIO(recent);
+        method.acceptWithIO(all);
+        method.acceptWithIO(recent);
+        assertThat(ctx.getCount()).hasValue(2);
+        assertThat(ctx.getMap()).containsKeys(dataId(all), dataId(recent));
+
+        ctx.reset();
+        method.acceptWithIO(all);
+        method.acceptWithIO(all.toBuilder().detail(Detail.DATA_ONLY).build());
+        assertThat(ctx.getCount()).hasValue(2);
     }
 
     @Test
@@ -117,8 +162,13 @@ public class CachedRestClientDecoratorTest {
         Context ctx = new Context();
         CachedRestClientDecorator client = getClient(ctx);
 
-        for (Detail filter : new Detail[]{Detail.SERIES_KEYS_ONLY, Detail.NO_DATA}) {
-            IOConsumer<Key> method = key -> client.getData(DataRef.of(FLOW_REF, Query.builder().key(key).detail(filter).build()), STRUCT).close();
+        for (Detail filter : new Detail[] {Detail.SERIES_KEYS_ONLY, Detail.NO_DATA}) {
+            IOConsumer<Key> method = key -> client.getData(
+                            DataRef.of(
+                                    FLOW_REF,
+                                    Query.builder().key(key).detail(filter).build()),
+                            STRUCT)
+                    .close();
 
             ctx.reset();
             method.acceptWithIO(Key.ALL);
@@ -164,8 +214,7 @@ public class CachedRestClientDecoratorTest {
 
     @Test
     public void testGetBase() {
-        WebSource s1 = WebSource
-                .builder()
+        WebSource s1 = WebSource.builder()
                 .id("id1")
                 .driver("driver1")
                 .endpointOf("http://localhost/rest")
@@ -177,9 +226,10 @@ public class CachedRestClientDecoratorTest {
                 .isNotEqualTo(getBase(s1, Languages.parse("fr")))
                 .isNotEqualTo(getBase(s1.toBuilder().id("id2").build(), ANY))
                 .isNotEqualTo(getBase(s1.toBuilder().driver("driver2").build(), ANY))
-                .isNotEqualTo(getBase(s1.toBuilder().endpointOf("http://localhost/stuff").build(), ANY))
-                .isNotEqualTo(getBase(s1.toBuilder().endpointOf("http://nbb.be/rest").build(), ANY))
-                .isNotEqualTo(getBase(s1.toBuilder().property("k", "v").build(), ANY))
-        ;
+                .isNotEqualTo(getBase(
+                        s1.toBuilder().endpointOf("http://localhost/stuff").build(), ANY))
+                .isNotEqualTo(
+                        getBase(s1.toBuilder().endpointOf("http://nbb.be/rest").build(), ANY))
+                .isNotEqualTo(getBase(s1.toBuilder().property("k", "v").build(), ANY));
     }
 }

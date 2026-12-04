@@ -55,6 +55,7 @@ public class InseeDialectDriverTest {
                         DUMP_FOLDER_PROPERTY,
                         COOKIE_PROPERTY,
                         CACHE_TTL_PROPERTY,
+                        CACHE_DATA_TTL_PROPERTY,
                         HTTP_CACHING_PROPERTY,
                         RATE_LIMITING_PROPERTY,
                         NO_COMMA_ENCODING_PROPERTY));

@@ -60,6 +60,7 @@ public class Sdmx21RiDriverTest {
                         DETAIL_SUPPORTED_PROPERTY,
                         TRAILING_SLASH_PROPERTY,
                         CACHE_TTL_PROPERTY,
+                        CACHE_DATA_TTL_PROPERTY,
                         RATE_LIMITING_PROPERTY,
                         HTTP_CACHING_PROPERTY,
                         COOKIE_PROPERTY));

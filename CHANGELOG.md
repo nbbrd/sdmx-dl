@@ -25,6 +25,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![BUILD] Add SpotBugs quality gate that only fails on new bugs
 - ![API] Add bundled and custom source icons [#1407](https://github.com/nbbrd/sdmx-dl/issues/1407)
 - ![API] Add unified export API [#1415](https://github.com/nbbrd/sdmx-dl/issues/1415)
+- ![PROVIDER] Add cache data of web sources [#1421](https://github.com/nbbrd/sdmx-dl/issues/1421)
 
 ### Changed
 

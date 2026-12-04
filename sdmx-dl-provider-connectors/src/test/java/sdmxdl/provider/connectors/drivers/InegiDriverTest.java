@@ -21,6 +21,10 @@ public class InegiDriverTest {
     public void testProperties() {
         assertThat(new InegiDriver().getDriverPropertyNames())
                 .containsExactlyInAnyOrderElementsOf(keysOf(
-                        CONNECT_TIMEOUT_PROPERTY, READ_TIMEOUT_PROPERTY, MAX_REDIRECTS_PROPERTY, CACHE_TTL_PROPERTY));
+                        CONNECT_TIMEOUT_PROPERTY,
+                        READ_TIMEOUT_PROPERTY,
+                        MAX_REDIRECTS_PROPERTY,
+                        CACHE_TTL_PROPERTY,
+                        CACHE_DATA_TTL_PROPERTY));
     }
 }
