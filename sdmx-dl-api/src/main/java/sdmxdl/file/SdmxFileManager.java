@@ -19,6 +19,12 @@ package sdmxdl.file;
 import internal.sdmxdl.ext.PersistenceLoader;
 import internal.sdmxdl.file.spi.FileCachingLoader;
 import internal.sdmxdl.file.spi.ReaderLoader;
+import internal.sdmxdl.web.spi.SearchScoringProviderLoader;
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import lombok.AccessLevel;
 import lombok.NonNull;
 import nbbrd.design.StaticFactoryMethod;
@@ -28,12 +34,7 @@ import sdmxdl.ext.Persistence;
 import sdmxdl.file.spi.FileCaching;
 import sdmxdl.file.spi.FileContext;
 import sdmxdl.file.spi.Reader;
-
-import java.io.File;
-import java.io.IOException;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
+import sdmxdl.web.spi.SearchScoringProvider;
 
 /**
  * @author Philippe Charles
@@ -49,6 +50,7 @@ public class SdmxFileManager extends SdmxManager<FileSource> {
                 .readers(ReaderLoader.load())
                 .caching(FileCachingLoader.load())
                 .persistences(PersistenceLoader.load())
+                .scoringProviders(SearchScoringProviderLoader.load())
                 .build();
     }
 
@@ -58,29 +60,27 @@ public class SdmxFileManager extends SdmxManager<FileSource> {
     }
 
     @lombok.Builder.Default
-    @NonNull
-    FileCaching caching = FileCaching.noOp();
+    @NonNull FileCaching caching = FileCaching.noOp();
 
-    @Nullable
-    Function<? super FileSource, EventListener> onEvent;
+    @Nullable Function<? super FileSource, EventListener> onEvent;
 
-    @Nullable
-    Function<? super FileSource, ErrorListener> onError;
+    @Nullable Function<? super FileSource, ErrorListener> onError;
 
     @lombok.Singular
-    @NonNull
-    List<Persistence> persistences;
+    @NonNull List<Persistence> persistences;
 
     @lombok.Singular
-    @NonNull
-    List<Reader> readers;
+    @NonNull List<Reader> readers;
+
+    @lombok.Singular
+    @NonNull List<SearchScoringProvider> scoringProviders;
 
     @lombok.Getter(lazy = true, value = AccessLevel.PRIVATE)
-    @NonNull
-    FileContext context = initLazyContext();
+    @NonNull FileContext context = initLazyContext();
 
     @Override
-    public @NonNull Connection getConnection(@NonNull FileSource source, @NonNull Languages languages) throws IOException {
+    public @NonNull Connection getConnection(@NonNull FileSource source, @NonNull Languages languages)
+            throws IOException {
         Reader reader = lookupReader(source)
                 .orElseThrow(() -> new IOException("cannot find reader for source '" + source + "'"));
 
@@ -92,8 +92,7 @@ public class SdmxFileManager extends SdmxManager<FileSource> {
     }
 
     private FileContext initLazyContext() {
-        return FileContext
-                .builder()
+        return FileContext.builder()
                 .onEvent(onEvent)
                 .onError(onError)
                 .caching(caching)
@@ -101,8 +100,6 @@ public class SdmxFileManager extends SdmxManager<FileSource> {
     }
 
     private Optional<Reader> lookupReader(FileSource source) {
-        return readers.stream()
-                .filter(reader -> reader.canRead(source))
-                .findFirst();
+        return readers.stream().filter(reader -> reader.canRead(source)).findFirst();
     }
 }

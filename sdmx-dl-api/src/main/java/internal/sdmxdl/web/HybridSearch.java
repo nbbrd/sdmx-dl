@@ -35,43 +35,77 @@ public final class HybridSearch<T> implements Search<T> {
     }
 
     public static @NonNull Search<Flow> ofFlows(@NonNull List<Flow> flows) {
-        return of(flows, HybridSearch::extractFlowFields, FLOW_FIELD_WEIGHTS);
+        return ofFlows(flows, SearchScoringProviderLoader.load());
+    }
+
+    public static @NonNull Search<Flow> ofFlows(
+            @NonNull Collection<Flow> flows, @NonNull List<SearchScoringProvider> providers) {
+        return of(flows, HybridSearch::extractFlowFields, FLOW_FIELD_WEIGHTS, providers);
     }
 
     public static @NonNull Search<WebSource> ofSources(@NonNull List<WebSource> sources, @NonNull Languages languages) {
+        return ofSources(sources, languages, SearchScoringProviderLoader.load());
+    }
+
+    public static @NonNull Search<WebSource> ofSources(
+            @NonNull Collection<WebSource> sources,
+            @NonNull Languages languages,
+            @NonNull List<SearchScoringProvider> providers) {
         Function<WebSource, String[]> extractor = source -> extractSourceFields(source, languages);
-        return of(sources, extractor, SOURCE_FIELD_WEIGHTS);
+        return of(sources, extractor, SOURCE_FIELD_WEIGHTS, providers);
     }
 
     public static @NonNull Search<Database> ofDatabases(@NonNull List<Database> databases) {
-        return of(databases, HybridSearch::extractDatabaseFields, DATABASE_FIELD_WEIGHTS);
+        return ofDatabases(databases, SearchScoringProviderLoader.load());
+    }
+
+    public static @NonNull Search<Database> ofDatabases(
+            @NonNull Collection<Database> databases, @NonNull List<SearchScoringProvider> providers) {
+        return of(databases, HybridSearch::extractDatabaseFields, DATABASE_FIELD_WEIGHTS, providers);
     }
 
     public static @NonNull Search<FlowEntry> ofFlowEntries(
             @NonNull List<FlowEntry> entries, @NonNull Languages languages) {
+        return ofFlowEntries(entries, languages, SearchScoringProviderLoader.load());
+    }
+
+    public static @NonNull Search<FlowEntry> ofFlowEntries(
+            @NonNull Collection<FlowEntry> entries,
+            @NonNull Languages languages,
+            @NonNull List<SearchScoringProvider> providers) {
         Function<FlowEntry, String[]> extractor = entry -> extractFlowEntryFields(entry, languages);
-        return of(entries, extractor, FLOW_ENTRY_FIELD_WEIGHTS);
+        return of(entries, extractor, FLOW_ENTRY_FIELD_WEIGHTS, providers);
     }
 
     public static @NonNull Search<Dimension> ofDimensions(@NonNull List<Dimension> dimensions) {
-        return of(dimensions, HybridSearch::extractComponentFields, COMPONENT_FIELD_WEIGHTS);
+        return ofDimensions(dimensions, SearchScoringProviderLoader.load());
+    }
+
+    public static @NonNull Search<Dimension> ofDimensions(
+            @NonNull Collection<Dimension> dimensions, @NonNull List<SearchScoringProvider> providers) {
+        return of(dimensions, HybridSearch::extractComponentFields, COMPONENT_FIELD_WEIGHTS, providers);
     }
 
     public static @NonNull Search<Attribute> ofAttributes(@NonNull List<Attribute> attributes) {
-        return of(attributes, HybridSearch::extractComponentFields, COMPONENT_FIELD_WEIGHTS);
+        return ofAttributes(attributes, SearchScoringProviderLoader.load());
+    }
+
+    public static @NonNull Search<Attribute> ofAttributes(
+            @NonNull Collection<Attribute> attributes, @NonNull List<SearchScoringProvider> providers) {
+        return of(attributes, HybridSearch::extractComponentFields, COMPONENT_FIELD_WEIGHTS, providers);
     }
 
     public static @NonNull Search<Map.Entry<String, String>> ofCodes(@NonNull Map<String, String> codes) {
-        return of(new ArrayList<>(codes.entrySet()), HybridSearch::extractCodeFields, CODE_FIELD_WEIGHTS);
+        return ofCodes(codes, SearchScoringProviderLoader.load());
     }
 
-    private static <T> @NonNull Search<T> of(
-            @NonNull List<T> items, @NonNull Function<T, String[]> extractor, double[] fieldWeights) {
-        return of(items, extractor, fieldWeights, SearchScoringProviderLoader.load());
+    public static @NonNull Search<Map.Entry<String, String>> ofCodes(
+            @NonNull Map<String, String> codes, @NonNull List<SearchScoringProvider> providers) {
+        return of(codes.entrySet(), HybridSearch::extractCodeFields, CODE_FIELD_WEIGHTS, providers);
     }
 
     static <T> @NonNull Search<T> of(
-            @NonNull List<T> items,
+            @NonNull Collection<T> items,
             @NonNull Function<T, String[]> extractor,
             double[] fieldWeights,
             @NonNull List<SearchScoringProvider> providers) {

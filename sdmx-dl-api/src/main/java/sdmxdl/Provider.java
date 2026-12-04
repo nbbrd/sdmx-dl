@@ -4,12 +4,14 @@ import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.toList;
 
 import internal.sdmxdl.SearchSupport;
+import internal.sdmxdl.web.HybridSearch;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
@@ -20,6 +22,7 @@ import sdmxdl.ext.FileFormatInfo;
 import sdmxdl.ext.Persistence;
 import sdmxdl.web.HttpStatusException;
 import sdmxdl.web.Search;
+import sdmxdl.web.spi.SearchScoringProvider;
 
 /**
  * Facade that binds a {@link SdmxManager} to a specific {@link Source} and exposes
@@ -131,7 +134,7 @@ public final class Provider<SOURCE extends Source> {
                     connection.getDatabases(),
                     request,
                     comparing(HasReference::getRef),
-                    Search::ofDatabases,
+                    items -> cachedSearch(items, () -> HybridSearch.ofDatabases(items, scoringProviders())),
                     UnaryOperator.identity());
         }
     }
@@ -163,7 +166,7 @@ public final class Provider<SOURCE extends Source> {
                     connection.getFlows(request.getDatabase()),
                     request,
                     comparing(HasReference::getRef),
-                    Search::ofFlows,
+                    items -> cachedSearch(items, () -> HybridSearch.ofFlows(items, scoringProviders())),
                     SearchSupport.flowTransformer(request.isPlainText(), request.getTruncate()));
         }
     }
@@ -194,7 +197,7 @@ public final class Provider<SOURCE extends Source> {
                             .getDimensions(),
                     request,
                     null,
-                    Search::ofDimensions,
+                    items -> cachedSearch(items, () -> HybridSearch.ofDimensions(items, scoringProviders())),
                     Provider::removeCodes);
         }
     }
@@ -225,7 +228,7 @@ public final class Provider<SOURCE extends Source> {
                             .getAttributes(),
                     request,
                     comparing(Component::getId),
-                    Search::ofAttributes,
+                    items -> cachedSearch(items, () -> HybridSearch.ofAttributes(items, scoringProviders())),
                     Provider::removeCodes);
         }
     }
@@ -258,7 +261,7 @@ public final class Provider<SOURCE extends Source> {
                     result.entrySet(),
                     request,
                     null,
-                    ignore -> Search.ofCodes(result),
+                    ignore -> cachedSearch(result, () -> HybridSearch.ofCodes(result, scoringProviders())),
                     entry -> Code.of(entry.getKey(), entry.getValue()));
         }
     }
@@ -498,6 +501,14 @@ public final class Provider<SOURCE extends Source> {
      * @throws ResourceNotFoundException if no dimension or attribute matches the requested concept
      * @throws IOException if structure retrieval fails due to I/O issues
      */
+    private <T> Search<T> cachedSearch(Object data, Supplier<Search<T>> factory) {
+        return manager.searchIndexCache.computeIfAbsent(data, factory);
+    }
+
+    private List<SearchScoringProvider> scoringProviders() {
+        return manager.getScoringProviders();
+    }
+
     private static Map<String, String> loadComponent(Connection connection, CodesRequest request) throws IOException {
         Structure dsd =
                 connection.getMeta(request.getDatabase(), request.getFlow()).getStructure();

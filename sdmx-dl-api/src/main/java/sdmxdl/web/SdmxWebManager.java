@@ -22,6 +22,7 @@ import static java.util.stream.Collectors.toList;
 
 import internal.sdmxdl.SearchSupport;
 import internal.sdmxdl.ext.PersistenceLoader;
+import internal.sdmxdl.web.HybridSearch;
 import internal.sdmxdl.web.SourceIcons;
 import internal.sdmxdl.web.spi.*;
 import java.io.IOException;
@@ -69,6 +70,7 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
                 .authenticators(AuthenticatorLoader.load())
                 .registry(RegistryLoader.load())
                 .iconProviders(IconProviderLoader.load())
+                .scoringProviders(SearchScoringProviderLoader.load())
                 .build();
     }
 
@@ -108,6 +110,9 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
 
     @lombok.Singular
     @NonNull List<IconProvider> iconProviders;
+
+    @lombok.Singular
+    @NonNull List<SearchScoringProvider> scoringProviders;
 
     @lombok.Getter(lazy = true)
     @NonNull List<WebSource> customSources =
@@ -387,7 +392,7 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
                 result,
                 request,
                 comparing(WebSource::getId),
-                items -> Search.ofSources(items, request.getLanguages()),
+                items -> HybridSearch.ofSources(items, request.getLanguages(), getScoringProviders()),
                 UnaryOperator.identity());
     }
 
@@ -446,7 +451,7 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
                 comparing((FlowEntry entry) -> entry.getSource().getId())
                         .thenComparing(entry -> entry.getDatabase().getId())
                         .thenComparing(entry -> entry.getFlow().getRef()),
-                items -> Search.ofFlowEntries(items, request.getLanguages()),
+                items -> HybridSearch.ofFlowEntries(items, request.getLanguages(), getScoringProviders()),
                 flowEntryTransformer(request));
         return WebFlowsResult.builder()
                 .items(result.getItems())

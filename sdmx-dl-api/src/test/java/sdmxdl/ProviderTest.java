@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -43,6 +44,9 @@ import sdmxdl.ext.FileFormatInfo;
 import sdmxdl.ext.Persistence;
 import sdmxdl.web.HttpStatusException;
 import sdmxdl.web.WebSource;
+import sdmxdl.web.spi.ScoringCategory;
+import sdmxdl.web.spi.SearchScorer;
+import sdmxdl.web.spi.SearchScoringProvider;
 
 public class ProviderTest {
 
@@ -265,6 +269,54 @@ public class ProviderTest {
                                 FlowsRequest.builder().query("zzzyyyxxxwww").build())
                         .getItems())
                 .isEmpty();
+    }
+
+    @Test
+    public void testListFlowsReusesSearchIndexOfSameData() throws IOException {
+        List<List<String[]>> indexed = new ArrayList<>();
+        SearchScoringProvider scoring = new SearchScoringProvider() {
+            @Override
+            public @NonNull String getScoringId() {
+                return "COUNTING";
+            }
+
+            @Override
+            public int getScoringRank() {
+                return BUILTIN_SCORING_RANK;
+            }
+
+            @Override
+            public @NonNull ScoringCategory getScoringCategory() {
+                return ScoringCategory.LEXICAL;
+            }
+
+            @Override
+            public @NonNull SearchScorer createScorer(@NonNull List<String[]> documents, double[] fieldWeights) {
+                indexed.add(documents);
+                return query -> new double[documents.size()];
+            }
+        };
+        List<Flow> sameFlows = Collections.singletonList(FLOW);
+        List<Flow> equalFlows = new ArrayList<>(sameFlows);
+        AtomicReference<Collection<Flow>> current = new AtomicReference<>(sameFlows);
+        Provider<WebSource> provider = providerOf(
+                new ForwardingConnection() {
+                    @Override
+                    public @NonNull Collection<Flow> getFlows(@NonNull DatabaseRef database) {
+                        return current.get();
+                    }
+                },
+                Collections.emptyList(),
+                Collections.singletonList(scoring));
+        FlowsRequest request = FlowsRequest.builder().query("x").build();
+
+        provider.listFlows(request);
+        provider.listFlows(request);
+        assertThat(indexed).hasSize(1);
+
+        current.set(equalFlows);
+        provider.listFlows(request);
+        assertThat(indexed).hasSize(2);
     }
 
     @Test
@@ -833,6 +885,11 @@ public class ProviderTest {
     }
 
     private static Provider<WebSource> providerOf(Connection connection, List<Persistence> persistences) {
+        return providerOf(connection, persistences, Collections.emptyList());
+    }
+
+    private static Provider<WebSource> providerOf(
+            Connection connection, List<Persistence> persistences, List<SearchScoringProvider> scoringProviders) {
         SdmxManager<WebSource> manager = new SdmxManager<WebSource>() {
             @Override
             public @NonNull Connection getConnection(@NonNull WebSource source, @NonNull Languages languages) {
@@ -852,6 +909,11 @@ public class ProviderTest {
             @Override
             public @NonNull List<Persistence> getPersistences() {
                 return persistences;
+            }
+
+            @Override
+            public @NonNull List<SearchScoringProvider> getScoringProviders() {
+                return scoringProviders;
             }
         };
         return new Provider<>(manager, BASIC_SOURCE);

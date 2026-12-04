@@ -18,6 +18,7 @@ package sdmxdl;
 
 import static java.util.stream.Collectors.toList;
 
+import internal.sdmxdl.SearchIndexCache;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
@@ -30,6 +31,7 @@ import sdmxdl.ext.FileFormatInfo;
 import sdmxdl.ext.Persistence;
 import sdmxdl.file.SdmxFileManager;
 import sdmxdl.web.SdmxWebManager;
+import sdmxdl.web.spi.SearchScoringProvider;
 
 /**
  * @author Philippe Charles
@@ -37,6 +39,8 @@ import sdmxdl.web.SdmxWebManager;
 @SealedType({SdmxFileManager.class, SdmxWebManager.class})
 @ThreadSafe
 public abstract class SdmxManager<SOURCE extends Source> {
+
+    final SearchIndexCache searchIndexCache = new SearchIndexCache();
 
     public final @NonNull Provider<SOURCE> using(@NonNull SOURCE source) {
         return new Provider<>(this, source);
@@ -50,6 +54,15 @@ public abstract class SdmxManager<SOURCE extends Source> {
     public abstract @Nullable Function<? super SOURCE, ErrorListener> getOnError();
 
     public abstract @NonNull List<Persistence> getPersistences();
+
+    /**
+     * Gets the scoring providers used to rank search results.
+     *
+     * <p>When empty, the built-in BM25 and trigram scorers are used.
+     *
+     * @return a non-null list of scoring providers
+     */
+    public abstract @NonNull List<SearchScoringProvider> getScoringProviders();
 
     /**
      * Gets the persistences that can format data sets, used as export formats.

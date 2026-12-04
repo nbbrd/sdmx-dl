@@ -12,6 +12,7 @@ import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import sdmxdl.ext.Persistence;
 import sdmxdl.web.WebSource;
+import sdmxdl.web.spi.SearchScoringProvider;
 
 /**
  * @author Philippe Charles
@@ -47,6 +48,11 @@ public class SdmxManagerTest {
 
             @Override
             public @NonNull List<Persistence> getPersistences() {
+                return Collections.emptyList();
+            }
+
+            @Override
+            public @NonNull List<SearchScoringProvider> getScoringProviders() {
                 return Collections.emptyList();
             }
         };
