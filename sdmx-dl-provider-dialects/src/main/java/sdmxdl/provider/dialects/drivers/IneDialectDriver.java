@@ -17,7 +17,8 @@
 package sdmxdl.provider.dialects.drivers;
 
 import static sdmxdl.Confidentiality.PUBLIC;
-import static sdmxdl.provider.web.DriverProperties.CACHE_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.CACHE_DATA_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.CACHE_META_TTL_PROPERTY;
 
 import com.google.gson.*;
 import java.io.IOException;
@@ -42,6 +43,7 @@ import nbbrd.service.ServiceProvider;
 import sdmxdl.*;
 import sdmxdl.ext.Cache;
 import sdmxdl.provider.*;
+import sdmxdl.provider.caching.DiskCachingSupport;
 import sdmxdl.provider.ri.http.HttpFactory;
 import sdmxdl.provider.ri.http.HttpManager;
 import sdmxdl.provider.web.ConnectionFactory;
@@ -98,7 +100,8 @@ public final class IneDialectDriver implements Driver {
 
         @Override
         public @NonNull List<BaseProperty> getConnectionProperties() {
-            return PropertiesSupport.merge(httpFactory.getHttpClientProperties(), CACHE_TTL_PROPERTY);
+            return PropertiesSupport.merge(
+                    httpFactory.getHttpClientProperties(), CACHE_META_TTL_PROPERTY, CACHE_DATA_TTL_PROPERTY);
         }
 
         @Override
@@ -113,7 +116,8 @@ public final class IneDialectDriver implements Driver {
             IneClient cachedClient = CachedIneClient.of(
                     client,
                     context.getDriverCache(source),
-                    CACHE_TTL_PROPERTY.get(source.getProperties()),
+                    CACHE_META_TTL_PROPERTY.get(source.getProperties()),
+                    CACHE_DATA_TTL_PROPERTY.get(source.getProperties()),
                     source,
                     languages);
 
@@ -339,11 +343,16 @@ public final class IneDialectDriver implements Driver {
         static @NonNull CachedIneClient of(
                 @NonNull IneClient client,
                 @NonNull Cache<DataRepository> cache,
-                long ttlInMillis,
+                long metaTtlInMillis,
+                long dataTtlInMillis,
                 @NonNull WebSource source,
                 @NonNull Languages languages) {
             return new CachedIneClient(
-                    client, cache, getBase(source, languages), java.time.Duration.ofMillis(ttlInMillis));
+                    client,
+                    cache,
+                    getBase(source, languages),
+                    java.time.Duration.ofMillis(metaTtlInMillis),
+                    java.time.Duration.ofMillis(dataTtlInMillis));
         }
 
         private static URI getBase(WebSource source, Languages languages) {
@@ -356,7 +365,9 @@ public final class IneDialectDriver implements Driver {
 
         @lombok.NonNull private final URI base;
 
-        @lombok.NonNull private final java.time.Duration ttl;
+        @lombok.NonNull private final java.time.Duration metaTtl;
+
+        @lombok.NonNull private final java.time.Duration dataTtl;
 
         @lombok.Getter(lazy = true)
         private final TypedId<List<Database>> idOfOperations = initIdOfOperations(base);
@@ -388,7 +399,9 @@ public final class IneDialectDriver implements Driver {
         private static TypedId<DataRepository> initIdOfTable(URI base) {
             // The whole table (structure + dataset) is cached as a single entry so that both are always
             // served from the exact same fetch.
-            return TypedId.of(base, repo -> repo, repo -> repo).with("table");
+            return TypedId.of(base, repo -> repo, repo -> repo)
+                    .with(DiskCachingSupport.DISK_ONLY_KEY_SEGMENT)
+                    .with("table");
         }
 
         @Override
@@ -398,17 +411,23 @@ public final class IneDialectDriver implements Driver {
 
         @Override
         public @NonNull List<Database> getOperations() throws IOException {
-            return getIdOfOperations().load(cache, delegate::getOperations, o -> ttl);
+            return getIdOfOperations().load(cache, delegate::getOperations, o -> metaTtl);
         }
 
         @Override
         public @NonNull List<Flow> getTables(@NonNull String opCode) throws IOException {
-            return getIdOfTables().with(opCode).load(cache, () -> delegate.getTables(opCode), o -> ttl);
+            return getIdOfTables().with(opCode).load(cache, () -> delegate.getTables(opCode), o -> metaTtl);
         }
 
         @Override
         public @NonNull DataRepository getTable(@NonNull String tableId) throws IOException {
-            return getIdOfTable().with(tableId).load(cache, () -> delegate.getTable(tableId), o -> ttl);
+            return isDataCacheEnabled()
+                    ? getIdOfTable().with(tableId).load(cache, () -> delegate.getTable(tableId), o -> dataTtl)
+                    : delegate.getTable(tableId);
+        }
+
+        private boolean isDataCacheEnabled() {
+            return !dataTtl.isZero() && !dataTtl.isNegative();
         }
 
         @Override

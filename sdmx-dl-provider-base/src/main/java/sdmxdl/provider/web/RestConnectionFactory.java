@@ -1,7 +1,7 @@
 package sdmxdl.provider.web;
 
 import static sdmxdl.provider.web.DriverProperties.CACHE_DATA_TTL_PROPERTY;
-import static sdmxdl.provider.web.DriverProperties.CACHE_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.CACHE_META_TTL_PROPERTY;
 
 import java.io.IOException;
 import java.util.List;
@@ -21,7 +21,8 @@ public final class RestConnectionFactory implements ConnectionFactory {
 
     @Override
     public @NonNull List<BaseProperty> getConnectionProperties() {
-        return PropertiesSupport.merge(supplier.getRestClientProperties(), CACHE_TTL_PROPERTY, CACHE_DATA_TTL_PROPERTY);
+        return PropertiesSupport.merge(
+                supplier.getRestClientProperties(), CACHE_META_TTL_PROPERTY, CACHE_DATA_TTL_PROPERTY);
     }
 
     @Override
@@ -37,7 +38,7 @@ public final class RestConnectionFactory implements ConnectionFactory {
         RestClientDecorator cachedClient = CachedRestClientDecorator.of(
                 loggedClient,
                 context.getDriverCache(source),
-                CACHE_TTL_PROPERTY.get(source.getProperties()),
+                CACHE_META_TTL_PROPERTY.get(source.getProperties()),
                 CACHE_DATA_TTL_PROPERTY.get(source.getProperties()),
                 source,
                 languages);

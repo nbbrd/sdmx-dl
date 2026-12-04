@@ -1,22 +1,5 @@
 package sdmxdl.provider.px.drivers;
 
-import internal.sdmxdl.provider.px.drivers.*;
-import org.assertj.core.data.Index;
-import org.junit.jupiter.api.Test;
-import sdmxdl.Duration;
-import sdmxdl.Flow;
-import sdmxdl.Languages;
-import sdmxdl.StructureRef;
-import sdmxdl.web.WebSource;
-import tests.sdmxdl.web.spi.DriverAssert;
-
-import java.io.IOException;
-import java.time.LocalDate;
-import java.time.Month;
-import java.time.Year;
-import java.time.format.DateTimeParseException;
-import java.util.*;
-
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
@@ -32,6 +15,22 @@ import static sdmxdl.provider.ri.http.DumpingDecoration.DUMP_FOLDER_PROPERTY;
 import static sdmxdl.provider.ri.http.RetryDecoration.MAX_RETRIES_PROPERTY;
 import static sdmxdl.provider.web.DriverProperties.*;
 
+import internal.sdmxdl.provider.px.drivers.*;
+import java.io.IOException;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.Year;
+import java.time.format.DateTimeParseException;
+import java.util.*;
+import org.assertj.core.data.Index;
+import org.junit.jupiter.api.Test;
+import sdmxdl.Duration;
+import sdmxdl.Flow;
+import sdmxdl.Languages;
+import sdmxdl.StructureRef;
+import sdmxdl.web.WebSource;
+import tests.sdmxdl.web.spi.DriverAssert;
+
 public class PxWebDriverTest {
 
     @Test
@@ -42,21 +41,19 @@ public class PxWebDriverTest {
     @Test
     public void testProperties() {
         assertThat(new PxWebDriver().getDriverPropertyNames())
-                .containsExactlyInAnyOrderElementsOf(
-                        keysOf(
-                                CONNECT_TIMEOUT_PROPERTY,
-                                READ_TIMEOUT_PROPERTY,
-                                USER_AGENT_PROPERTY,
-                                AUTH_SCHEME_PROPERTY,
-                                MAX_REDIRECTS_PROPERTY,
-                                MAX_RETRIES_PROPERTY,
-                                DUMP_FOLDER_PROPERTY,
-                                COOKIE_PROPERTY,
-                                CACHE_TTL_PROPERTY,
-                                VERSIONS_PROPERTY,
-                                LANGUAGES_PROPERTY,
-                                TABLE_LISTING_PROPERTY)
-                );
+                .containsExactlyInAnyOrderElementsOf(keysOf(
+                        CONNECT_TIMEOUT_PROPERTY,
+                        READ_TIMEOUT_PROPERTY,
+                        USER_AGENT_PROPERTY,
+                        AUTH_SCHEME_PROPERTY,
+                        MAX_REDIRECTS_PROPERTY,
+                        MAX_RETRIES_PROPERTY,
+                        DUMP_FOLDER_PROPERTY,
+                        COOKIE_PROPERTY,
+                        CACHE_META_TTL_PROPERTY,
+                        VERSIONS_PROPERTY,
+                        LANGUAGES_PROPERTY,
+                        TABLE_LISTING_PROPERTY));
     }
 
     @Test
@@ -75,23 +72,22 @@ public class PxWebDriverTest {
         // Some servers (e.g. GEOSTAT, LIECHTENSTEIN, PSA, VASTERAS) omit maxCells field.
         assertThat(PxConfig.JSON_PARSER.parseChars("{\"maxCalls\":30,\"timeWindow\":10}"))
                 .isEqualTo(new PxConfig(0, 0, 30, 10));
-        assertThat(PxConfig.JSON_PARSER.parseChars("{}"))
-                .isEqualTo(new PxConfig(0, 0, 0, 0));
+        assertThat(PxConfig.JSON_PARSER.parseChars("{}")).isEqualTo(new PxConfig(0, 0, 0, 0));
     }
 
     @Test
     public void testRateLimiterFromValidConfig() {
-        assertThat(toRateLimiter(new PxConfig(0, 0, 30, 10)))
-                .isNotNull()
-                .isNotSameAs(FALLBACK_RATE_LIMITER);
+        assertThat(toRateLimiter(new PxConfig(0, 0, 30, 10))).isNotNull().isNotSameAs(FALLBACK_RATE_LIMITER);
     }
 
     @Test
     public void testRateLimiterFallsBackOnInvalidConfig() {
         assertThat(toRateLimiter(new PxConfig(0, 0, 30, 0)))
-                .as("zero timeWindow yields the non-throttling fallback").isSameAs(FALLBACK_RATE_LIMITER);
+                .as("zero timeWindow yields the non-throttling fallback")
+                .isSameAs(FALLBACK_RATE_LIMITER);
         assertThat(toRateLimiter(new PxConfig(0, 0, 0, 10)))
-                .as("zero maxCalls yields the non-throttling fallback").isSameAs(FALLBACK_RATE_LIMITER);
+                .as("zero maxCalls yields the non-throttling fallback")
+                .isSameAs(FALLBACK_RATE_LIMITER);
     }
 
     @Test
@@ -106,15 +102,18 @@ public class PxWebDriverTest {
         assertThat(PxNode.JSON_PARSER.parseResource(PxWebDriverTest.class, "statfin-nodes.json", UTF_8))
                 .hasSize(2)
                 .contains(new PxNode("matk", "l", "Accommodation statistics"), atIndex(0))
-                .contains(new PxNode("statfin_matk_pxt_117s.px", "t", "117s -- Accommodation establishment capacity by municipality, 1995-2022*"), atIndex(1));
+                .contains(
+                        new PxNode(
+                                "statfin_matk_pxt_117s.px",
+                                "t",
+                                "117s -- Accommodation establishment capacity by municipality, 1995-2022*"),
+                        atIndex(1));
 
         assertThat(new PxNode("matk", "l", "Accommodation statistics"))
                 .returns(true, PxNode::isLevel)
                 .returns(false, PxNode::isTable);
 
-        assertThat(new PxNode("x.px", "t", "X"))
-                .returns(false, PxNode::isLevel)
-                .returns(true, PxNode::isTable);
+        assertThat(new PxNode("x.px", "t", "X")).returns(false, PxNode::isLevel).returns(true, PxNode::isTable);
     }
 
     @Test
@@ -122,7 +121,11 @@ public class PxWebDriverTest {
         // The flat search identifies tables by id only (its "path" field is not used).
         assertThat(PxSearchTable.JSON_PARSER.parseResource(PxWebDriverTest.class, "statfin-search.json", UTF_8))
                 .hasSize(3)
-                .contains(new PxSearchTable("statfin_matk_pxt_117s.px", "117s -- Accommodation establishment capacity by municipality, 1995-2022*"), atIndex(0));
+                .contains(
+                        new PxSearchTable(
+                                "statfin_matk_pxt_117s.px",
+                                "117s -- Accommodation establishment capacity by municipality, 1995-2022*"),
+                        atIndex(0));
 
         assertThat(new PxSearchTable("statfin_matk_pxt_117s.px", "Title").toFlow())
                 .returns("statfin_matk_pxt_117s.px", flow -> PxConverter.flowRefToTablePath(flow.getRef()))
@@ -136,18 +139,34 @@ public class PxWebDriverTest {
         java.io.IOException boom = new java.io.IOException("unsupported");
 
         // FLAT: always the flat result, even when empty.
-        assertThat(DefaultPxWebClient.selectTables(TableListing.FLAT, () -> flat, () -> tree)).isEqualTo(flat);
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.FLAT, () -> emptyList(), () -> tree)).isEmpty();
+        assertThat(DefaultPxWebClient.selectTables(TableListing.FLAT, () -> flat, () -> tree))
+                .isEqualTo(flat);
+        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.FLAT, () -> emptyList(), () -> tree))
+                .isEmpty();
 
         // TREE: always the tree result (flat is never called).
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.TREE, () -> { throw boom; }, () -> tree)).isEqualTo(tree);
+        assertThat(DefaultPxWebClient.selectTables(
+                        PxWebDriver.TableListing.TREE,
+                        () -> {
+                            throw boom;
+                        },
+                        () -> tree))
+                .isEqualTo(tree);
 
         // AUTO: flat when it succeeds and is non-empty...
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.AUTO, () -> flat, () -> tree)).isEqualTo(flat);
+        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.AUTO, () -> flat, () -> tree))
+                .isEqualTo(flat);
         // ...fall back to tree when flat is empty...
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.AUTO, () -> emptyList(), () -> tree)).isEqualTo(tree);
+        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.AUTO, () -> emptyList(), () -> tree))
+                .isEqualTo(tree);
         // ...fall back to tree when flat is unsupported (throws).
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.AUTO, () -> { throw boom; }, () -> tree)).isEqualTo(tree);
+        assertThat(DefaultPxWebClient.selectTables(
+                        PxWebDriver.TableListing.AUTO,
+                        () -> {
+                            throw boom;
+                        },
+                        () -> tree))
+                .isEqualTo(tree);
     }
 
     @Test
@@ -155,26 +174,25 @@ public class PxWebDriverTest {
         assertThat(PxConverter.flowRefToTablePath(PxConverter.tablePathToFlowRef("matk/statfin_matk_pxt_117s.px")))
                 .isEqualTo("matk/statfin_matk_pxt_117s.px");
 
-        assertThat(PxConverter.structureRefToTablePath(PxConverter.tablePathToStructureRef("Population/Reference date 31 December/211.001e.px")))
+        assertThat(PxConverter.structureRefToTablePath(
+                        PxConverter.tablePathToStructureRef("Population/Reference date 31 December/211.001e.px")))
                 .describedAs("path with spaces must round-trip through the structure ref")
                 .isEqualTo("Population/Reference date 31 December/211.001e.px");
 
         assertThat(PxConverter.tablePathToSegments("Population/Reference date 31 December/211.001e.px"))
                 .containsExactly("Population", "Reference date 31 December", "211.001e.px");
 
-        assertThat(PxConverter.segmentsToTablePath(asList("a", "b c", "d.px")))
-                .isEqualTo("a/b c/d.px");
+        assertThat(PxConverter.segmentsToTablePath(asList("a", "b c", "d.px"))).isEqualTo("a/b c/d.px");
     }
 
     @Test
     public void testCollectTables() throws IOException {
         // A small tree: root has one level "matk" (containing a table) and one root-level table.
         Map<List<String>, List<PxNode>> tree = new HashMap<>();
-        tree.put(emptyList(), asList(
-                new PxNode("matk", "l", "Accommodation"),
-                new PxNode("root_table.px", "t", "Root table")));
-        tree.put(singletonList("matk"), singletonList(
-                new PxNode("nested_table.px", "t", "Nested table")));
+        tree.put(
+                emptyList(),
+                asList(new PxNode("matk", "l", "Accommodation"), new PxNode("root_table.px", "t", "Root table")));
+        tree.put(singletonList("matk"), singletonList(new PxNode("nested_table.px", "t", "Nested table")));
 
         List<Flow> tables = DefaultPxWebClient.collectTables(folder -> tree.getOrDefault(folder, emptyList()));
 
@@ -187,7 +205,8 @@ public class PxWebDriverTest {
     @Test
     public void testCollectTablesIsBounded() throws IOException {
         int[] counter = {0};
-        DefaultPxWebClient.NodeLister infinite = folder -> {            counter[0]++;
+        DefaultPxWebClient.NodeLister infinite = folder -> {
+            counter[0]++;
             return singletonList(new PxNode("level" + counter[0], "l", "Level"));
         };
 
@@ -230,13 +249,13 @@ public class PxWebDriverTest {
             throw new IOException("root is down");
         };
 
-        assertThatIOException()
-                .isThrownBy(() -> DefaultPxWebClient.collectTables(lister));
+        assertThatIOException().isThrownBy(() -> DefaultPxWebClient.collectTables(lister));
     }
 
     @Test
     public void testTableMetaWithMissingValues() throws IOException {
-        PxTableMeta meta = PxTableMeta.JSON_PARSER.parseResource(PxWebDriverTest.class, "statfin-table-meta-missing-values.json", UTF_8);
+        PxTableMeta meta = PxTableMeta.JSON_PARSER.parseResource(
+                PxWebDriverTest.class, "statfin-table-meta-missing-values.json", UTF_8);
 
         assertThat(meta.getVariables())
                 .describedAs("variables without 'values'/'valueTexts' arrays must parse as empty lists, not crash")
@@ -252,43 +271,54 @@ public class PxWebDriverTest {
 
     @Test
     public void testTableMetaDto() throws IOException {
-        PxTableMeta meta = PxTableMeta.JSON_PARSER.parseResource(PxWebDriverTest.class, "statfin-table-meta.json", UTF_8);
+        PxTableMeta meta =
+                PxTableMeta.JSON_PARSER.parseResource(PxWebDriverTest.class, "statfin-table-meta.json", UTF_8);
         assertThat(meta.getTitle())
-                .isEqualTo("Accommodation establishment capacity by municipality by Municipality, Type of establishment, Year and Information");
+                .isEqualTo(
+                        "Accommodation establishment capacity by municipality by Municipality, Type of establishment, Year and Information");
         assertThat(meta.getVariables())
                 .hasSize(4)
-                .satisfies(o -> {
-                    assertThat(o.getCode()).isEqualTo("Kunta");
-                    assertThat(o.getText()).isEqualTo("Municipality");
-                    assertThat(o.getValues()).hasSize(286).contains("047", atIndex(9));
-                    assertThat(o.getValueTexts()).hasSize(286).contains("Enontekiö", atIndex(9));
-                    assertThat(o.isTime()).isFalse();
-                }, Index.atIndex(0))
-                .satisfies(o -> {
-                    assertThat(o.getCode()).isEqualTo("Vuosi");
-                    assertThat(o.getText()).isEqualTo("Year");
-                    assertThat(o.getValues()).hasSize(28).contains("2004", atIndex(9));
-                    assertThat(o.getValueTexts()).hasSize(28).contains("2004", atIndex(9));
-                    assertThat(o.isTime()).isTrue();
-                }, Index.atIndex(2));
+                .satisfies(
+                        o -> {
+                            assertThat(o.getCode()).isEqualTo("Kunta");
+                            assertThat(o.getText()).isEqualTo("Municipality");
+                            assertThat(o.getValues()).hasSize(286).contains("047", atIndex(9));
+                            assertThat(o.getValueTexts()).hasSize(286).contains("Enontekiö", atIndex(9));
+                            assertThat(o.isTime()).isFalse();
+                        },
+                        Index.atIndex(0))
+                .satisfies(
+                        o -> {
+                            assertThat(o.getCode()).isEqualTo("Vuosi");
+                            assertThat(o.getText()).isEqualTo("Year");
+                            assertThat(o.getValues()).hasSize(28).contains("2004", atIndex(9));
+                            assertThat(o.getValueTexts()).hasSize(28).contains("2004", atIndex(9));
+                            assertThat(o.isTime()).isTrue();
+                        },
+                        Index.atIndex(2));
 
-        assertThat(meta.toStructure(StructureRef.parse("hello")))
-                .satisfies(o -> {
-                    assertThat(o.getDimensions()).hasSize(3);
-                });
+        assertThat(meta.toStructure(StructureRef.parse("hello"))).satisfies(o -> {
+            assertThat(o.getDimensions()).hasSize(3);
+        });
     }
 
     @Test
     public void testGetTimeVariable() throws IOException {
-        assertThat(PxTableMeta.JSON_PARSER.parseResource(PxWebDriverTest.class, "statfin-table-meta.json", UTF_8).getTimeVariable())
+        assertThat(PxTableMeta.JSON_PARSER
+                        .parseResource(PxWebDriverTest.class, "statfin-table-meta.json", UTF_8)
+                        .getTimeVariable())
                 .describedAs("with time attribute")
                 .returns("Vuosi", PxTableVariable::getCode);
 
-        assertThat(PxTableMeta.JSON_PARSER.parseResource(PxWebDriverTest.class, "grande-region-a301-table-meta.json", UTF_8).getTimeVariable())
+        assertThat(PxTableMeta.JSON_PARSER
+                        .parseResource(PxWebDriverTest.class, "grande-region-a301-table-meta.json", UTF_8)
+                        .getTimeVariable())
                 .describedAs("without time attribute but all values represent years")
                 .returns("Année", PxTableVariable::getCode);
 
-        assertThat(PxTableMeta.JSON_PARSER.parseResource(PxWebDriverTest.class, "stat-si-0156101S.table-meta.json", UTF_8).getTimeVariable())
+        assertThat(PxTableMeta.JSON_PARSER
+                        .parseResource(PxWebDriverTest.class, "stat-si-0156101S.table-meta.json", UTF_8)
+                        .getTimeVariable())
                 .returns("OBDOBJE, LETO", PxTableVariable::getCode);
     }
 
@@ -300,16 +330,18 @@ public class PxWebDriverTest {
 
         PxTableQuery query = new PxTableQuery(itemFilters);
 
-//        System.out.println(PxWebDriver.TableQuery.FORMATTER.formatToString(query));
+        //        System.out.println(PxWebDriver.TableQuery.FORMATTER.formatToString(query));
 
-//        try (Reader reader = getResourceAsBufferedReader(PxWebDriverTest.class, "doris-table-query.json", UTF_8).get()) {
-//        }
+        //        try (Reader reader = getResourceAsBufferedReader(PxWebDriverTest.class, "doris-table-query.json",
+        // UTF_8).get()) {
+        //        }
     }
 
     @Test
     public void testGetFullEndpoint() throws IOException {
-        WebSource empty = WebSource
-                .builder().id("").driver("")
+        WebSource empty = WebSource.builder()
+                .id("")
+                .driver("")
                 .endpointOf("https://localhost/_VERSION_/_LANG_")
                 .propertyOf(VERSIONS_PROPERTY, "v1")
                 .build();
@@ -336,8 +368,9 @@ public class PxWebDriverTest {
 
     @Test
     public void testGetCachedClientBaseURI() throws IOException {
-        WebSource empty = WebSource
-                .builder().id("").driver("")
+        WebSource empty = WebSource.builder()
+                .id("")
+                .driver("")
                 .endpointOf("https://localhost/_VERSION_/_LANG_")
                 .propertyOf(VERSIONS_PROPERTY, "v1")
                 .build();
@@ -388,8 +421,7 @@ public class PxWebDriverTest {
         assertThat(PxWebSdmxDataCursor.convertDimensionNameToId("Palvelun kohde"))
                 .isEqualTo("Palvelunkohde");
 
-        assertThat(PxWebSdmxDataCursor.convertDimensionNameToId("Tiedot"))
-                .isEqualTo("Tiedot");
+        assertThat(PxWebSdmxDataCursor.convertDimensionNameToId("Tiedot")).isEqualTo("Tiedot");
 
         assertThat(PxWebSdmxDataCursor.convertDimensionNameToId("Koulutusala ja koulutuksen sisältö"))
                 .isEqualTo("Koulutusalajakoulutuksensislt");
@@ -413,7 +445,8 @@ public class PxWebDriverTest {
     public void testTableListingInBuiltInSources() {
         assertThat(new PxWebDriver().getDefaultSources())
                 .filteredOn(source -> !source.isAlias())
-                .allSatisfy(source -> assertThat(TABLE_LISTING_PROPERTY.get(source.getProperties())).isNotNull());
+                .allSatisfy(source -> assertThat(TABLE_LISTING_PROPERTY.get(source.getProperties()))
+                        .isNotNull());
 
         // Sources with a known stale flat search index are pinned to reliable tree navigation.
         assertThat(pinnedListing("IRENA")).isEqualTo(TableListing.TREE);
@@ -425,11 +458,12 @@ public class PxWebDriverTest {
     }
 
     private static TableListing pinnedListing(String sourceId) {
-        return new PxWebDriver().getDefaultSources().stream()
-                .filter(source -> source.getId().equals(sourceId))
-                .findFirst()
-                .map(source -> TABLE_LISTING_PROPERTY.get(source.getProperties()))
-                .orElseThrow(() -> new AssertionError("Source not found: " + sourceId));
+        return new PxWebDriver()
+                .getDefaultSources().stream()
+                        .filter(source -> source.getId().equals(sourceId))
+                        .findFirst()
+                        .map(source -> TABLE_LISTING_PROPERTY.get(source.getProperties()))
+                        .orElseThrow(() -> new AssertionError("Source not found: " + sourceId));
     }
 
     @Test
@@ -442,11 +476,12 @@ public class PxWebDriverTest {
     }
 
     private static boolean cookieEnabled(String sourceId) {
-        return new PxWebDriver().getDefaultSources().stream()
-                .filter(source -> source.getId().equals(sourceId))
-                .findFirst()
-                .map(source -> COOKIE_PROPERTY.get(source.getProperties()))
-                .orElseThrow(() -> new AssertionError("Source not found: " + sourceId));
+        return new PxWebDriver()
+                .getDefaultSources().stream()
+                        .filter(source -> source.getId().equals(sourceId))
+                        .findFirst()
+                        .map(source -> COOKIE_PROPERTY.get(source.getProperties()))
+                        .orElseThrow(() -> new AssertionError("Source not found: " + sourceId));
     }
 
     @SuppressWarnings("DataFlowIssue")
@@ -465,20 +500,15 @@ public class PxWebDriverTest {
                 .returns(LocalDate.of(1981, Month.JANUARY, 1).atStartOfDay(), range -> range.toStartTime(null))
                 .hasToString("1981-1990");
 
-        assertThatNullPointerException()
-                .isThrownBy(() -> YearRange.parse(null));
+        assertThatNullPointerException().isThrownBy(() -> YearRange.parse(null));
 
-        assertThatExceptionOfType(DateTimeParseException.class)
-                .isThrownBy(() -> YearRange.parse(""));
+        assertThatExceptionOfType(DateTimeParseException.class).isThrownBy(() -> YearRange.parse(""));
 
-        assertThatExceptionOfType(DateTimeParseException.class)
-                .isThrownBy(() -> YearRange.parse("12-34"));
+        assertThatExceptionOfType(DateTimeParseException.class).isThrownBy(() -> YearRange.parse("12-34"));
 
-        assertThatExceptionOfType(DateTimeParseException.class)
-                .isThrownBy(() -> YearRange.parse("1981/1990"));
+        assertThatExceptionOfType(DateTimeParseException.class).isThrownBy(() -> YearRange.parse("1981/1990"));
 
-        assertThatExceptionOfType(DateTimeParseException.class)
-                .isThrownBy(() -> YearRange.parse("1990-1981"));
+        assertThatExceptionOfType(DateTimeParseException.class).isThrownBy(() -> YearRange.parse("1990-1981"));
     }
 
     private static <T> Set<T> setOf(T... values) {

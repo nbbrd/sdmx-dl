@@ -18,7 +18,8 @@ package sdmxdl.provider.dialects.drivers;
 
 import static java.util.Collections.emptyList;
 import static sdmxdl.Confidentiality.PUBLIC;
-import static sdmxdl.provider.web.DriverProperties.CACHE_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.CACHE_DATA_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.CACHE_META_TTL_PROPERTY;
 
 import com.google.gson.*;
 import java.io.IOException;
@@ -40,6 +41,7 @@ import nbbrd.service.ServiceProvider;
 import sdmxdl.*;
 import sdmxdl.ext.Cache;
 import sdmxdl.provider.*;
+import sdmxdl.provider.caching.DiskCachingSupport;
 import sdmxdl.provider.ri.http.HttpFactory;
 import sdmxdl.provider.ri.http.HttpManager;
 import sdmxdl.provider.web.ConnectionFactory;
@@ -89,7 +91,8 @@ public final class UisDialectDriver implements Driver {
 
         @Override
         public @NonNull List<BaseProperty> getConnectionProperties() {
-            return PropertiesSupport.merge(httpFactory.getHttpClientProperties(), CACHE_TTL_PROPERTY);
+            return PropertiesSupport.merge(
+                    httpFactory.getHttpClientProperties(), CACHE_META_TTL_PROPERTY, CACHE_DATA_TTL_PROPERTY);
         }
 
         @Override
@@ -101,7 +104,8 @@ public final class UisDialectDriver implements Driver {
             UisClient cachedClient = CachedUisClient.of(
                     client,
                     context.getDriverCache(source),
-                    CACHE_TTL_PROPERTY.get(source.getProperties()),
+                    CACHE_META_TTL_PROPERTY.get(source.getProperties()),
+                    CACHE_DATA_TTL_PROPERTY.get(source.getProperties()),
                     source,
                     languages);
 
@@ -274,11 +278,16 @@ public final class UisDialectDriver implements Driver {
         static @NonNull CachedUisClient of(
                 @NonNull UisClient client,
                 @NonNull Cache<DataRepository> cache,
-                long ttlInMillis,
+                long metaTtlInMillis,
+                long dataTtlInMillis,
                 @NonNull WebSource source,
                 @NonNull Languages languages) {
             return new CachedUisClient(
-                    client, cache, getBase(source, languages), java.time.Duration.ofMillis(ttlInMillis));
+                    client,
+                    cache,
+                    getBase(source, languages),
+                    java.time.Duration.ofMillis(metaTtlInMillis),
+                    java.time.Duration.ofMillis(dataTtlInMillis));
         }
 
         private static URI getBase(WebSource source, Languages languages) {
@@ -291,7 +300,9 @@ public final class UisDialectDriver implements Driver {
 
         @lombok.NonNull private final URI base;
 
-        @lombok.NonNull private final java.time.Duration ttl;
+        @lombok.NonNull private final java.time.Duration metaTtl;
+
+        @lombok.NonNull private final java.time.Duration dataTtl;
 
         @lombok.Getter(lazy = true)
         private final TypedId<List<Flow>> idOfIndicators = initIdOfIndicators(base);
@@ -321,6 +332,7 @@ public final class UisDialectDriver implements Driver {
                                     ? null
                                     : repo.getDataSets().get(0),
                             dataSet -> DataRepository.builder().dataSet(dataSet).build())
+                    .with(DiskCachingSupport.DISK_ONLY_KEY_SEGMENT)
                     .with("data");
         }
 
@@ -331,7 +343,7 @@ public final class UisDialectDriver implements Driver {
 
         @Override
         public @NonNull List<Flow> getIndicators() throws IOException {
-            return getIdOfIndicators().load(cache, delegate::getIndicators, o -> ttl);
+            return getIdOfIndicators().load(cache, delegate::getIndicators, o -> metaTtl);
         }
 
         @Override
@@ -342,13 +354,19 @@ public final class UisDialectDriver implements Driver {
                             () -> DataRepository.builder()
                                     .structure(delegate.getStructure())
                                     .build(),
-                            o -> ttl);
+                            o -> metaTtl);
             return repo.getStructures().get(0);
         }
 
         @Override
         public @NonNull DataSet getData(@NonNull String indicatorCode) throws IOException {
-            return getIdOfData().with(indicatorCode).load(cache, () -> delegate.getData(indicatorCode), o -> ttl);
+            return isDataCacheEnabled()
+                    ? getIdOfData().with(indicatorCode).load(cache, () -> delegate.getData(indicatorCode), o -> dataTtl)
+                    : delegate.getData(indicatorCode);
+        }
+
+        private boolean isDataCacheEnabled() {
+            return !dataTtl.isZero() && !dataTtl.isNegative();
         }
 
         @Override

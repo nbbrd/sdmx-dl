@@ -53,18 +53,18 @@ public class DriverProperties {
             IntProperty.of(DRIVER_PROPERTY_PREFIX + ".readTimeout", (int) TimeUnit.MINUTES.toMillis(2));
 
     /**
-     * Defines the duration (in milliseconds) of response storage in the cache.
-     * A duration of zero is interpreted as an infinite duration. Default value
-     * is 1 hour.
+     * Defines the duration (in milliseconds) of metadata storage in the cache,
+     * such as flows, structures and series keys.
+     * A duration of zero disables metadata caching. Default value is 3 hours.
      */
     @PropertyDefinition
-    public static final LongProperty CACHE_TTL_PROPERTY =
-            LongProperty.of(DRIVER_PROPERTY_PREFIX + ".cacheTtl", TimeUnit.HOURS.toMillis(1));
+    public static final LongProperty CACHE_META_TTL_PROPERTY =
+            LongProperty.of(DRIVER_PROPERTY_PREFIX + ".cacheMetaTtl", TimeUnit.HOURS.toMillis(3));
 
     /**
      * Defines the duration (in milliseconds) of data storage in the cache.
      * Data is stored on disk only and is kept separately from metadata,
-     * so this duration is independent of {@link #CACHE_TTL_PROPERTY}.
+     * so this duration is independent of {@link #CACHE_META_TTL_PROPERTY}.
      * A duration of zero disables data caching. Default value is 5 minutes.
      */
     @PropertyDefinition

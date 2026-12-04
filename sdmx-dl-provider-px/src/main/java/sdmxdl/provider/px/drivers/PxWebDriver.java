@@ -1,6 +1,20 @@
 package sdmxdl.provider.px.drivers;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Collections.emptyList;
+import static java.util.stream.Collectors.toList;
+import static nbbrd.io.Resource.newInputStream;
+import static sdmxdl.provider.web.DriverProperties.CACHE_META_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.commaSeparatedProperty;
+
 import internal.sdmxdl.provider.px.drivers.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.time.Duration;
+import java.util.*;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
 import nbbrd.design.NonNegative;
@@ -26,21 +40,6 @@ import sdmxdl.web.WebSource;
 import sdmxdl.web.spi.Driver;
 import sdmxdl.web.spi.WebContext;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.time.Duration;
-import java.util.*;
-import java.util.stream.Stream;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Collections.emptyList;
-import static java.util.stream.Collectors.toList;
-import static nbbrd.io.Resource.newInputStream;
-import static sdmxdl.provider.web.DriverProperties.CACHE_TTL_PROPERTY;
-import static sdmxdl.provider.web.DriverProperties.commaSeparatedProperty;
-
 @DirectImpl
 @ServiceProvider
 public final class PxWebDriver implements Driver {
@@ -57,8 +56,7 @@ public final class PxWebDriver implements Driver {
             commaSeparatedProperty(DRIVER_PROPERTY_PREFIX + ".languages", emptyList());
 
     @PropertyDefinition
-    static final BooleanProperty ENABLE_PROPERTY =
-            BooleanProperty.of("enablePxWebDriver", false);
+    static final BooleanProperty ENABLE_PROPERTY = BooleanProperty.of("enablePxWebDriver", false);
 
     /**
      * Strategy used to list the tables (flows) of a database.
@@ -74,12 +72,17 @@ public final class PxWebDriver implements Driver {
      */
     @VisibleForTesting
     public enum TableListing {
-        AUTO, FLAT, TREE
+        AUTO,
+        FLAT,
+        TREE
     }
 
     @PropertyDefinition
-    static final Property<TableListing> TABLE_LISTING_PROPERTY =
-            Property.of(DRIVER_PROPERTY_PREFIX + ".tableListing", TableListing.AUTO, Parser.onEnum(TableListing.class), nbbrd.io.text.Formatter.onEnum());
+    static final Property<TableListing> TABLE_LISTING_PROPERTY = Property.of(
+            DRIVER_PROPERTY_PREFIX + ".tableListing",
+            TableListing.AUTO,
+            Parser.onEnum(TableListing.class),
+            nbbrd.io.text.Formatter.onEnum());
 
     static final String DEFAULT_VERSION = "v1";
 
@@ -112,14 +115,11 @@ public final class PxWebDriver implements Driver {
             return FALLBACK_RATE_LIMITER;
         }
         return RateLimiter.fixed(
-                config.getMaxCalls() / (double) config.getTimeWindow(),
-                config.getMaxCalls(),
-                RATE_LIMIT_MAX_WAIT);
+                config.getMaxCalls() / (double) config.getTimeWindow(), config.getMaxCalls(), RATE_LIMIT_MAX_WAIT);
     }
 
     @lombok.experimental.Delegate
-    private final DriverSupport support = DriverSupport
-            .builder()
+    private final DriverSupport support = DriverSupport.builder()
             .id(PX_PXWEB)
             .rank(NATIVE_DRIVER_RANK)
             .availability(ENABLE_PROPERTY::get)
@@ -128,12 +128,12 @@ public final class PxWebDriver implements Driver {
             .build();
 
     private static List<WebSource> loadDefaultSources() throws IOException {
-        Map<String, Websites.Website> websiteByHost = Websites.PARSER.parseResource(PxWebDriver.class, "websites.csv", UTF_8);
+        Map<String, Websites.Website> websiteByHost =
+                Websites.PARSER.parseResource(PxWebDriver.class, "websites.csv", UTF_8);
         try (InputStream stream = newInputStream(PxWebDriver.class, "api.json")) {
-            return PxWebSourcesFormat.INSTANCE.parseStream(stream)
-                    .getSources()
-                    .stream()
-                    .map(source -> applyWebsite(source, websiteByHost.get(source.getEndpoint().getHost())))
+            return PxWebSourcesFormat.INSTANCE.parseStream(stream).getSources().stream()
+                    .map(source -> applyWebsite(
+                            source, websiteByHost.get(source.getEndpoint().getHost())))
                     .collect(toList());
         }
     }
@@ -164,9 +164,9 @@ public final class PxWebDriver implements Driver {
             // Hide the caching toggle: this driver disables the shared HTTP caching because
             // the PxWeb API uses both GET and POST on the same URL, which invalidates any
             // HTTP cache (see connect).
-            List<BaseProperty> httpProperties = httpFactory.getHttpClientProperties()
-                    .stream()
-                    .filter(property -> !property.getKey().equals(RateLimitingDecoration.RATE_LIMITING_PROPERTY.getKey()))
+            List<BaseProperty> httpProperties = httpFactory.getHttpClientProperties().stream()
+                    .filter(property ->
+                            !property.getKey().equals(RateLimitingDecoration.RATE_LIMITING_PROPERTY.getKey()))
                     .filter(property -> !property.getKey().equals(CachingDecoration.HTTP_CACHING_PROPERTY.getKey()))
                     .collect(toList());
             return PropertiesSupport.merge(
@@ -174,12 +174,13 @@ public final class PxWebDriver implements Driver {
                     VERSIONS_PROPERTY,
                     LANGUAGES_PROPERTY,
                     TABLE_LISTING_PROPERTY,
-                    CACHE_TTL_PROPERTY
-            );
+                    CACHE_META_TTL_PROPERTY);
         }
 
         @Override
-        public @NonNull Connection connect(@NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) throws IOException {
+        public @NonNull Connection connect(
+                @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context)
+                throws IOException {
             Marker marker = HasMarker.of(source);
             URI endpoint = getFullEndpoint(source, languages);
             TableListing configuredListing = TABLE_LISTING_PROPERTY.get(source.getProperties());
@@ -187,7 +188,7 @@ public final class PxWebDriver implements Driver {
 
             Cache<DataRepository> cache = context.getDriverCache(source);
             URI cacheBase = getCachedClientBaseURI(source, languages);
-            Duration ttl = Duration.ofMillis(CACHE_TTL_PROPERTY.get(source.getProperties()));
+            Duration ttl = Duration.ofMillis(CACHE_META_TTL_PROPERTY.get(source.getProperties()));
 
             // Disable the shared HTTP caching decoration: the PxWeb API uses both GET and POST
             // on the same URL, which invalidates any HTTP cache.
@@ -203,20 +204,18 @@ public final class PxWebDriver implements Driver {
             // the per-host limiter used by the shared rate-limiting decoration.
             String host = endpoint.getHost();
             if (host != null) {
-                RateLimitingDecoration.putRateLimiterIfAbsent(host, resolveRateLimiter(cache, cacheBase, ttl, httpClient, endpoint));
+                RateLimitingDecoration.putRateLimiterIfAbsent(
+                        host, resolveRateLimiter(cache, cacheBase, ttl, httpClient, endpoint));
             }
 
-            return new PxWebConnection(
-                    new CachedPxWebClient(
-                            new DefaultPxWebClient(marker, endpoint, httpClient, listing),
-                            cache, cacheBase, ttl
-                    )
-            );
+            return new PxWebConnection(new CachedPxWebClient(
+                    new DefaultPxWebClient(marker, endpoint, httpClient, listing), cache, cacheBase, ttl));
         }
 
         // Resolves the server-declared rate limit from the driver cache, fetching and caching it
         // once when absent; falls back to a non-throttling limiter when it cannot be determined.
-        private static RateLimiter resolveRateLimiter(Cache<DataRepository> cache, URI cacheBase, Duration ttl, HttpClient httpClient, URI endpoint) {
+        private static RateLimiter resolveRateLimiter(
+                Cache<DataRepository> cache, URI cacheBase, Duration ttl, HttpClient httpClient, URI endpoint) {
             try {
                 PxConfig config = CachedPxWebClient.initIdOfConfig(cacheBase)
                         .load(cache, () -> DefaultPxWebClient.fetchConfig(httpClient, endpoint), ignore -> ttl);
@@ -227,7 +226,8 @@ public final class PxWebDriver implements Driver {
         }
 
         @VisibleForTesting
-        static @NonNull URI getFullEndpoint(@NonNull WebSource source, @NonNull Languages languages) throws IOException {
+        static @NonNull URI getFullEndpoint(@NonNull WebSource source, @NonNull Languages languages)
+                throws IOException {
             Map<String, String> variables = new HashMap<>();
             variables.put(VERSION_VARIABLE, resolveVersion(source));
             variables.put(LANGUAGE_VARIABLE, resolveLanguage(source, languages));
@@ -257,15 +257,15 @@ public final class PxWebDriver implements Driver {
 
         @VisibleForTesting
         static URI getCachedClientBaseURI(WebSource source, Languages languages) {
-            return TypedId.resolveURI(URI.create("cache:pxweb"), TypedId.getUniqueID(source), resolveLanguage(source, languages));
+            return TypedId.resolveURI(
+                    URI.create("cache:pxweb"), TypedId.getUniqueID(source), resolveLanguage(source, languages));
         }
     }
 
     @lombok.AllArgsConstructor
     private static final class PxWebConnection implements Connection {
 
-        @NonNull
-        private final PxWebClient client;
+        @NonNull private final PxWebClient client;
 
         @Override
         public @NonNull Optional<URI> testConnection() throws IOException {
@@ -284,24 +284,27 @@ public final class PxWebDriver implements Driver {
         }
 
         @Override
-        public @NonNull MetaSet getMeta(@NonNull DatabaseRef database, @NonNull FlowRef flowRef) throws IOException, IllegalArgumentException {
+        public @NonNull MetaSet getMeta(@NonNull DatabaseRef database, @NonNull FlowRef flowRef)
+                throws IOException, IllegalArgumentException {
             checkDatabase(database);
             String tablePath = PxConverter.flowRefToTablePath(flowRef);
-            return MetaSet
-                    .builder()
+            return MetaSet.builder()
                     .flow(ConnectionSupport.getFlowFromFlows(database, flowRef, this, client))
                     .structure(client.getMeta(database.getId(), tablePath))
                     .build();
         }
 
         @Override
-        public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) throws IOException, IllegalArgumentException {
+        public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
+                throws IOException, IllegalArgumentException {
             checkDatabase(database);
             return ConnectionSupport.getDataSetFromStream(database, flowRef, query, this);
         }
 
         @Override
-        public @NonNull Stream<Series> getDataStream(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) throws IOException, IllegalArgumentException {
+        public @NonNull Stream<Series> getDataStream(
+                @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
+                throws IOException, IllegalArgumentException {
             checkDatabase(database);
             String tablePath = PxConverter.flowRefToTablePath(flowRef);
             Structure dsd = client.getMeta(database.getId(), tablePath);
@@ -310,7 +313,12 @@ public final class PxWebDriver implements Driver {
         }
 
         @Override
-        public @NonNull Collection<String> getAvailableDimensionCodes(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Key constraints, @NonNegative int dimensionIndex) throws IOException, IllegalArgumentException {
+        public @NonNull Collection<String> getAvailableDimensionCodes(
+                @NonNull DatabaseRef database,
+                @NonNull FlowRef flowRef,
+                @NonNull Key constraints,
+                @NonNegative int dimensionIndex)
+                throws IOException, IllegalArgumentException {
             return ConnectionSupport.getAvailableDimensionCodes(this, database, flowRef, constraints, dimensionIndex);
         }
 
@@ -320,8 +328,7 @@ public final class PxWebDriver implements Driver {
         }
 
         @Override
-        public void close() {
-        }
+        public void close() {}
 
         private void checkDatabase(DatabaseRef database) throws IOException {
             if (database.equals(DatabaseRef.NO_DATABASE)) {

@@ -1,16 +1,14 @@
 package sdmxdl.provider.dialects.drivers;
 
-import nbbrd.io.text.TextParser;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvFileSource;
-import sdmxdl.*;
-import sdmxdl.provider.caching.MemCachingSupport;
-import sdmxdl.provider.ri.networking.RiNetworking;
-import sdmxdl.web.WebSource;
-import sdmxdl.web.spi.WebContext;
-import tests.sdmxdl.web.spi.DriverAssert;
+import static nbbrd.io.text.BaseProperty.keysOf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static sdmxdl.provider.dialects.drivers.IneDialectDriver.Converter.*;
+import static sdmxdl.provider.ri.http.CachingDecoration.HTTP_CACHING_PROPERTY;
+import static sdmxdl.provider.ri.http.CookieDecoration.COOKIE_PROPERTY;
+import static sdmxdl.provider.ri.http.DumpingDecoration.DUMP_FOLDER_PROPERTY;
+import static sdmxdl.provider.ri.http.RateLimitingDecoration.RATE_LIMITING_PROPERTY;
+import static sdmxdl.provider.ri.http.RetryDecoration.MAX_RETRIES_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.*;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,16 +21,17 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
-
-import static nbbrd.io.text.BaseProperty.keysOf;
-import static org.assertj.core.api.Assertions.assertThat;
-import static sdmxdl.provider.dialects.drivers.IneDialectDriver.Converter.*;
-import static sdmxdl.provider.ri.http.CachingDecoration.HTTP_CACHING_PROPERTY;
-import static sdmxdl.provider.ri.http.CookieDecoration.COOKIE_PROPERTY;
-import static sdmxdl.provider.ri.http.DumpingDecoration.DUMP_FOLDER_PROPERTY;
-import static sdmxdl.provider.ri.http.RateLimitingDecoration.RATE_LIMITING_PROPERTY;
-import static sdmxdl.provider.ri.http.RetryDecoration.MAX_RETRIES_PROPERTY;
-import static sdmxdl.provider.web.DriverProperties.*;
+import nbbrd.io.text.TextParser;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
+import sdmxdl.*;
+import sdmxdl.provider.caching.MemCachingSupport;
+import sdmxdl.provider.ri.networking.RiNetworking;
+import sdmxdl.web.WebSource;
+import sdmxdl.web.spi.WebContext;
+import tests.sdmxdl.web.spi.DriverAssert;
 
 public class IneDialectDriverTest {
 
@@ -44,20 +43,19 @@ public class IneDialectDriverTest {
     @Test
     public void testProperties() {
         assertThat(new IneDialectDriver().getDriverPropertyNames())
-                .containsExactlyInAnyOrderElementsOf(
-                        keysOf(
-                                CONNECT_TIMEOUT_PROPERTY,
-                                READ_TIMEOUT_PROPERTY,
-                                USER_AGENT_PROPERTY,
-                                AUTH_SCHEME_PROPERTY,
-                                MAX_REDIRECTS_PROPERTY,
-                                MAX_RETRIES_PROPERTY,
-                                DUMP_FOLDER_PROPERTY,
-                                COOKIE_PROPERTY,
-                                CACHE_TTL_PROPERTY,
-                                HTTP_CACHING_PROPERTY,
-                                RATE_LIMITING_PROPERTY)
-                );
+                .containsExactlyInAnyOrderElementsOf(keysOf(
+                        CONNECT_TIMEOUT_PROPERTY,
+                        READ_TIMEOUT_PROPERTY,
+                        USER_AGENT_PROPERTY,
+                        AUTH_SCHEME_PROPERTY,
+                        MAX_REDIRECTS_PROPERTY,
+                        MAX_RETRIES_PROPERTY,
+                        DUMP_FOLDER_PROPERTY,
+                        COOKIE_PROPERTY,
+                        CACHE_META_TTL_PROPERTY,
+                        CACHE_DATA_TTL_PROPERTY,
+                        HTTP_CACHING_PROPERTY,
+                        RATE_LIMITING_PROPERTY));
     }
 
     @Test
@@ -65,8 +63,8 @@ public class IneDialectDriverTest {
         TextParser<IneDialectDriver.Operation[]> parser =
                 TextParser.onParsingReader(IneDialectDriver.Operation::parseAll);
 
-        IneDialectDriver.Operation[] ops = parser.parseResource(
-                IneDialectDriverTest.class, "ine-operations.json", StandardCharsets.UTF_8);
+        IneDialectDriver.Operation[] ops =
+                parser.parseResource(IneDialectDriverTest.class, "ine-operations.json", StandardCharsets.UTF_8);
 
         assertThat(ops).hasSizeGreaterThan(0);
         IneDialectDriver.Operation first = ops[0];
@@ -76,11 +74,10 @@ public class IneDialectDriverTest {
 
     @Test
     public void testTableParseAll() throws IOException {
-        TextParser<IneDialectDriver.Table[]> parser =
-                TextParser.onParsingReader(IneDialectDriver.Table::parseAll);
+        TextParser<IneDialectDriver.Table[]> parser = TextParser.onParsingReader(IneDialectDriver.Table::parseAll);
 
-        IneDialectDriver.Table[] tables = parser.parseResource(
-                IneDialectDriverTest.class, "ine-tables.json", StandardCharsets.UTF_8);
+        IneDialectDriver.Table[] tables =
+                parser.parseResource(IneDialectDriverTest.class, "ine-tables.json", StandardCharsets.UTF_8);
 
         assertThat(tables).hasSizeGreaterThan(0);
         IneDialectDriver.Table first = tables[0];
@@ -93,8 +90,8 @@ public class IneDialectDriverTest {
         TextParser<IneDialectDriver.SeriesEntry[]> parser =
                 TextParser.onParsingReader(IneDialectDriver.SeriesEntry::parseAll);
 
-        IneDialectDriver.SeriesEntry[] series = parser.parseResource(
-                IneDialectDriverTest.class, "ine-series.json", StandardCharsets.UTF_8);
+        IneDialectDriver.SeriesEntry[] series =
+                parser.parseResource(IneDialectDriverTest.class, "ine-series.json", StandardCharsets.UTF_8);
 
         assertThat(series).hasSizeGreaterThan(0);
         IneDialectDriver.SeriesEntry first = series[0];
@@ -106,7 +103,8 @@ public class IneDialectDriverTest {
 
     @Test
     public void testConverterToDatabase() {
-        IneDialectDriver.Operation op = new IneDialectDriver.Operation(25, "30138", "IPC", "Índice de Precios de Consumo");
+        IneDialectDriver.Operation op =
+                new IneDialectDriver.Operation(25, "30138", "IPC", "Índice de Precios de Consumo");
         Database db = toDatabase(op);
         assertThat(db.getRef()).isEqualTo(DatabaseRef.parse("IPC"));
         assertThat(db.getName()).isEqualTo("Índice de Precios de Consumo");
@@ -114,8 +112,8 @@ public class IneDialectDriverTest {
 
     @Test
     public void testConverterToFlow() {
-        IneDialectDriver.Table table = new IneDialectDriver.Table(
-                50902, "IPC Nacional", null, null, null, null, null, null, null);
+        IneDialectDriver.Table table =
+                new IneDialectDriver.Table(50902, "IPC Nacional", null, null, null, null, null, null, null);
         Flow flow = toFlow(table, "IPC");
         assertThat(flow.getRef()).isEqualTo(FlowRef.of("INE", "50902", "1.0"));
         assertThat(flow.getStructureRef()).isEqualTo(StructureRef.of("INE", "DS_50902", "1.0"));
@@ -128,13 +126,25 @@ public class IneDialectDriverTest {
         // Real IPS case: two tables share the exact same Nombre but differ by frequency,
         // variant code and publication. The description must make them distinguishable.
         IneDialectDriver.Table quarterly = new IneDialectDriver.Table(
-                28481, "Services sector price index by sectors",
-                "2015_NAC", "Quarterly", "Services Sector Price Index",
-                "QI", "2007", "QIV", "2023");
+                28481,
+                "Services sector price index by sectors",
+                "2015_NAC",
+                "Quarterly",
+                "Services Sector Price Index",
+                "QI",
+                "2007",
+                "QIV",
+                "2023");
         IneDialectDriver.Table annual = new IneDialectDriver.Table(
-                28482, "Services sector price index by sectors",
-                "2015_NAC_M", "Annual", "Services Sector Price Index. Annual averages",
-                "Y", "2007", "Y", "2023");
+                28482,
+                "Services sector price index by sectors",
+                "2015_NAC_M",
+                "Annual",
+                "Services Sector Price Index. Annual averages",
+                "Y",
+                "2007",
+                "Y",
+                "2023");
 
         Flow quarterlyFlow = toFlow(quarterly, "IPS");
         Flow annualFlow = toFlow(annual, "IPS");
@@ -164,8 +174,8 @@ public class IneDialectDriverTest {
         TextParser<IneDialectDriver.SeriesEntry[]> parser =
                 TextParser.onParsingReader(IneDialectDriver.SeriesEntry::parseAll);
 
-        IneDialectDriver.SeriesEntry[] series = parser.parseResource(
-                IneDialectDriverTest.class, "ine-series.json", StandardCharsets.UTF_8);
+        IneDialectDriver.SeriesEntry[] series =
+                parser.parseResource(IneDialectDriverTest.class, "ine-series.json", StandardCharsets.UTF_8);
 
         Structure structure = toStructure(series, "50902");
         assertThat(structure.getRef()).isEqualTo(StructureRef.of("INE", "DS_50902", "1.0"));
@@ -175,9 +185,9 @@ public class IneDialectDriverTest {
         DataSet dataSet = buildDataSet(flowRef, series);
         assertThat(dataSet.getRef()).isEqualTo(flowRef);
         assertThat(dataSet.getData()).isNotEmpty();
-        dataSet.getData().forEach(s ->
-                assertThat(s.getKey().size()).isEqualTo(structure.getDimensions().size())
-        );
+        dataSet.getData()
+                .forEach(s -> assertThat(s.getKey().size())
+                        .isEqualTo(structure.getDimensions().size()));
     }
 
     // Table 76136 mixes national series (variable "Regional totals") with regional series (variable
@@ -201,9 +211,7 @@ public class IneDialectDriverTest {
         // The shared slot is a single dimension whose name is the union of both variable names and
         // whose codelist holds the values of both geographies; no "_Z" is needed (constant arity).
         Dimension geography = structure.getDimensions().get(0);
-        assertThat(geography.getName())
-                .contains("Regional totals")
-                .contains("Autonomous Communities and Cities");
+        assertThat(geography.getName()).contains("Regional totals").contains("Autonomous Communities and Cities");
         assertThat(geography.getCodes()).containsKeys("16473", "8995");
         assertThat(geography.getCodes()).doesNotContainKey(IneDialectDriver.NOT_APPLICABLE_CODE);
 
@@ -219,9 +227,14 @@ public class IneDialectDriverTest {
         });
 
         // Both the national and the regional key resolve to exactly one series.
-        assertThat(dataSet.getData(Query.builder().key(Key.parse("8995.304092.74")).build()).getData())
+        assertThat(dataSet.getData(
+                                Query.builder().key(Key.parse("8995.304092.74")).build())
+                        .getData())
                 .hasSize(1);
-        assertThat(dataSet.getData(Query.builder().key(Key.parse("16473.304092.74")).build()).getData())
+        assertThat(dataSet.getData(Query.builder()
+                                .key(Key.parse("16473.304092.74"))
+                                .build())
+                        .getData())
                 .hasSize(1);
     }
 
@@ -263,13 +276,19 @@ public class IneDialectDriverTest {
     @CsvFileSource(resources = "IneDialectDriverTest.csv", useHeadersInDisplayName = true)
     @Tag("webQueries")
     public void testBuiltinSources(
-            String source, String database, String flow, String key,
-            int minFlowCount, int dimCount, int minSeriesCount, int minObsCount,
-            @SuppressWarnings("unused") String details) throws IOException {
+            String source,
+            String database,
+            String flow,
+            String key,
+            int minFlowCount,
+            int dimCount,
+            int minSeriesCount,
+            int minObsCount,
+            @SuppressWarnings("unused") String details)
+            throws IOException {
 
         IneDialectDriver driver = new IneDialectDriver();
-        WebSource webSource = driver.getDefaultSources()
-                .stream()
+        WebSource webSource = driver.getDefaultSources().stream()
                 .filter(item -> item.getId().equals(source))
                 .findFirst()
                 .orElseThrow(() -> new RuntimeException("Cannot find source '" + source + "'"));
@@ -279,22 +298,21 @@ public class IneDialectDriverTest {
         Key queryKey = Key.parse(key);
 
         try (Connection connection = driver.connect(webSource, Languages.ANY, context)) {
-            assertThat(connection.getDatabases())
-                    .hasSizeGreaterThanOrEqualTo(1);
+            assertThat(connection.getDatabases()).hasSizeGreaterThanOrEqualTo(1);
 
-            assertThat(connection.getFlows(databaseRef))
-                    .hasSizeGreaterThanOrEqualTo(minFlowCount);
+            assertThat(connection.getFlows(databaseRef)).hasSizeGreaterThanOrEqualTo(minFlowCount);
 
             MetaSet meta = connection.getMeta(databaseRef, flowRef);
             assertThat(flowRef.containsRef(meta.getFlow())).isTrue();
             assertThat(meta.getStructure().getDimensions()).hasSize(dimCount);
 
-            DataSet dataSet = connection.getData(databaseRef, flowRef,
-                    Query.builder().key(queryKey).build());
+            DataSet dataSet = connection.getData(
+                    databaseRef, flowRef, Query.builder().key(queryKey).build());
             assertThat(dataSet.getData()).hasSizeGreaterThanOrEqualTo(minSeriesCount);
             assertThat(dataSet.getData().stream()
-                    .mapToInt(s -> s.getObs().size())
-                    .sum()).isGreaterThanOrEqualTo(minObsCount);
+                            .mapToInt(s -> s.getObs().size())
+                            .sum())
+                    .isGreaterThanOrEqualTo(minObsCount);
         }
     }
 
@@ -356,8 +374,8 @@ public class IneDialectDriverTest {
                 int perDb = 0;
                 for (Flow flow : flows) {
                     if (checked >= maxTables || perDb >= tablesPerDb || System.nanoTime() >= deadline) break;
-                    Future<Boolean> future = worker.submit(
-                            (Callable<Boolean>) () -> checkTableInvariants(connection, database, flow, roundTripPerTable, rng, violations, report));
+                    Future<Boolean> future = worker.submit((Callable<Boolean>) () -> checkTableInvariants(
+                            connection, database, flow, roundTripPerTable, rng, violations, report));
                     try {
                         boolean hasData = future.get(perTableSeconds, TimeUnit.SECONDS);
                         if (hasData) withData++;
@@ -377,7 +395,8 @@ public class IneDialectDriverTest {
                         } else {
                             // Parsing/processing failure is a driver robustness problem: record it as a
                             // violation but keep exploring to reveal the full picture.
-                            violations.add(flow.getRef() + ": " + cause.getClass().getSimpleName() + " " + cause.getMessage());
+                            violations.add(
+                                    flow.getRef() + ": " + cause.getClass().getSimpleName() + " " + cause.getMessage());
                             checked++;
                             perDb++;
                         }
@@ -404,21 +423,34 @@ public class IneDialectDriverTest {
         report.forEach(System.out::println);
         violations.forEach(v -> System.out.println("VIOLATION " + v));
 
-        assertThat(checked).describedAs("should have checked at least one table").isGreaterThan(0);
+        assertThat(checked)
+                .describedAs("should have checked at least one table")
+                .isGreaterThan(0);
         assertThat(violations).describedAs("structural invariant violations").isEmpty();
     }
 
     private boolean checkTableInvariants(
-            Connection connection, Database database, Flow flow,
-            int roundTripPerTable, Random rng,
-            List<String> violations, List<String> report) throws IOException {
+            Connection connection,
+            Database database,
+            Flow flow,
+            int roundTripPerTable,
+            Random rng,
+            List<String> violations,
+            List<String> report)
+            throws IOException {
 
         Structure dsd = connection.getMeta(database.getRef(), flow.getRef()).getStructure();
         int dimCount = dsd.getDimensions().size();
 
         DataSet dataSet = connection.getData(database.getRef(), flow.getRef(), Query.ALL);
         List<Series> all = new ArrayList<>(dataSet.getData());
-        report.add(String.format(Locale.ROOT, "db=%s flow=%s dims=%d series=%d", database.getRef(), flow.getRef().getId(), dimCount, all.size()));
+        report.add(String.format(
+                Locale.ROOT,
+                "db=%s flow=%s dims=%d series=%d",
+                database.getRef(),
+                flow.getRef().getId(),
+                dimCount,
+                all.size()));
         if (all.isEmpty()) {
             return false;
         }
@@ -431,7 +463,8 @@ public class IneDialectDriverTest {
         for (Series series : all) {
             Key key = series.getKey();
             if (key.size() != dimCount) {
-                violations.add(flow.getRef() + ": key " + key + " has size " + key.size() + " but dsd has " + dimCount + " dimensions");
+                violations.add(flow.getRef() + ": key " + key + " has size " + key.size() + " but dsd has " + dimCount
+                        + " dimensions");
             }
             if (!key.isSeries()) {
                 violations.add(flow.getRef() + ": key " + key + " is not fully specified (contains a wildcard)");
@@ -448,16 +481,18 @@ public class IneDialectDriverTest {
         // Invariant 5: a fully specified key must select exactly the series it came from.
         Collections.shuffle(all, rng);
         for (Series series : all.stream().limit(roundTripPerTable).collect(Collectors.toList())) {
-            List<Series> selected = new ArrayList<>(dataSet.getData(Query.builder().key(series.getKey()).build()).getData());
+            List<Series> selected = new ArrayList<>(
+                    dataSet.getData(Query.builder().key(series.getKey()).build())
+                            .getData());
             if (selected.size() != 1 || !selected.get(0).getKey().equals(series.getKey())) {
-                violations.add(flow.getRef() + ": key " + series.getKey() + " round-trip selected " + selected.size() + " series (expected exactly itself)");
+                violations.add(flow.getRef() + ": key " + series.getKey() + " round-trip selected " + selected.size()
+                        + " series (expected exactly itself)");
             }
         }
         return true;
     }
 
-    private final WebContext context = WebContext
-            .builder()
+    private final WebContext context = WebContext.builder()
             .caching(MemCachingSupport.builder().id("local").build())
             .networking(new RiNetworking())
             .onEvent(source -> DriverAssert.eventOf(source, System.out::println))

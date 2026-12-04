@@ -6,7 +6,8 @@ import static java.util.regex.Pattern.compile;
 import static java.util.stream.Collectors.toMap;
 import static sdmxdl.Confidentiality.PUBLIC;
 import static sdmxdl.DataSet.toDataSet;
-import static sdmxdl.provider.web.DriverProperties.CACHE_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.CACHE_DATA_TTL_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.CACHE_META_TTL_PROPERTY;
 import static sdmxdl.provider.web.WebValidators.dataflowRefOf;
 
 import com.google.gson.*;
@@ -41,6 +42,7 @@ import sdmxdl.format.DataCursor;
 import sdmxdl.format.ObsParser;
 import sdmxdl.format.xml.SdmxXmlStreams;
 import sdmxdl.provider.*;
+import sdmxdl.provider.caching.DiskCachingSupport;
 import sdmxdl.provider.ri.http.HttpFactory;
 import sdmxdl.provider.ri.http.HttpManager;
 import sdmxdl.provider.web.ConnectionFactory;
@@ -71,7 +73,7 @@ public final class StatCanDialectDriver implements Driver {
                     .endpointOf("https://www150.statcan.gc.ca/t1/wds/rest")
                     .websiteOf("https://www150.statcan.gc.ca/n1/en/type/data?MM=1")
                     .propertyOf(
-                            CACHE_TTL_PROPERTY,
+                            CACHE_DATA_TTL_PROPERTY,
                             Long.toString(Duration.ofHours(1).toMillis()))
                     .monitorOf("upptime:/nbbrd/sdmx-upptime/STATCAN")
                     .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/statcan")
@@ -84,7 +86,8 @@ public final class StatCanDialectDriver implements Driver {
 
         @Override
         public @NonNull List<BaseProperty> getConnectionProperties() {
-            return PropertiesSupport.merge(httpFactory.getHttpClientProperties(), CACHE_TTL_PROPERTY);
+            return PropertiesSupport.merge(
+                    httpFactory.getHttpClientProperties(), CACHE_META_TTL_PROPERTY, CACHE_DATA_TTL_PROPERTY);
         }
 
         @Override
@@ -100,7 +103,8 @@ public final class StatCanDialectDriver implements Driver {
             StatCanClient cachedClient = CachedStatCanClient.of(
                     client,
                     context.getDriverCache(source),
-                    CACHE_TTL_PROPERTY.get(source.getProperties()),
+                    CACHE_META_TTL_PROPERTY.get(source.getProperties()),
+                    CACHE_DATA_TTL_PROPERTY.get(source.getProperties()),
                     source,
                     languages);
 
@@ -297,10 +301,16 @@ public final class StatCanDialectDriver implements Driver {
         static @NonNull CachedStatCanClient of(
                 @NonNull StatCanClient client,
                 @NonNull Cache<DataRepository> cache,
-                long ttlInMillis,
+                long metaTtlInMillis,
+                long dataTtlInMillis,
                 @NonNull WebSource source,
                 @NonNull Languages languages) {
-            return new CachedStatCanClient(client, cache, getBase(source, languages), Duration.ofMillis(ttlInMillis));
+            return new CachedStatCanClient(
+                    client,
+                    cache,
+                    getBase(source, languages),
+                    Duration.ofMillis(metaTtlInMillis),
+                    Duration.ofMillis(dataTtlInMillis));
         }
 
         private static URI getBase(WebSource source, Languages languages) {
@@ -313,7 +323,9 @@ public final class StatCanDialectDriver implements Driver {
 
         @lombok.NonNull private final URI base;
 
-        @lombok.NonNull private final Duration ttl;
+        @lombok.NonNull private final Duration metaTtl;
+
+        @lombok.NonNull private final Duration dataTtl;
 
         @lombok.Getter(lazy = true)
         private final TypedId<List<Flow>> idOfFlows = initIdOfFlows(base);
@@ -330,7 +342,9 @@ public final class StatCanDialectDriver implements Driver {
         }
 
         private static TypedId<DataRepository> initIdOfRepo(URI base) {
-            return TypedId.of(base, identity(), identity()).with("structAndData");
+            return TypedId.of(base, identity(), identity())
+                    .with(DiskCachingSupport.DISK_ONLY_KEY_SEGMENT)
+                    .with("structAndData");
         }
 
         @Override
@@ -340,12 +354,20 @@ public final class StatCanDialectDriver implements Driver {
 
         @Override
         public @NonNull List<Flow> getFlows() throws IOException {
-            return getIdOfFlows().load(cache, delegate::getFlows, o -> ttl);
+            return getIdOfFlows().load(cache, delegate::getFlows, o -> metaTtl);
         }
 
         @Override
         public @NonNull DataRepository getStructAndData(int productId) throws IOException {
-            return getIdOfRepo().with(productId).load(cache, () -> delegate.getStructAndData(productId), o -> ttl);
+            return isDataCacheEnabled()
+                    ? getIdOfRepo()
+                            .with(productId)
+                            .load(cache, () -> delegate.getStructAndData(productId), o -> dataTtl)
+                    : delegate.getStructAndData(productId);
+        }
+
+        private boolean isDataCacheEnabled() {
+            return !dataTtl.isZero() && !dataTtl.isNegative();
         }
 
         @Override

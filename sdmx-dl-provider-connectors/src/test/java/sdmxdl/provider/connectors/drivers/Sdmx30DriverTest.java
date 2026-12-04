@@ -25,7 +25,7 @@ public class Sdmx30DriverTest {
                         CONNECT_TIMEOUT_PROPERTY,
                         READ_TIMEOUT_PROPERTY,
                         MAX_REDIRECTS_PROPERTY,
-                        CACHE_TTL_PROPERTY,
+                        CACHE_META_TTL_PROPERTY,
                         CACHE_DATA_TTL_PROPERTY,
                         NEEDS_CREDENTIALS_PROPERTY,
                         NEEDS_URL_ENCODING_PROPERTY,
