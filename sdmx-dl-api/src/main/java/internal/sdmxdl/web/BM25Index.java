@@ -27,6 +27,8 @@ import sdmxdl.web.spi.SearchFieldRole;
  * <p>
  * Term frequencies are weighted by the weight of the field they appear in.
  * Standard BM25 parameters: k1=1.2, b=0.75.
+ * <p>
+ * Terms are stored in an inverted index so that a query only visits the documents containing its terms.
  */
 final class BM25Index {
 
@@ -34,22 +36,13 @@ final class BM25Index {
     private static final double B = 0.75;
 
     private final int docCount;
-    private final double avgDocLength;
-    private final List<int[]> docLengths;
-    private final Map<String, int[]> termDocFreq;
-    private final List<Map<String, double[]>> docTermWeightedFreqs;
+    private final double[] lengthNorms;
+    private final Map<String, Postings> postingsByTerm;
 
-    private BM25Index(
-            int docCount,
-            double avgDocLength,
-            List<int[]> docLengths,
-            Map<String, int[]> termDocFreq,
-            List<Map<String, double[]>> docTermWeightedFreqs) {
+    private BM25Index(int docCount, double[] lengthNorms, Map<String, Postings> postingsByTerm) {
         this.docCount = docCount;
-        this.avgDocLength = avgDocLength;
-        this.docLengths = docLengths;
-        this.termDocFreq = termDocFreq;
-        this.docTermWeightedFreqs = docTermWeightedFreqs;
+        this.lengthNorms = lengthNorms;
+        this.postingsByTerm = postingsByTerm;
     }
 
     static @NonNull BM25Index of(@NonNull List<String[]> documents, double[] fieldWeights) {
@@ -66,62 +59,49 @@ final class BM25Index {
 
     static @NonNull BM25Index ofDocuments(@NonNull List<SearchDocument> documents) {
         int docCount = documents.size();
-        List<int[]> docLengths = new ArrayList<>(docCount);
-        List<Map<String, double[]>> docTermWeightedFreqs = new ArrayList<>(docCount);
-        Map<String, int[]> termDocFreq = new HashMap<>();
+        int[] docLengths = new int[docCount];
+        Map<String, Postings> postingsByTerm = new HashMap<>();
         long totalLength = 0;
 
         for (int docIdx = 0; docIdx < docCount; docIdx++) {
-            List<SearchField> fields = documents.get(docIdx).getFields();
-            int fieldCount = fields.size();
-            int[] lengths = new int[fieldCount];
-            Map<String, double[]> weightedFreqs = new HashMap<>();
-            Set<String> seenTerms = new HashSet<>();
-
-            for (int f = 0; f < fieldCount; f++) {
-                SearchField field = fields.get(f);
+            Map<String, double[]> weightedFreqs = new LinkedHashMap<>();
+            for (SearchField field : documents.get(docIdx).getFields()) {
                 List<String> tokens = Tokenizer.tokenize(field.getText());
-                lengths[f] = tokens.size();
-                totalLength += tokens.size();
-
+                docLengths[docIdx] += tokens.size();
                 for (String token : tokens) {
-                    double[] freqs = weightedFreqs.computeIfAbsent(token, k -> new double[1]);
-                    freqs[0] += field.getWeight();
-                    seenTerms.add(token);
+                    weightedFreqs.computeIfAbsent(token, k -> new double[1])[0] += field.getWeight();
                 }
             }
-
-            docLengths.add(lengths);
-            docTermWeightedFreqs.add(weightedFreqs);
-
-            for (String term : seenTerms) {
-                termDocFreq.computeIfAbsent(term, k -> new int[1])[0]++;
+            totalLength += docLengths[docIdx];
+            for (Map.Entry<String, double[]> entry : weightedFreqs.entrySet()) {
+                postingsByTerm
+                        .computeIfAbsent(entry.getKey(), k -> new Postings())
+                        .add(docIdx, entry.getValue()[0]);
             }
         }
 
         double avgDocLength = docCount > 0 ? (double) totalLength / docCount : 0;
-        return new BM25Index(docCount, avgDocLength, docLengths, termDocFreq, docTermWeightedFreqs);
+        double[] lengthNorms = new double[docCount];
+        for (int docIdx = 0; docIdx < docCount; docIdx++) {
+            lengthNorms[docIdx] = 1 - B + B * docLengths[docIdx] / avgDocLength;
+        }
+        postingsByTerm.values().forEach(Postings::trim);
+        return new BM25Index(docCount, lengthNorms, postingsByTerm);
     }
 
     double[] score(@NonNull String query) {
-        List<String> queryTokens = Tokenizer.tokenize(query);
         double[] scores = new double[docCount];
 
-        for (String qTerm : queryTokens) {
-            int[] dfArr = termDocFreq.get(qTerm);
-            if (dfArr == null) continue;
-            int df = dfArr[0];
+        for (String qTerm : Tokenizer.tokenize(query)) {
+            Postings postings = postingsByTerm.get(qTerm);
+            if (postings == null) continue;
+            int df = postings.size;
             double idf = Math.log(1 + (docCount - df + 0.5) / (df + 0.5));
 
-            for (int docIdx = 0; docIdx < docCount; docIdx++) {
-                Map<String, double[]> freqs = docTermWeightedFreqs.get(docIdx);
-                double[] wfArr = freqs.get(qTerm);
-                if (wfArr == null) continue;
-                double wf = wfArr[0];
-
-                int docLen = totalDocLength(docIdx);
-                double norm = 1 - B + B * docLen / avgDocLength;
-                double tf = wf / (K1 * norm + wf);
+            for (int i = 0; i < df; i++) {
+                int docIdx = postings.docs[i];
+                double wf = postings.weightedFreqs[i];
+                double tf = wf / (K1 * lengthNorms[docIdx] + wf);
                 scores[docIdx] += idf * tf;
             }
         }
@@ -129,10 +109,25 @@ final class BM25Index {
         return scores;
     }
 
-    private int totalDocLength(int docIdx) {
-        int[] lengths = docLengths.get(docIdx);
-        int total = 0;
-        for (int len : lengths) total += len;
-        return total;
+    private static final class Postings {
+
+        private int[] docs = new int[4];
+        private double[] weightedFreqs = new double[4];
+        private int size;
+
+        void add(int docIdx, double weightedFreq) {
+            if (size == docs.length) {
+                docs = Arrays.copyOf(docs, size * 2);
+                weightedFreqs = Arrays.copyOf(weightedFreqs, size * 2);
+            }
+            docs[size] = docIdx;
+            weightedFreqs[size] = weightedFreq;
+            size++;
+        }
+
+        void trim() {
+            docs = Arrays.copyOf(docs, size);
+            weightedFreqs = Arrays.copyOf(weightedFreqs, size);
+        }
     }
 }

@@ -16,43 +16,59 @@
  */
 package internal.sdmxdl.web;
 
-import lombok.NonNull;
-
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import lombok.NonNull;
 
 /**
  * Character trigram cosine similarity scorer.
  * <p>
  * Builds sparse trigram frequency vectors from text and computes
  * cosine similarity between query and document vectors.
+ * <p>
+ * Trigrams are mapped to integer ids and stored in an inverted index so that a query only visits the documents
+ * sharing at least one trigram with it.
  */
 final class TrigramIndex {
 
     private final int docCount;
-    private final Map<String, Integer>[] docVectors;
+    private final Map<String, Integer> trigramIds;
+    private final Postings[] postingsById;
     private final double[] docNorms;
 
-    @SuppressWarnings("unchecked")
-    private TrigramIndex(int docCount, Map<String, Integer>[] docVectors, double[] docNorms) {
+    private TrigramIndex(int docCount, Map<String, Integer> trigramIds, Postings[] postingsById, double[] docNorms) {
         this.docCount = docCount;
-        this.docVectors = docVectors;
+        this.trigramIds = trigramIds;
+        this.postingsById = postingsById;
         this.docNorms = docNorms;
     }
 
-    @SuppressWarnings("unchecked")
     static @NonNull TrigramIndex of(@NonNull String[] documents) {
         int docCount = documents.length;
-        Map<String, Integer>[] docVectors = new Map[docCount];
+        Map<String, Integer> trigramIds = new HashMap<>();
+        List<Postings> postingsById = new ArrayList<>();
         double[] docNorms = new double[docCount];
 
-        for (int i = 0; i < docCount; i++) {
-            docVectors[i] = buildTrigramVector(documents[i]);
-            docNorms[i] = norm(docVectors[i]);
+        for (int docIdx = 0; docIdx < docCount; docIdx++) {
+            Map<String, Integer> vector = buildTrigramVector(documents[docIdx]);
+            docNorms[docIdx] = norm(vector);
+            for (Map.Entry<String, Integer> entry : vector.entrySet()) {
+                Integer id = trigramIds.get(entry.getKey());
+                if (id == null) {
+                    id = postingsById.size();
+                    trigramIds.put(entry.getKey(), id);
+                    postingsById.add(new Postings());
+                }
+                postingsById.get(id).add(docIdx, entry.getValue());
+            }
         }
 
-        return new TrigramIndex(docCount, docVectors, docNorms);
+        postingsById.forEach(Postings::trim);
+        return new TrigramIndex(docCount, trigramIds, postingsById.toArray(new Postings[0]), docNorms);
     }
 
     double[] score(@NonNull String query) {
@@ -62,9 +78,20 @@ final class TrigramIndex {
 
         if (queryNorm == 0) return scores;
 
+        for (Map.Entry<String, Integer> entry : queryVector.entrySet()) {
+            Integer id = trigramIds.get(entry.getKey());
+            if (id == null) continue;
+            Postings postings = postingsById[id];
+            double queryCount = entry.getValue();
+            for (int i = 0; i < postings.size; i++) {
+                scores[postings.docs[i]] += queryCount * postings.counts[i];
+            }
+        }
+
         for (int i = 0; i < docCount; i++) {
-            if (docNorms[i] == 0) continue;
-            scores[i] = dot(queryVector, docVectors[i]) / (queryNorm * docNorms[i]);
+            if (scores[i] != 0) {
+                scores[i] /= queryNorm * docNorms[i];
+            }
         }
 
         return scores;
@@ -80,17 +107,6 @@ final class TrigramIndex {
         return vector;
     }
 
-    private static double dot(Map<String, Integer> a, Map<String, Integer> b) {
-        double result = 0;
-        for (Map.Entry<String, Integer> entry : a.entrySet()) {
-            Integer bVal = b.get(entry.getKey());
-            if (bVal != null) {
-                result += (double) entry.getValue() * bVal;
-            }
-        }
-        return result;
-    }
-
     private static double norm(Map<String, Integer> vector) {
         double sum = 0;
         for (int v : vector.values()) {
@@ -98,5 +114,26 @@ final class TrigramIndex {
         }
         return Math.sqrt(sum);
     }
-}
 
+    private static final class Postings {
+
+        private int[] docs = new int[4];
+        private int[] counts = new int[4];
+        private int size;
+
+        void add(int docIdx, int count) {
+            if (size == docs.length) {
+                docs = Arrays.copyOf(docs, size * 2);
+                counts = Arrays.copyOf(counts, size * 2);
+            }
+            docs[size] = docIdx;
+            counts[size] = count;
+            size++;
+        }
+
+        void trim() {
+            docs = Arrays.copyOf(docs, size);
+            counts = Arrays.copyOf(counts, size);
+        }
+    }
+}

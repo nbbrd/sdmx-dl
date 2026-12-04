@@ -44,6 +44,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![PROVIDER] Rename sdmxdl.driver.cacheTtl to sdmxdl.driver.cacheMetaTtl
 - ![API] Load search scoring providers once per manager (`SdmxManager#getScoringProviders`) and reuse the search indexes of unchanged data
 - ![API] Change the `SearchScoringProvider` SPI to index role-tagged `SearchDocument`s with content keys (breaking) and fuse rankings with category-balanced weights over the top 100 candidates of each scorer
+- ![API] Speed up BM25 and trigram search scoring with inverted indexes
 
 ### Fixed
 
