@@ -30,6 +30,8 @@ Custom config:
 |-----------------------|--------------------------------------------------------------------------------------------------------------|
 | `quarkus.http.port`   | [The HTTP port](https://quarkus.io/guides/all-config#quarkus-vertx-http_quarkus-http-port), shared by all endpoints |
 | `sdmxdl.tray.enabled` | Show a system tray icon to open the [web UI]({{< relref "/ws/web-ui" >}}) or the [search UI]({{< relref "/ws/search-ui" >}}) and quit the service (default: `true`) |
+| `sdmxdl.search.flow-index.enabled` | Keep the flows of the sources in memory to speed up the flow search across sources (default: `true`) |
+| `sdmxdl.search.flow-index.ttl` | Time after which the flows kept in memory are refreshed in the background, as an ISO-8601 duration (default: `PT3H`) |
 
 All endpoints are served by a single HTTP server on port `4559` by default.  
 More info at Quarkus [all configuration options page](https://quarkus.io/guides/all-config) and [HTTP reference page](https://quarkus.io/guides/http-reference).
