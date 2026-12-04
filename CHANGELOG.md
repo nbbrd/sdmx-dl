@@ -27,6 +27,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![API] Add unified export API [#1415](https://github.com/nbbrd/sdmx-dl/issues/1415)
 - ![PROVIDER] Add cache data of web sources [#1421](https://github.com/nbbrd/sdmx-dl/issues/1421)
 - ![API] Add an opt-in in-memory index of the flows of web sources to speed up cross-source flow search (`SdmxWebManager#flowIndexEnabled`, `flowIndexTtl`)
+- ![BUILD] Add a relevance benchmark of the flow search on a frozen catalog of public flows (`-Pbenchmark`)
 
 ### Changed
 
