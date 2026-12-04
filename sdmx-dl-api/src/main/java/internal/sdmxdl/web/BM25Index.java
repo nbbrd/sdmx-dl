@@ -16,14 +16,16 @@
  */
 package internal.sdmxdl.web;
 
-import lombok.NonNull;
-
 import java.util.*;
+import lombok.NonNull;
+import sdmxdl.web.spi.SearchDocument;
+import sdmxdl.web.spi.SearchField;
+import sdmxdl.web.spi.SearchFieldRole;
 
 /**
- * BM25 scoring over tokenized flow fields.
+ * BM25 scoring over tokenized document fields.
  * <p>
- * Each document is built from weighted fields (ref.id, name, description).
+ * Term frequencies are weighted by the weight of the field they appear in.
  * Standard BM25 parameters: k1=1.2, b=0.75.
  */
 final class BM25Index {
@@ -37,9 +39,12 @@ final class BM25Index {
     private final Map<String, int[]> termDocFreq;
     private final List<Map<String, double[]>> docTermWeightedFreqs;
 
-    private BM25Index(int docCount, double avgDocLength, List<int[]> docLengths,
-                      Map<String, int[]> termDocFreq,
-                      List<Map<String, double[]>> docTermWeightedFreqs) {
+    private BM25Index(
+            int docCount,
+            double avgDocLength,
+            List<int[]> docLengths,
+            Map<String, int[]> termDocFreq,
+            List<Map<String, double[]>> docTermWeightedFreqs) {
         this.docCount = docCount;
         this.avgDocLength = avgDocLength;
         this.docLengths = docLengths;
@@ -48,27 +53,40 @@ final class BM25Index {
     }
 
     static @NonNull BM25Index of(@NonNull List<String[]> documents, double[] fieldWeights) {
+        List<SearchDocument> result = new ArrayList<>(documents.size());
+        for (String[] fields : documents) {
+            SearchDocument.Builder doc = SearchDocument.builder();
+            for (int f = 0; f < fieldWeights.length; f++) {
+                doc.field(SearchField.of("field" + f, SearchFieldRole.BODY, fieldWeights[f], fields[f]));
+            }
+            result.add(doc.build());
+        }
+        return ofDocuments(result);
+    }
+
+    static @NonNull BM25Index ofDocuments(@NonNull List<SearchDocument> documents) {
         int docCount = documents.size();
-        int fieldCount = fieldWeights.length;
         List<int[]> docLengths = new ArrayList<>(docCount);
         List<Map<String, double[]>> docTermWeightedFreqs = new ArrayList<>(docCount);
         Map<String, int[]> termDocFreq = new HashMap<>();
         long totalLength = 0;
 
         for (int docIdx = 0; docIdx < docCount; docIdx++) {
-            String[] fields = documents.get(docIdx);
+            List<SearchField> fields = documents.get(docIdx).getFields();
+            int fieldCount = fields.size();
             int[] lengths = new int[fieldCount];
             Map<String, double[]> weightedFreqs = new HashMap<>();
             Set<String> seenTerms = new HashSet<>();
 
             for (int f = 0; f < fieldCount; f++) {
-                List<String> tokens = Tokenizer.tokenize(fields[f]);
+                SearchField field = fields.get(f);
+                List<String> tokens = Tokenizer.tokenize(field.getText());
                 lengths[f] = tokens.size();
                 totalLength += tokens.size();
 
                 for (String token : tokens) {
                     double[] freqs = weightedFreqs.computeIfAbsent(token, k -> new double[1]);
-                    freqs[0] += fieldWeights[f];
+                    freqs[0] += field.getWeight();
                     seenTerms.add(token);
                 }
             }
@@ -118,4 +136,3 @@ final class BM25Index {
         return total;
     }
 }
-

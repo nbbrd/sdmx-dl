@@ -1,29 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <BugCollection>
-  <BugInstance instanceOccurrenceNum="0" instanceHash="5700bb5a55b1d03d56d9f0076c20ca0b" cweid="476" rank="18" abbrev="RCN" category="STYLE" priority="2" type="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE" instanceOccurrenceMax="0">
-    <ShortMessage>Redundant nullcheck of value known to be non-null</ShortMessage>
-    <LongMessage>Redundant nullcheck of name, which is known to be non-null in internal.sdmxdl.web.HybridSearch.extractComponentFields(Component)</LongMessage>
-    <Class classname="internal.sdmxdl.web.HybridSearch" primary="true">
-      <SourceLine classname="internal.sdmxdl.web.HybridSearch" start="32" end="192" sourcepath="internal/sdmxdl/web/HybridSearch.java" sourcefile="HybridSearch.java">
-        <Message>At HybridSearch.java:[lines 32-192]</Message>
-      </SourceLine>
-      <Message>In class internal.sdmxdl.web.HybridSearch</Message>
-    </Class>
-    <Method isStatic="true" classname="internal.sdmxdl.web.HybridSearch" signature="(Lsdmxdl/Component;)[Ljava/lang/String;" name="extractComponentFields" primary="true">
-      <SourceLine endBytecode="197" classname="internal.sdmxdl.web.HybridSearch" start="175" end="180" sourcepath="internal/sdmxdl/web/HybridSearch.java" sourcefile="HybridSearch.java" startBytecode="0" />
-      <Message>In method internal.sdmxdl.web.HybridSearch.extractComponentFields(Component)</Message>
-    </Method>
-    <LocalVariable role="LOCAL_VARIABLE_VALUE_OF" pc="35" name="name" register="2">
-      <Message>Value loaded from name</Message>
-    </LocalVariable>
-    <Method isStatic="false" role="METHOD_RETURN_VALUE_OF" classname="sdmxdl.Component" signature="()Ljava/lang/String;" name="getName">
-      <SourceLine classname="sdmxdl.Component" sourcepath="sdmxdl/Component.java" sourcefile="Component.java" />
-      <Message>Return value of sdmxdl.Component.getName() of type String</Message>
-    </Method>
-    <SourceLine role="SOURCE_REDUNDANT_NULL_CHECK" endBytecode="36" classname="internal.sdmxdl.web.HybridSearch" start="180" end="180" sourcepath="internal/sdmxdl/web/HybridSearch.java" sourcefile="HybridSearch.java" startBytecode="36" primary="true">
-      <Message>Redundant null check at HybridSearch.java:[line 180]</Message>
-    </SourceLine>
-  </BugInstance>
   <BugInstance instanceOccurrenceNum="0" instanceHash="dd103699e00212493e197bc151cd0e57" cweid="476" rank="18" abbrev="RCN" category="STYLE" priority="2" type="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE" instanceOccurrenceMax="0">
     <ShortMessage>Redundant nullcheck of value known to be non-null</ShortMessage>
     <LongMessage>Redundant nullcheck of result, which is known to be non-null in internal.sdmxdl.web.spi.FailsafeDriver.getDefaultSources()</LongMessage>

@@ -16,14 +16,14 @@
  */
 package internal.sdmxdl.web;
 
+import java.util.List;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.web.spi.ScoringCategory;
+import sdmxdl.web.spi.SearchDocument;
 import sdmxdl.web.spi.SearchScorer;
 import sdmxdl.web.spi.SearchScoringProvider;
-
-import java.util.List;
 
 /**
  * Built-in character trigram cosine similarity scoring provider.
@@ -51,10 +51,10 @@ public final class TrigramScoringProvider implements SearchScoringProvider {
     }
 
     @Override
-    public @NonNull SearchScorer createScorer(@NonNull List<String[]> documents, double[] fieldWeights) {
+    public @NonNull SearchScorer createScorer(@NonNull List<SearchDocument> documents) {
         String[] docs = new String[documents.size()];
         for (int i = 0; i < documents.size(); i++) {
-            docs[i] = String.join(" ", documents.get(i));
+            docs[i] = documents.get(i).getText();
         }
         TrigramIndex index = TrigramIndex.of(docs);
         return index::score;

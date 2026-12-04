@@ -16,14 +16,14 @@
  */
 package internal.sdmxdl.web;
 
+import java.util.List;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.web.spi.ScoringCategory;
+import sdmxdl.web.spi.SearchDocument;
 import sdmxdl.web.spi.SearchScorer;
 import sdmxdl.web.spi.SearchScoringProvider;
-
-import java.util.List;
 
 /**
  * Built-in BM25 scoring provider.
@@ -50,8 +50,8 @@ public final class Bm25ScoringProvider implements SearchScoringProvider {
     }
 
     @Override
-    public @NonNull SearchScorer createScorer(@NonNull List<String[]> documents, double[] fieldWeights) {
-        BM25Index index = BM25Index.of(documents, fieldWeights);
+    public @NonNull SearchScorer createScorer(@NonNull List<SearchDocument> documents) {
+        BM25Index index = BM25Index.ofDocuments(documents);
         return index::score;
     }
 }

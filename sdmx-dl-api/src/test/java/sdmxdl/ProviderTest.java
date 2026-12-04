@@ -45,6 +45,7 @@ import sdmxdl.ext.Persistence;
 import sdmxdl.web.HttpStatusException;
 import sdmxdl.web.WebSource;
 import sdmxdl.web.spi.ScoringCategory;
+import sdmxdl.web.spi.SearchDocument;
 import sdmxdl.web.spi.SearchScorer;
 import sdmxdl.web.spi.SearchScoringProvider;
 
@@ -273,7 +274,7 @@ public class ProviderTest {
 
     @Test
     public void testListFlowsReusesSearchIndexOfSameData() throws IOException {
-        List<List<String[]>> indexed = new ArrayList<>();
+        List<List<SearchDocument>> indexed = new ArrayList<>();
         SearchScoringProvider scoring = new SearchScoringProvider() {
             @Override
             public @NonNull String getScoringId() {
@@ -291,7 +292,7 @@ public class ProviderTest {
             }
 
             @Override
-            public @NonNull SearchScorer createScorer(@NonNull List<String[]> documents, double[] fieldWeights) {
+            public @NonNull SearchScorer createScorer(@NonNull List<SearchDocument> documents) {
                 indexed.add(documents);
                 return query -> new double[documents.size()];
             }

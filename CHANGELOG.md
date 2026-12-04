@@ -26,6 +26,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![API] Add bundled and custom source icons [#1407](https://github.com/nbbrd/sdmx-dl/issues/1407)
 - ![API] Add unified export API [#1415](https://github.com/nbbrd/sdmx-dl/issues/1415)
 - ![PROVIDER] Add cache data of web sources [#1421](https://github.com/nbbrd/sdmx-dl/issues/1421)
+- ![API] Add an opt-in in-memory index of the flows of web sources to speed up cross-source flow search (`SdmxWebManager#flowIndexEnabled`, `flowIndexTtl`)
 
 ### Changed
 
@@ -40,6 +41,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![API] Change the `Persistence` and `FileFormat` SPIs to support data export (breaking): `FileFormat` requires `isParsingSupported`, `isFormattingSupported` and `getMediaType`, `Persistence#getFormatSupportedTypes` is replaced by `getFormatInfos`, `Persistence#getFormat` takes per-call properties and `Persistence#getDataFormat` is added
 - ![PROVIDER] Rename sdmxdl.driver.cacheTtl to sdmxdl.driver.cacheMetaTtl
 - ![API] Load search scoring providers once per manager (`SdmxManager#getScoringProviders`) and reuse the search indexes of unchanged data
+- ![API] Change the `SearchScoringProvider` SPI to index role-tagged `SearchDocument`s with content keys (breaking) and fuse rankings with category-balanced weights over the top 100 candidates of each scorer
 
 ### Fixed
 

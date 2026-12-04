@@ -35,6 +35,8 @@ import java.util.List;
 import java.util.concurrent.TimeoutException;
 import lombok.NonNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import sdmxdl.Confidentiality;
 import sdmxdl.Connection;
 import sdmxdl.DataRepository;
@@ -470,8 +472,9 @@ public class SdmxWebManagerTest {
                 .returns(null, HealthReport::getMonitorError);
     }
 
-    @Test
-    public void testSearchFlows() throws IOException {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void testSearchFlows(boolean flowIndexEnabled) throws IOException {
         Flow exr = Flow.builder()
                 .ref(FlowRef.parse("EXR"))
                 .structureRef(StructureRef.parse("EXR_DSD"))
@@ -513,6 +516,7 @@ public class SdmxWebManagerTest {
                         .customSource(broken)
                         .build())
                 .driver(new SlowDriver(slow))
+                .flowIndexEnabled(flowIndexEnabled)
                 .build();
 
         assertThatNullPointerException().isThrownBy(() -> manager.searchFlows(null));

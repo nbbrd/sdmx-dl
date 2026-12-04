@@ -20,10 +20,13 @@ import java.util.Arrays;
 import lombok.NonNull;
 
 /**
- * Reciprocal Rank Fusion (RRF) — merges multiple ranked score arrays
+ * Weighted Reciprocal Rank Fusion (RRF) — merges multiple ranked score arrays
  * into a single fused score array.
  * <p>
- * Formula: {@code RRF_score(doc) = Σ 1/(k + rank_i)} where k=60 (standard constant).
+ * Formula: {@code RRF_score(doc) = Σ w_i/(k + rank_i)} where k=60 (standard constant).
+ * Only the top {@code candidates} documents with a positive score of each array
+ * contribute, so that scorers giving a small positive score to almost every
+ * document (such as embedding similarity) don't flood the results.
  */
 @lombok.experimental.UtilityClass
 class RankFusion {
@@ -31,7 +34,12 @@ class RankFusion {
     private static final double K = 60.0;
 
     /**
-     * Highest fused score, reached by a document ranked first in every score array.
+     * Default number of top-scored documents of each score array that take part in the fusion.
+     */
+    static final int CANDIDATES = 100;
+
+    /**
+     * Highest fused score, reached by a document ranked first in every unweighted score array.
      *
      * @param arrayCount the number of fused score arrays
      * @return the maximum fused score
@@ -41,12 +49,42 @@ class RankFusion {
     }
 
     /**
-     * Fuse multiple score arrays using Reciprocal Rank Fusion.
+     * Highest fused score, reached by a document ranked first in every weighted score array.
+     *
+     * @param weights the weight of each score array
+     * @return the maximum fused score
+     */
+    static double maxScore(double @NonNull [] weights) {
+        double sum = 0;
+        for (double weight : weights) sum += weight;
+        return sum / (K + 1);
+    }
+
+    /**
+     * Fuse multiple unweighted score arrays using Reciprocal Rank Fusion
+     * with {@link #CANDIDATES} candidates per array.
      *
      * @param scoreArrays one or more score arrays, all of the same length
      * @return fused scores, one per document
      */
     static double[] fuse(double[] @NonNull ... scoreArrays) {
+        double[] weights = new double[scoreArrays.length];
+        Arrays.fill(weights, 1.0);
+        return fuse(weights, CANDIDATES, scoreArrays);
+    }
+
+    /**
+     * Fuse multiple weighted score arrays using Reciprocal Rank Fusion.
+     *
+     * @param weights     the weight of each score array
+     * @param candidates  the maximum number of top-scored documents of each array that contribute
+     * @param scoreArrays one or more score arrays, all of the same length
+     * @return fused scores, one per document; 0 for documents that are not a candidate of any array
+     */
+    static double[] fuse(double @NonNull [] weights, int candidates, double[] @NonNull ... scoreArrays) {
+        if (weights.length != scoreArrays.length) {
+            throw new IllegalArgumentException("Expected one weight per score array");
+        }
         if (scoreArrays.length == 0) {
             return new double[0];
         }
@@ -54,36 +92,32 @@ class RankFusion {
         int docCount = scoreArrays[0].length;
         double[] fused = new double[docCount];
 
-        for (double[] scores : scoreArrays) {
-            int[] ranks = computeRanks(scores);
-            for (int i = 0; i < docCount; i++) {
-                if (scores[i] > 0) {
-                    fused[i] += 1.0 / (K + ranks[i]);
-                }
+        for (int a = 0; a < scoreArrays.length; a++) {
+            double[] scores = scoreArrays[a];
+            int[] top = topCandidates(scores, candidates);
+            for (int rank = 0; rank < top.length; rank++) {
+                fused[top[rank]] += weights[a] / (K + rank + 1);
             }
         }
 
         return fused;
     }
 
-    private static int[] computeRanks(double[] scores) {
-        int n = scores.length;
-        Integer[] indices = new Integer[n];
-        for (int i = 0; i < n; i++) indices[i] = i;
-
-        Arrays.sort(indices, (a, b) -> Double.compare(scores[b], scores[a]));
-
-        int[] ranks = new int[n];
-        for (int rank = 0; rank < n; rank++) {
-            ranks[indices[rank]] = rank + 1;
+    private static int[] topCandidates(double[] scores, int candidates) {
+        int positiveCount = 0;
+        for (double score : scores) {
+            if (score > 0) positiveCount++;
         }
-
-        for (int i = 0; i < n; i++) {
-            if (scores[i] <= 0) {
-                ranks[i] = n + 1;
-            }
+        Integer[] positives = new Integer[positiveCount];
+        for (int i = 0, j = 0; i < scores.length; i++) {
+            if (scores[i] > 0) positives[j++] = i;
         }
-
-        return ranks;
+        // stable sort: ties keep the corpus order
+        Arrays.sort(positives, (a, b) -> Double.compare(scores[b], scores[a]));
+        int[] result = new int[Math.min(candidates, positiveCount)];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = positives[i];
+        }
+        return result;
     }
 }

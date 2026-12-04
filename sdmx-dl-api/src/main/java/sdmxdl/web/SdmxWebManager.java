@@ -22,18 +22,23 @@ import static java.util.stream.Collectors.toList;
 
 import internal.sdmxdl.SearchSupport;
 import internal.sdmxdl.ext.PersistenceLoader;
+import internal.sdmxdl.web.FlowIndexCache;
+import internal.sdmxdl.web.FlowIndexCache.SourceFlows;
 import internal.sdmxdl.web.HybridSearch;
 import internal.sdmxdl.web.SourceIcons;
 import internal.sdmxdl.web.spi.*;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.URI;
+import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
@@ -113,6 +118,25 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
 
     @lombok.Singular
     @NonNull List<SearchScoringProvider> scoringProviders;
+
+    /**
+     * Whether {@link #searchFlows(WebFlowsRequest)} keeps the flows of the sources and their search
+     * indexes in memory instead of loading the sources on each request.
+     * Cached flows are served while they are refreshed in the background once older than
+     * {@link #getFlowIndexTtl()}. Disabled by default.
+     */
+    boolean flowIndexEnabled;
+
+    /**
+     * Time after which the flows kept by {@link #isFlowIndexEnabled()} are refreshed. Defaults to 3 hours.
+     */
+    @lombok.Builder.Default
+    java.time.@NonNull Duration flowIndexTtl = DEFAULT_FLOW_INDEX_TTL;
+
+    @lombok.Getter(lazy = true, value = AccessLevel.PRIVATE)
+    @lombok.EqualsAndHashCode.Exclude
+    @lombok.ToString.Exclude
+    @NonNull FlowIndexCache flowIndexCache = initLazyFlowIndexCache();
 
     @lombok.Getter(lazy = true)
     @NonNull List<WebSource> customSources =
@@ -414,6 +438,10 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
      * </ul>
      * Matches are then paged according to {@link WebFlowsRequest#getOffset()} and
      * {@link WebFlowsRequest#getEffectiveMaxResults()}.
+     * <p>
+     * If {@link #isFlowIndexEnabled()}, the flows of each source and the search indexes are kept
+     * in memory: only the sources missing from that cache are loaded within the timeout, and the
+     * expired ones are served while they are refreshed in the background.
      *
      * @param request the non-null request describing the sources, query and paging to apply
      * @return a non-null page of matching flows with the total number of matches and the failures
@@ -438,11 +466,37 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
             }
         }
 
+        if (isFlowIndexEnabled()) {
+            FlowIndexCache.Snapshot snapshot = getFlowIndexCache()
+                    .load(sources, request.getLanguages(), request.getTimeout(), this::loadFlowEntries);
+            return toWebFlowsResult(
+                    snapshot.getEntries(),
+                    new ArrayList<>(snapshot.getFailures()),
+                    request,
+                    items -> getFlowIndexCache().index(snapshot, this::newFlowEntrySearch));
+        }
+
         List<FlowEntry> entries = new ArrayList<>();
         List<SourceFailure> failures = new ArrayList<>();
         if (!sources.isEmpty()) {
             loadFlowEntries(sources, request, entries, failures);
         }
+        return toWebFlowsResult(entries, failures, request, items -> newFlowEntrySearch(items, request));
+    }
+
+    private Search<FlowEntry> newFlowEntrySearch(Collection<FlowEntry> items, WebFlowsRequest request) {
+        return HybridSearch.ofFlowEntries(items, request.getLanguages(), getScoringProviders());
+    }
+
+    private Search<FlowEntry> newFlowEntrySearch(FlowIndexCache.Snapshot snapshot) {
+        return HybridSearch.ofFlowEntries(snapshot.getEntries(), snapshot.getLanguages(), getScoringProviders());
+    }
+
+    private static WebFlowsResult toWebFlowsResult(
+            List<FlowEntry> entries,
+            List<SourceFailure> failures,
+            WebFlowsRequest request,
+            Function<Collection<FlowEntry>, Search<FlowEntry>> engine) {
         failures.sort(comparing(SourceFailure::getSource));
 
         SearchResult<FlowEntry> result = SearchSupport.search(
@@ -451,7 +505,7 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
                 comparing((FlowEntry entry) -> entry.getSource().getId())
                         .thenComparing(entry -> entry.getDatabase().getId())
                         .thenComparing(entry -> entry.getFlow().getRef()),
-                items -> HybridSearch.ofFlowEntries(items, request.getLanguages(), getScoringProviders()),
+                engine,
                 flowEntryTransformer(request));
         return WebFlowsResult.builder()
                 .items(result.getItems())
@@ -523,12 +577,6 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
         return new SourceFlows(entries, failures);
     }
 
-    @lombok.Value
-    private static class SourceFlows {
-        List<FlowEntry> entries;
-        List<SourceFailure> failures;
-    }
-
     private static UnaryOperator<FlowEntry> flowEntryTransformer(WebFlowsRequest request) {
         UnaryOperator<Flow> flowTransformer =
                 SearchSupport.flowTransformer(request.isPlainText(), request.getTruncate());
@@ -597,6 +645,20 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
     }
 
     private static final int MAX_SEARCH_THREADS = 32;
+
+    private static final java.time.Duration DEFAULT_FLOW_INDEX_TTL = java.time.Duration.ofHours(3);
+
+    private FlowIndexCache initLazyFlowIndexCache() {
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(
+                MAX_SEARCH_THREADS,
+                MAX_SEARCH_THREADS,
+                1,
+                TimeUnit.MINUTES,
+                new LinkedBlockingQueue<>(),
+                SdmxWebManager::newDaemonThread);
+        executor.allowCoreThreadTimeOut(true);
+        return new FlowIndexCache(getFlowIndexTtl(), Clock.systemUTC(), executor);
+    }
 
     private static Thread newDaemonThread(Runnable runnable) {
         Thread result = new Thread(runnable);

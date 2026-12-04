@@ -15,6 +15,9 @@ import sdmxdl.*;
 import sdmxdl.web.Search;
 import sdmxdl.web.WebSource;
 import sdmxdl.web.spi.ScoringCategory;
+import sdmxdl.web.spi.SearchDocument;
+import sdmxdl.web.spi.SearchField;
+import sdmxdl.web.spi.SearchFieldRole;
 import sdmxdl.web.spi.SearchScorer;
 import sdmxdl.web.spi.SearchScoringProvider;
 
@@ -177,11 +180,11 @@ class HybridSearchTest {
             }
 
             @Override
-            public @NonNull SearchScorer createScorer(@NonNull List<String[]> documents, double[] fieldWeights) {
+            public @NonNull SearchScorer createScorer(@NonNull List<SearchDocument> documents) {
                 return query -> {
                     double[] scores = new double[documents.size()];
                     for (int i = 0; i < documents.size(); i++) {
-                        if (documents.get(i)[0].equalsIgnoreCase(query)) {
+                        if (documents.get(i).getText(SearchFieldRole.ID).equalsIgnoreCase(query)) {
                             scores[i] = 10.0;
                         }
                     }
@@ -190,9 +193,8 @@ class HybridSearchTest {
             }
         };
 
-        Function<Flow, String[]> extractor = HybridSearchTest::extractFlowFields;
-        Search<Flow> search = HybridSearch.of(
-                ALL_FLOWS, extractor, new double[] {3.0, 2.0, 1.0}, Collections.singletonList(customProvider));
+        Function<Flow, SearchDocument> extractor = HybridSearchTest::toFlowDocument;
+        Search<Flow> search = HybridSearch.of(ALL_FLOWS, extractor, Collections.singletonList(customProvider));
         List<Search.Result<Flow>> results = search.search("ICP", 5);
         assertThat(results).isNotEmpty();
         assertThat(results.get(0).getItem()).isEqualTo(ICP);
@@ -200,12 +202,52 @@ class HybridSearchTest {
 
     @Test
     void flowSearchShouldFallBackToDefaultsWhenNoProviders() {
-        Function<Flow, String[]> extractor = HybridSearchTest::extractFlowFields;
-        Search<Flow> search =
-                HybridSearch.of(ALL_FLOWS, extractor, new double[] {3.0, 2.0, 1.0}, Collections.emptyList());
+        Function<Flow, SearchDocument> extractor = HybridSearchTest::toFlowDocument;
+        Search<Flow> search = HybridSearch.of(ALL_FLOWS, extractor, Collections.emptyList());
         List<Search.Result<Flow>> results = search.search("EXR", 5);
         assertThat(results).isNotEmpty();
         assertThat(results.get(0).getItem()).isEqualTo(EXR);
+    }
+
+    @Test
+    void flowSearchShouldKeepOnlyTopCandidatesOfEachScorer() {
+        List<Flow> flows = new java.util.ArrayList<>();
+        for (int i = 0; i < RankFusion.CANDIDATES * 2; i++) {
+            flows.add(flow("ECB", "F" + i, "Flow " + i, null));
+        }
+        // a scorer that gives a small positive score to every document, like embedding similarity
+        SearchScoringProvider everywhere = scoringOf(
+                ScoringCategory.SEMANTIC,
+                doc -> 1.0 / (1 + doc.getText(SearchFieldRole.ID).length()));
+        Search<Flow> search =
+                HybridSearch.of(flows, HybridSearchTest::toFlowDocument, Collections.singletonList(everywhere));
+        assertThat(search.search("anything", Integer.MAX_VALUE)).hasSize(RankFusion.CANDIDATES);
+    }
+
+    @Test
+    void flowSearchShouldBalanceScoringCategories() {
+        // two lexical scorers prefer EXR, one semantic scorer prefers ICP
+        SearchScoringProvider lexical =
+                scoringOf(ScoringCategory.LEXICAL, doc -> doc.getText().contains("EXR") ? 2 : 1);
+        SearchScoringProvider semantic =
+                scoringOf(ScoringCategory.SEMANTIC, doc -> doc.getText().contains("ICP") ? 2 : 1);
+        Search<Flow> search = HybridSearch.of(
+                Arrays.asList(EXR, ICP), HybridSearchTest::toFlowDocument, Arrays.asList(lexical, lexical, semantic));
+        List<Search.Result<Flow>> results = search.search("anything", 2);
+        assertThat(results).hasSize(2);
+        assertThat(results.get(0).getScore())
+                .describedAs("same weight for each category whatever the number of scorers")
+                .isCloseTo(results.get(1).getScore(), org.assertj.core.data.Offset.offset(1e-12))
+                .isLessThan(1);
+    }
+
+    @Test
+    void computeScorerWeightsShouldSplitCategoryWeightAmongItsScorers() {
+        SearchScoringProvider lexical = scoringOf(ScoringCategory.LEXICAL, doc -> 1);
+        SearchScoringProvider semantic = scoringOf(ScoringCategory.SEMANTIC, doc -> 1);
+        assertThat(HybridSearch.computeScorerWeights(Arrays.asList(lexical, semantic, lexical)))
+                .containsExactly(0.5, 1.0, 0.5);
+        assertThat(HybridSearch.computeScorerWeights(Collections.emptyList())).isEmpty();
     }
 
     // --- WebSource search tests ---
@@ -450,11 +492,42 @@ class HybridSearchTest {
 
     // --- Helpers ---
 
-    private static String[] extractFlowFields(Flow flow) {
-        String id = flow.getRef().getId();
-        String name = flow.getName();
-        String description = flow.getDescription() != null ? flow.getDescription() : "";
-        return new String[] {id, name, description};
+    private static SearchDocument toFlowDocument(Flow flow) {
+        return SearchDocument.builder()
+                .field(SearchField.of(
+                        "id", SearchFieldRole.ID, 3.0, flow.getRef().getId()))
+                .field(SearchField.of("name", SearchFieldRole.TITLE, 2.0, flow.getName()))
+                .field(SearchField.of(
+                        "description",
+                        SearchFieldRole.BODY,
+                        1.0,
+                        flow.getDescription() != null ? flow.getDescription() : ""))
+                .build();
+    }
+
+    private static SearchScoringProvider scoringOf(
+            ScoringCategory category, java.util.function.ToDoubleFunction<SearchDocument> scorer) {
+        return new SearchScoringProvider() {
+            @Override
+            public @NonNull String getScoringId() {
+                return "FIXED";
+            }
+
+            @Override
+            public int getScoringRank() {
+                return EXTERNAL_SCORING_RANK;
+            }
+
+            @Override
+            public @NonNull ScoringCategory getScoringCategory() {
+                return category;
+            }
+
+            @Override
+            public @NonNull SearchScorer createScorer(@NonNull List<SearchDocument> documents) {
+                return query -> documents.stream().mapToDouble(scorer).toArray();
+            }
+        };
     }
 
     private static Flow flow(String agency, String id, String name, String description) {
