@@ -8,6 +8,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import java.net.URL;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -480,6 +481,10 @@ class SearchHtmlTest {
     @Test
     @DisplayName("Series KPIs highlight their observation and only the observation table scrolls")
     void testSeriesKpisAndLayout() {
+        ((ChromeDriver) driver)
+                .executeCdpCommand(
+                        "Emulation.setDeviceMetricsOverride",
+                        Map.of("width", 1920, "height", 1080, "deviceScaleFactor", 1, "mobile", false));
         open("?source=ECB&flow=EXR&key=M.CHF.EUR.SP00.A&series=M.CHF.EUR.SP00.A");
         waitFor("document.querySelectorAll('#obs-body tr').length === 312");
         waitFor("document.querySelector('#series-chart.js-plotly-plot')");
@@ -504,5 +509,11 @@ class SearchHtmlTest {
                         eval(
                                 "(() => { const o = document.querySelector('.obs-table'); return o.scrollHeight > o.clientHeight; })()"))
                 .isEqualTo(true);
+
+        ((ChromeDriver) driver)
+                .executeCdpCommand(
+                        "Emulation.setDeviceMetricsOverride",
+                        Map.of("width", 1920, "height", 600, "deviceScaleFactor", 1, "mobile", false));
+        waitFor("document.getElementById('drawer').scrollHeight > document.getElementById('drawer').clientHeight");
     }
 }
