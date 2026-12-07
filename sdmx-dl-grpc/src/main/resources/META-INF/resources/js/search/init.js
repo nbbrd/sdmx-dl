@@ -103,7 +103,6 @@ function renderSources() {
     }
     renderScopeMenu();
     const count = state.sources.length;
-    byId('source-count').textContent = `${count} source${count === 1 ? '' : 's'}`;
     byId('hero-subtitle').textContent = restricted.length
         ? `One search across ${open.length} public source${open.length === 1 ? '' : 's'} · ${restricted.length} restricted on demand`
         : `One search across ${count} statistical source${count === 1 ? '' : 's'}`;
@@ -119,6 +118,10 @@ function updateScopeStyle() {
     scope.title = restricted.length
         ? restricted.map(id => `${id}: ${restrictedTitleOf(id)}`).join('\n')
         : (scopeIds.length ? scopeIds.join(', ') : allScopeLabel());
+}
+
+function showHelp() {
+    bootstrap.Modal.getOrCreateInstance(byId('help-modal')).show();
 }
 
 function initSearchPage() {
@@ -148,15 +151,26 @@ function initSearchPage() {
 
     document.addEventListener('keydown', event => {
         const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+        const modal = document.querySelector('.modal.show');
+        if (modal || event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.key === '/' && !typing) {
             event.preventDefault();
             q.focus();
             q.select();
+        } else if (event.key === '?' && !typing) {
+            event.preventDefault();
+            showHelp();
         } else if (event.key === 'Escape' && state.series) {
             closeSeries();
+        } else if (state.series && !typing && (event.key === 'f' || event.key === 'F')) {
+            event.preventDefault();
+            toggleDrawerExpanded();
         } else if (state.series && !typing && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
             event.preventDefault();
             stepSeries(event.key === 'ArrowDown' ? 1 : -1);
+        } else if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.result[tabindex], .series-row[tabindex]')) {
+            event.preventDefault();
+            event.target.click();
         }
     });
     window.addEventListener('popstate', routeFromUrl);

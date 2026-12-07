@@ -41,7 +41,7 @@ async function runSearch(options = {}) {
     byId('facet-source').innerHTML = '';
     byId('facet-where').innerHTML = '';
     byId('page-info').textContent = '';
-    byId('results').innerHTML = '';
+    byId('results').innerHTML = skeletonResults();
     startProgress();
 
     // first pass: show quickly what most sources answer, then wait for the slow ones in the background
@@ -50,6 +50,7 @@ async function runSearch(options = {}) {
         sources: scope || 'all', maxConfidentiality: scope ? '' : 'PUBLIC',
         query, maxResults: SEARCH_MAX_RESULTS, plainText: true, truncate: 400
     };
+    search.params = params;
     try {
         const result = await getJSON(apiUrl(['flows'], { ...params, timeout: QUICK_SEARCH_TIMEOUT_MS }), { signal: controller.signal });
         if (token !== search.token) return;
@@ -75,8 +76,9 @@ async function runSearch(options = {}) {
  * from the cache and the ranking stays consistent across all sources
  * @param {number} token - Token of the search
  * @param {Object} params - Parameters of the first pass, without timeout
+ * @param {boolean} replace - Show the new results at once instead of offering them
  */
-async function searchSlowSources(token, params) {
+async function searchSlowSources(token, params, replace = false) {
     const search = state.search;
     const remaining = Math.max(1000, Math.round((SEARCH_TIMEOUT_MS - (performance.now() - search.started)) / 1000) * 1000);
     try {
@@ -86,10 +88,10 @@ async function searchSlowSources(token, params) {
         const added = (result.total || 0) - search.total;
         search.pending = [];
         stopProgress();
-        if (added > 0 && search.items.length) {
+        if (added > 0 && search.items.length && !replace) {
             // do not reorder what the user is looking at: offer to show the new results instead
             search.update = { result, added, answered, elapsed: Math.round(performance.now() - search.started) };
-        } else if (added > 0) {
+        } else if (added > 0 || replace) {
             applySearchResult(result);
         } else {
             search.failures = result.failures || [];
@@ -111,6 +113,22 @@ async function searchSlowSources(token, params) {
 function stopSearch() {
     const search = state.search;
     if (search.controller) search.controller.abort();
+}
+
+/**
+ * Search again the sources that failed, with the whole search time; the sources that answered reply from the cache,
+ * so the ranking stays consistent and the results are updated at once
+ * @param {Array<string>} sources - Source ids to retry
+ */
+function retrySources(sources) {
+    const search = state.search;
+    if (search.busy || !search.params || !sources.length) return;
+    const controller = new AbortController();
+    Object.assign(search, { busy: true, started: performance.now(), pending: [...sources], update: null, controller });
+    const token = ++search.token;
+    startProgress();
+    renderFailures();
+    searchSlowSources(token, search.params, true);
 }
 
 /**
@@ -143,70 +161,6 @@ function slowSourcesOf(result) {
     return [...new Set((result.failures || [])
         .filter(failure => failure.reason === 'UPSTREAM_TIMEOUT' && !failure.database)
         .map(failure => failure.source))];
-}
-
-function startProgress() {
-    const search = state.search;
-    clearInterval(search.ticker);
-    search.ticker = setInterval(tickProgress, 250);
-    renderSearchStatus();
-}
-
-function stopProgress() {
-    const search = state.search;
-    clearInterval(search.ticker);
-    search.busy = false;
-    search.controller = null;
-}
-
-/**
- * Move the progress bar and the countdown towards the search timeout, which bounds the waiting time
- */
-function tickProgress() {
-    const search = state.search;
-    const bar = byId('search-progress-bar');
-    const time = byId('search-progress-time');
-    if (!bar || !time) return;
-    const elapsed = performance.now() - search.started;
-    bar.style.width = Math.min(100, elapsed / SEARCH_TIMEOUT_MS * 100).toFixed(1) + '%';
-    time.textContent = `${Math.max(0, Math.ceil((SEARCH_TIMEOUT_MS - elapsed) / 1000))} s left`;
-}
-
-/**
- * Render the progress of the search, or the offer to show the results of the slow sources
- */
-function renderSearchStatus() {
-    const search = state.search;
-    const plural = count => count === 1 ? '' : 's';
-    let html = '';
-    if (search.busy) {
-        const pending = search.pending;
-        const label = pending.length
-            ? `${pending.length} slow source${plural(pending.length)} still searching, results will be added when ${pending.length === 1 ? 'it answers' : 'they answer'}`
-            : (search.scope ? `Searching ${escapeHtml(search.scope.replace(/,/g, ', '))}…` : 'Searching all sources…');
-        html = `
-            <div class="search-progress card card-body py-2 mb-2 small">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="spinner-border spinner-border-sm text-primary flex-none" aria-hidden="true"></span>
-                    <span class="flex-grow-1">${label}</span>
-                    <span id="search-progress-time" class="text-secondary text-nowrap"></span>
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="stopSearch()">${icon('stop-circle')} Stop</button>
-                </div>
-                <div class="progress mt-2" role="progressbar" aria-label="Search time"><div id="search-progress-bar" class="progress-bar"></div></div>
-                ${pending.length ? `<div class="d-flex flex-wrap gap-1 mt-2">${pending.map(source =>
-                    `<span class="badge rounded-pill text-bg-light border">${icon('hourglass-split')} ${escapeHtml(source)}</span>`).join('')}</div>` : ''}
-            </div>`;
-    } else if (search.update) {
-        const update = search.update;
-        html = `
-            <div class="alert alert-info py-2 small d-flex align-items-center gap-2 fade-in">
-                ${icon('plus-circle')}
-                <span class="flex-grow-1">${formatCount(update.added)} more dataset${plural(update.added)} from ${update.answered.map(escapeHtml).join(', ') || 'slow sources'}</span>
-                <button type="button" class="btn btn-sm btn-primary py-0" onclick="applySearchUpdate()">Show</button>
-            </div>`;
-    }
-    byId('search-status').innerHTML = html;
-    tickProgress();
 }
 
 function onScopeChange() {
@@ -276,7 +230,7 @@ function renderResults() {
         : '';
 
     byId('results').innerHTML = page.map(({ entry, index, score }) => renderResultCard(entry, index, score)).join('')
-        || (search.busy ? '' : `<div class="text-center text-secondary py-5">${icon('emoji-neutral', 'fs-1')}<p class="mt-2">No dataset matches. Try fewer words or another source.</p></div>`);
+        || (search.busy ? skeletonResults() : `<div class="text-center text-secondary py-5">${icon('emoji-neutral', 'fs-1')}<p class="mt-2">No dataset matches. Try fewer words or another source.</p></div>`);
     renderSearchStatus();
     renderFailures();
     renderFacets();
@@ -289,7 +243,7 @@ function renderResultCard(entry, index, score) {
     const restricted = !isPublicSource(entry.source);
     const tile = `<div class="source-tile${restricted ? ' restricted' : ''} flex-none" title="${escapeHtml(restricted ? restrictedTitleOf(entry.source) : entry.source)}">${sourceIcon(entry.source, 40, 'source-logo')}${restricted ? `<span class="source-tile-lock">${icon('lock-fill')}</span>` : ''}</div>`;
     return `
-        <div class="card result fade-in" data-index="${index}" onclick="openResult(${index})">
+        <div class="card result fade-in" data-index="${index}" tabindex="0" onclick="openResult(${index})">
             <div class="card-body py-3">
                 <div class="d-flex align-items-start gap-3">
                     ${tile}
@@ -313,16 +267,6 @@ function renderResultCard(entry, index, score) {
                 </div>
             </div>
         </div>`;
-}
-
-function renderFailures() {
-    const pending = state.search.pending;
-    const failures = state.search.failures.filter(failure => failure.database || !pending.includes(failure.source));
-    byId('failures').innerHTML = failures.length ? `
-        <details class="alert alert-warning py-2 small">
-            <summary>${icon('exclamation-triangle')} ${failures.length} source${failures.length === 1 ? '' : 's'} could not be searched</summary>
-            <ul class="mb-0 mt-2">${failures.map(failure => `<li><b>${escapeHtml(failure.source)}</b>${failure.database ? ' / ' + escapeHtml(failure.database) : ''}: ${escapeHtml(failure.message || failure.reason)}</li>`).join('')}</ul>
-        </details>` : '';
 }
 
 function renderFacets() {

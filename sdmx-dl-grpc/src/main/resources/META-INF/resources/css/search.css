@@ -26,7 +26,7 @@ body {
     min-height: 175px;
     background: linear-gradient(135deg, var(--nbb-navy), var(--nbb-blue));
     color: #fff;
-    transition: min-height .55s cubic-bezier(.4, 0, .2, 1);
+    transition: min-height .55s cubic-bezier(.4, 0, .2, 1), padding .55s cubic-bezier(.4, 0, .2, 1);
 }
 
 .hero > .container-xl {
@@ -35,6 +35,75 @@ body {
 
 body.landing .hero {
     min-height: calc(100vh - 56px);
+}
+
+/* the hero collapses when its search bar moves to the top bar */
+body:not(.landing) .hero {
+    min-height: 0;
+    overflow: hidden;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    visibility: hidden;
+    transition: min-height .55s cubic-bezier(.4, 0, .2, 1), padding .55s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .55s;
+}
+
+body:not(.landing) .hero .landing-only {
+    margin-top: 0 !important;
+}
+
+body.landing .landing-only.hero-try {
+    margin-bottom: 0 !important;
+}
+
+/* ---------- search bar docked in the top bar ---------- */
+
+.search-navbar > .container-xl {
+    flex-wrap: nowrap;
+    gap: .75rem;
+}
+
+.nav-search {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.nav-search:empty {
+    display: none;
+}
+
+.nav-search .omni-wrapper {
+    max-width: 720px;
+}
+
+.nav-search .omni {
+    padding: .15rem .25rem .15rem .9rem;
+    box-shadow: none;
+}
+
+.nav-search .omni input {
+    font-size: 1rem;
+    padding-top: .2rem;
+    padding-bottom: .2rem;
+}
+
+.nav-search .omni .btn {
+    --bs-btn-padding-y: .2rem;
+}
+
+@media (max-width: 767.98px) {
+    .search-navbar > .container-xl {
+        flex-wrap: wrap;
+    }
+
+    .nav-search {
+        order: 3;
+        flex-basis: 100%;
+        padding-bottom: .25rem;
+    }
+
+    .nav-search #search-btn {
+        display: none;
+    }
 }
 
 .omni-wrapper {
@@ -171,6 +240,10 @@ main,
     transform: translateY(-1px);
 }
 
+.skeleton {
+    color: var(--bs-tertiary-color);
+}
+
 .source-tile {
     position: relative;
     width: 3rem;
@@ -284,6 +357,10 @@ main,
     padding-block: .1rem;
 }
 
+.code-count {
+    font-variant-numeric: tabular-nums;
+}
+
 .key-part {
     font-family: var(--bs-font-monospace);
     padding: .1rem .45rem;
@@ -333,7 +410,25 @@ main,
 .drawer.open {
     transform: none;
     visibility: visible;
-    transition: transform .25s;
+    transition: transform .25s, width .25s;
+}
+
+.drawer.expanded {
+    width: 100vw;
+}
+
+.drawer.expanded .chart {
+    height: 45vh;
+}
+
+.result:focus-visible,
+.series-row:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+}
+
+.series-row:focus-visible {
+    outline-offset: -2px;
 }
 
 .drawer-backdrop {
@@ -460,6 +555,7 @@ pre.code {
 
 @media (prefers-reduced-motion: reduce) {
     .hero,
+    body:not(.landing) .hero,
     .landing-only,
     .drawer,
     .result {

@@ -106,6 +106,11 @@ class SearchHtmlTest {
         waitFor("document.querySelector('#results .result')");
     }
 
+    private void pressKey(CharSequence key) {
+        js.executeScript("document.activeElement.blur()");
+        new Actions(driver).sendKeys(key).perform();
+    }
+
     private void openExchangeRates() {
         open("?source=ECB&flow=EXR");
         waitFor("document.querySelectorAll('#dimensions [data-dimension]').length === 5");
@@ -118,7 +123,8 @@ class SearchHtmlTest {
         open("");
 
         assertThat(eval("document.body.classList.contains('landing')")).isEqualTo(true);
-        assertThat(eval("document.getElementById('source-count').textContent")).isEqualTo("3 sources");
+        assertThat(text("document.getElementById('hero-subtitle').textContent"))
+                .isEqualTo("One search across 3 statistical sources");
         assertThat(eval("[...document.querySelectorAll('#scope-menu input')].map(o => o.value).join(',')"))
                 .isEqualTo("BBK,ECB,ESTAT");
         assertThat(text("document.getElementById('scope-label').textContent")).isEqualTo("All sources");
@@ -204,9 +210,13 @@ class SearchHtmlTest {
         assertThat(eval("document.querySelectorAll('#results .result').length"))
                 .isEqualTo(eval("state.search.items.length"));
         assertThat(eval("state.search.items.length")).isNotEqualTo(0L);
-        assertThat(text("document.getElementById('failures').textContent"))
-                .contains("1 source could not be searched")
-                .contains("BBK");
+        assertThat(text("document.getElementById('failures').textContent")).contains("BBK did not answer in time");
+
+        js.executeScript("window.getJSON = realGetJSON; document.querySelector('#failures .retry-btn').click()");
+        waitFor("state.search.items.some(e => e.source === 'BBK')");
+        waitFor("!state.search.busy");
+        assertThat(eval("document.getElementById('failures').textContent.trim()"))
+                .isEqualTo("");
     }
 
     /**
@@ -216,6 +226,7 @@ class SearchHtmlTest {
         js.executeScript("""
                 window.flowTimeouts = [];
                 const real = getJSON;
+                window.realGetJSON = real;
                 window.getJSON = async (url, options) => {
                     if (!url.includes('/flows?')) return real(url, options);
                     flowTimeouts.push(new URL(url).searchParams.get('timeout'));
@@ -236,6 +247,8 @@ class SearchHtmlTest {
     void testPeekStructure() {
         open("?q=exchange&scope=ECB");
         waitFor("document.querySelector('#results .result')");
+        assertThat(eval("!!document.querySelector('#nav-search #q')")).isEqualTo(true);
+        waitFor("document.querySelector('.hero').getBoundingClientRect().height === 0");
 
         assertThat(eval("document.querySelectorAll('#results .result').length")).isEqualTo(1L);
         js.executeScript("peekStructure(0)");
@@ -287,6 +300,8 @@ class SearchHtmlTest {
 
         js.executeScript("toggleDimension(1)");
         waitFor("document.querySelectorAll('#code-list-1 input[disabled]').length === 10");
+        waitFor("document.querySelectorAll('#code-list-1 .code-count').length > 0");
+        assertThat(eval("codeCountOf(1, 'CHF')")).isEqualTo(1L);
         js.executeScript("pickCode(1, 'CHF', true)");
         waitFor("document.getElementById('match-count').textContent === '1'");
 
@@ -383,6 +398,7 @@ class SearchHtmlTest {
         js.executeScript("goHome()");
 
         assertThat(eval("document.body.classList.contains('landing')")).isEqualTo(true);
+        assertThat(eval("!!document.querySelector('#hero-search #q')")).isEqualTo(true);
         assertThat(text("document.querySelector('#favorites .item').textContent"))
                 .contains("Exchange Rates");
         assertThat(text("document.querySelector('#recents .item').textContent")).contains("unemployment");
@@ -456,7 +472,7 @@ class SearchHtmlTest {
                 + " const original = getJSON;"
                 + " window.getJSON = async (url, ...rest) => { if (url.includes('/data')) await window.slowData; return original(url, ...rest); };"
                 + " refreshDataset();");
-        waitFor("document.querySelector('#series .placeholder-message')");
+        waitFor("document.querySelector('#series .skeleton')");
         assertThat(text("document.getElementById('series').textContent"))
                 .contains("Loading series")
                 .doesNotContain("No series");
@@ -515,5 +531,68 @@ class SearchHtmlTest {
                         "Emulation.setDeviceMetricsOverride",
                         Map.of("width", 1920, "height", 600, "deviceScaleFactor", 1, "mobile", false));
         waitFor("document.getElementById('drawer').scrollHeight > document.getElementById('drawer').clientHeight");
+    }
+
+    @Test
+    @DisplayName("Series drawer steps through the list, expands, copies its link and transforms its chart")
+    void testDrawerNavigationAndChartTools() {
+        open("?source=ECB&flow=EXR&series=M.CHF.EUR.SP00.A");
+        waitFor("document.querySelector('#series-chart.js-plotly-plot')");
+        assertThat(text("document.getElementById('series-position').textContent"))
+                .isEqualTo("1 / 2");
+        assertThat(eval("document.getElementById('prev-series-btn').disabled")).isEqualTo(true);
+
+        js.executeScript("window.copied = null; window.copyToClipboard = text => copied = text; copyLink()");
+        assertThat(eval("copied")).isEqualTo(eval("window.location.href"));
+
+        pressKey(Keys.ARROW_DOWN);
+        waitFor("state.series.key === 'M.USD.EUR.SP00.A'");
+        assertThat(text("document.getElementById('series-position').textContent"))
+                .isEqualTo("2 / 2");
+        assertThat(eval("document.getElementById('next-series-btn').disabled")).isEqualTo(true);
+
+        pressKey("f");
+        assertThat(eval("document.getElementById('drawer').classList.contains('expanded')"))
+                .isEqualTo(true);
+
+        waitFor("state.series.obs && document.querySelector('#series-chart.js-plotly-plot')");
+        js.executeScript("setChartTransform('change')");
+        waitFor("document.getElementById('series-chart').data[0].type === 'bar'");
+        assertThat(eval("document.getElementById('chart-log').disabled")).isEqualTo(true);
+        assertThat(eval("document.getElementById('series-chart').data[0].y[0]")).isNull();
+
+        js.executeScript("setChartTransform('yoy')");
+        assertThat(eval("chartValuesOf([{period: '2020-01-01T00:00:00/P1M', value: 100},"
+                        + " {period: '2021-01-01T00:00:00/P1M', value: 110}])"))
+                .asList()
+                .containsExactly(null, 10L);
+        js.executeScript("setChartTransform('level'); setChartLog(true)");
+        waitFor("document.getElementById('series-chart').layout.yaxis.type === 'log'");
+    }
+
+    @Test
+    @DisplayName("Compared series can be rebased to 100 at their first common period")
+    void testCompareRebase() {
+        open("");
+        assertThat(eval("rebaseValuesOf(["
+                        + "[{period: '2020-01-01T00:00:00/P1Y', value: 50}, {period: '2021-01-01T00:00:00/P1Y', value: 80}],"
+                        + "[{period: '2021-01-01T00:00:00/P1Y', value: 200}], []])"))
+                .asList()
+                .containsExactly(80L, 200L, null);
+    }
+
+    @Test
+    @DisplayName("Keyboard shortcuts open the help and the focused result")
+    void testKeyboardHelpAndFocus() {
+        open("");
+        pressKey("?");
+        waitFor("document.getElementById('help-modal').classList.contains('show')");
+        new Actions(driver).sendKeys(Keys.ESCAPE).perform();
+        waitFor("!document.getElementById('help-modal').classList.contains('show')");
+
+        search("exchange rates");
+        js.executeScript("document.querySelector('#results .result').focus()");
+        driver.switchTo().activeElement().sendKeys(Keys.ENTER);
+        waitFor("state.view === 'dataset'");
     }
 }

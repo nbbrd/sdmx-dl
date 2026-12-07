@@ -10,6 +10,7 @@ const SUGGEST_MAX_RESULTS = 4;
 const SUGGEST_TIMEOUT_MS = 5000;
 const SERIES_PAGE_SIZE = 12;
 const CODE_RENDER_LIMIT = 300;
+const CODE_COUNT_SERIES_LIMIT = 5000;
 const COMPARE_LIMIT = 5;
 const RECENT_LIMIT = 6;
 
@@ -17,6 +18,7 @@ const STORAGE_KEYS = {
     recents: 'sdmxdl-search-recents',
     favorites: 'sdmxdl-search-favorites',
     compare: 'sdmxdl-search-compare',
+    compareRebase: 'sdmxdl-search-compare-rebase',
     scope: 'sdmxdl-search-scope'
 };
 
@@ -157,6 +159,13 @@ function copyToClipboard(text, message) {
 }
 
 /**
+ * Copy a link to the current screen, which the URL fully describes
+ */
+function copyLink() {
+    copyToClipboard(window.location.href, 'Link copied to clipboard');
+}
+
+/**
  * Download a text as a file
  * @param {string} content - File content
  * @param {string} fileName - File name
@@ -220,7 +229,7 @@ function looksLikeKey(text) {
 function loadStored(name, fallback) {
     try {
         const value = JSON.parse(localStorage.getItem(STORAGE_KEYS[name]));
-        return Array.isArray(value) ? value : fallback;
+        return Array.isArray(value) || (typeof value === 'boolean' && typeof fallback === 'boolean') ? value : fallback;
     } catch (error) {
         return fallback;
     }
@@ -256,6 +265,7 @@ function showView(view) {
     if (view !== 'dataset') closeSeries(true);
     if (view === 'compare' && state.view !== 'compare') state.previousView = state.view;
 
+    const omniBefore = pageRectOf(byId('omni-wrapper'));
     document.body.classList.toggle('landing', view === 'landing');
     document.querySelectorAll('.view').forEach(element => element.classList.remove('active'));
     byId('view-' + (view === 'landing' ? 'search' : view)).classList.add('active');
@@ -266,6 +276,30 @@ function showView(view) {
     byId('crumb-dataset').classList.toggle('disabled', !state.dataset);
     byId('crumb-series').classList.toggle('disabled', !state.series && !(state.dataset && lastSeriesKey));
     window.scrollTo({ top: 0 });
+    moveSearchBar(byId(view === 'landing' ? 'hero-search' : 'nav-search'), omniBefore);
+}
+
+function pageRectOf(element) {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left + window.scrollX, top: rect.top + window.scrollY, width: rect.width };
+}
+
+/**
+ * Move the search bar between the landing hero and the top bar, gliding from its previous place
+ * @param {HTMLElement} slot - New parent
+ * @param {Object} before - Previous position in the page
+ */
+function moveSearchBar(slot, before) {
+    const omni = byId('omni-wrapper');
+    if (omni.parentElement === slot) return;
+    slot.appendChild(omni);
+    if (!before.width || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const after = pageRectOf(omni);
+    if (!after.width) return;
+    omni.animate([
+        { transformOrigin: 'top left', transform: `translate(${before.left - after.left}px, ${before.top - after.top}px) scale(${before.width / after.width})` },
+        { transformOrigin: 'top left', transform: 'none' }
+    ], { duration: 450, easing: 'cubic-bezier(.4, 0, .2, 1)' });
 }
 
 /**

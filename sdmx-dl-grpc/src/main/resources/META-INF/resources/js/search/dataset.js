@@ -55,6 +55,7 @@ async function openDataset(ref, options = {}) {
         available: null,
         availabilityError: null,
         hot: null,
+        codeCounts: null,
         codeFilters: {},
         series: [],
         seriesTotal: 0,
@@ -67,9 +68,9 @@ async function openDataset(ref, options = {}) {
     byId('code-find').value = '';
     byId('code-hits').innerHTML = '';
     renderDatasetHeader();
-    byId('dimensions').innerHTML = loadingMessage('Loading structure…');
+    byId('dimensions').innerHTML = skeletonDimensions();
     byId('keybar').innerHTML = '';
-    byId('series').innerHTML = `<tr><td colspan="2">${loadingMessage('Loading series…')}</td></tr>`;
+    byId('series').innerHTML = skeletonSeriesRows();
     byId('series-grid').innerHTML = '';
     byId('series-footer').textContent = '';
     byId('more-series-btn').classList.add('d-none');
@@ -107,9 +108,20 @@ async function openDataset(ref, options = {}) {
         if (options.series) openSeries(options.series);
     } catch (error) {
         if (state.dataset !== dataset) return;
-        byId('dimensions').innerHTML = `<div class="p-2">${errorMessage(error.message)}</div>`;
+        byId('dimensions').innerHTML = `<div class="p-2">${errorMessage(error.message)}<button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="retryDataset()">${icon('arrow-clockwise')} Retry</button></div>`;
         byId('series').innerHTML = `<tr><td colspan="2">${errorMessage('Cannot open this dataset')}</td></tr>`;
     }
+}
+
+/**
+ * Load again the current dataset after a failure, keeping the requested key and series
+ */
+function retryDataset() {
+    const dataset = state.dataset;
+    if (!dataset) return;
+    const params = new URLSearchParams(window.location.search);
+    state.dataset = null;
+    openDataset(dataset, { key: params.get('key') || '', series: params.get('series') || undefined, push: false });
 }
 
 /**
@@ -161,6 +173,19 @@ function refreshDataset() {
     const token = ++dataset.token;
     loadAvailability(dataset, token);
     loadSeries(dataset, token, false);
+    loadCodeCounts(dataset);
+}
+
+/**
+ * Render placeholders of series rows while loading the series
+ * @returns {string} - HTML
+ */
+function skeletonSeriesRows() {
+    return Array.from({ length: 4 }, (_, index) => `
+        <tr class="skeleton" aria-hidden="true"><td class="placeholder-glow">
+            <span class="placeholder col-${[6, 8, 5, 7][index]}"></span><br><span class="placeholder placeholder-xs col-4"></span>
+        </td><td class="d-none d-md-table-cell placeholder-glow"><span class="placeholder placeholder-sm col-8"></span></td></tr>`).join('')
+        + '<tr class="visually-hidden"><td colspan="2" role="status">Loading series…</td></tr>';
 }
 
 async function loadAvailability(dataset, token) {
@@ -275,61 +300,6 @@ function renderDataset() {
     renderSeriesList();
 }
 
-function renderDimension(dimension, index) {
-    const dataset = state.dataset;
-    const selected = dataset.selection[index];
-    const open = dataset.hot === index;
-    const available = dataset.available && dataset.available.get(dimension.id);
-    const badge = selected.length
-        ? `<span class="ms-auto badge text-bg-primary">${selected.length} selected</span>`
-        : `<span class="ms-auto badge text-bg-light border">${available ? formatCount(available.size) + ' available' : 'all'}</span>`;
-    const codeCount = Object.keys(dimension.codes).length;
-    return `
-        <div class="list-group-item p-0" data-dimension="${escapeHtml(dimension.id)}">
-            <button class="btn w-100 text-start d-flex align-items-center gap-2 px-3 py-2 dim-toggle" type="button" aria-expanded="${open}" onclick="toggleDimension(${index})">
-                ${icon(open ? 'chevron-down' : 'chevron-right', 'small')}<span class="text-truncate" title="${escapeHtml(dimension.id)}">${escapeHtml(dimension.name)}</span>${badge}
-            </button>
-            ${open ? `<div class="px-3 pb-2 fade-in">
-                ${codeCount > 8 ? `<input class="form-control form-control-sm mb-1 code-filter" placeholder="Search ${escapeHtml(dimension.name.toLowerCase())}…" value="${escapeHtml(dataset.codeFilters[index] || '')}" oninput="filterCodes(${index}, this.value)" aria-label="Search codes">` : ''}
-                ${codeCount === 0 ? `<input class="form-control form-control-sm mb-1" placeholder="Type a code and press Enter" onkeydown="if (event.key === 'Enter' && this.value.trim()) pickCode(${index}, this.value.trim(), true)" aria-label="Code">` : ''}
-                <div class="code-list" id="code-list-${index}">${renderCodeRows(index)}</div>
-            </div>` : ''}
-        </div>`;
-}
-
-function renderCodeRows(index) {
-    const dataset = state.dataset;
-    const dimension = dataset.dimensions[index];
-    const selected = dataset.selection[index];
-    const available = dataset.available && dataset.available.get(dimension.id);
-    const filter = (dataset.codeFilters[index] || '').toLowerCase();
-    let codes = Object.entries(dimension.codes);
-    selected.filter(code => !(code in dimension.codes)).forEach(code => codes.push([code, '']));
-    if (filter) codes = codes.filter(([code, name]) => (code + ' ' + name).toLowerCase().includes(filter));
-    if (available) codes.sort((a, b) => (available.has(a[0]) || selected.includes(a[0]) ? 0 : 1) - (available.has(b[0]) || selected.includes(b[0]) ? 0 : 1));
-
-    const rows = codes.slice(0, CODE_RENDER_LIMIT).map(([code, name], position) => {
-        const checked = selected.includes(code);
-        const usable = checked || !available || available.has(code);
-        const id = `code-${index}-${position}`;
-        return `<div class="form-check d-flex">
-            <input class="form-check-input me-2" type="checkbox" id="${id}" ${checked ? 'checked' : ''} ${usable ? '' : 'disabled'} onchange="pickCode(${index}, ${jsArg(code)}, this.checked)">
-            <label class="form-check-label small flex-grow-1 ${usable ? '' : 'text-secondary'}" for="${id}" title="${usable ? '' : 'No data with the current selection'}"><code>${escapeHtml(code)}</code> ${escapeHtml(name)}</label>
-        </div>`;
-    }).join('');
-    const more = codes.length > CODE_RENDER_LIMIT ? `<div class="small text-secondary">${formatCount(codes.length - CODE_RENDER_LIMIT)} more, refine the search</div>` : '';
-    return rows + more || '<div class="small text-secondary">No code</div>';
-}
-
-function renderKeyBar() {
-    const dataset = state.dataset;
-    byId('keybar').innerHTML = dataset.dimensions.map((dimension, index) => {
-        const codes = dataset.selection[index];
-        const part = `<span class="key-part ${codes.length ? '' : 'wild'} ${dataset.hot === index ? 'hot' : ''}" title="${escapeHtml(dimension.name)}" onclick="toggleDimension(${index})">${escapeHtml(codes.length ? codes.join('+') : '*')}</span>`;
-        return part + (index < dataset.dimensions.length - 1 ? '<span class="text-secondary">.</span>' : '');
-    }).join('');
-}
-
 function renderAvailabilityNote() {
     const dataset = state.dataset;
     const note = byId('availability-note');
@@ -376,19 +346,21 @@ function renderSeriesList() {
     const list = filteredSeries();
     const selectedKey = state.series && state.series.key;
     if (dataset.seriesLoading) {
-        byId('series').innerHTML = `<tr><td colspan="2">${loadingMessage('Loading series…')}</td></tr>`;
-        byId('series-grid').innerHTML = `<div class="col-12">${loadingMessage('Loading series…')}</div>`;
+        byId('series').innerHTML = skeletonSeriesRows();
+        byId('series-grid').innerHTML = Array.from({ length: 3 }, () => `<div class="col-sm-6 col-xl-4"><div class="card h-100 skeleton" aria-hidden="true"><div class="card-body p-2 placeholder-glow">
+            <span class="placeholder col-8"></span><span class="placeholder placeholder-xs col-5"></span>
+        </div></div></div>`).join('');
         byId('series-footer').textContent = '';
         byId('more-series-btn').classList.add('d-none');
         return;
     }
     const empty = dataset.seriesError
-        ? errorMessage(dataset.seriesError)
+        ? `${errorMessage(dataset.seriesError)}<button type="button" class="btn btn-sm btn-outline-secondary mt-2" onclick="event.stopPropagation(); refreshDataset()">${icon('arrow-clockwise')} Retry</button>`
         : `No series match this selection. <a href="#" onclick="event.preventDefault(); resetDimensions()">Reset</a>`;
 
     byId('series').innerHTML = list.map(series => {
         const labels = seriesLabels(series);
-        return `<tr class="series-row ${series.key === selectedKey ? 'selected' : ''}" data-key="${escapeHtml(series.key)}" onclick="openSeries(${jsArg(series.key)})">
+        return `<tr class="series-row ${series.key === selectedKey ? 'selected' : ''}" data-key="${escapeHtml(series.key)}" tabindex="0" onclick="openSeries(${jsArg(series.key)})">
             <td><div class="fw-semibold">${highlight(labels.title, dataset.filter)}</div>${labels.subtitle ? `<div class="small text-secondary">${highlight(labels.subtitle, dataset.filter)}</div>` : ''}</td>
             <td class="d-none d-md-table-cell"><code class="small">${highlight(series.key, dataset.filter)}</code></td>
         </tr>`;
@@ -396,7 +368,7 @@ function renderSeriesList() {
 
     byId('series-grid').innerHTML = list.map(series => {
         const labels = seriesLabels(series);
-        return `<div class="col-sm-6 col-xl-4"><div class="card result h-100 ${series.key === selectedKey ? 'border-primary' : ''}" onclick="openSeries(${jsArg(series.key)})"><div class="card-body p-2">
+        return `<div class="col-sm-6 col-xl-4"><div class="card result h-100 ${series.key === selectedKey ? 'border-primary' : ''}" tabindex="0" onclick="openSeries(${jsArg(series.key)})"><div class="card-body p-2">
             <div class="fw-semibold small">${highlight(labels.title, dataset.filter)}</div>
             ${labels.subtitle ? `<div class="small text-secondary">${highlight(labels.subtitle, dataset.filter)}</div>` : ''}
             <code class="small text-secondary">${highlight(series.key, dataset.filter)}</code>
@@ -407,52 +379,12 @@ function renderSeriesList() {
         ? `${list.length} of ${dataset.series.length} loaded series match “${dataset.filter}” (${formatCount(dataset.seriesTotal)} in total)`
         : `Showing ${formatCount(dataset.series.length)} of ${formatCount(dataset.seriesTotal)} series`;
     byId('more-series-btn').classList.toggle('d-none', dataset.series.length >= dataset.seriesTotal);
+    updateSeriesPosition();
 }
 
 // ------------------------------------------------------------------------
 // Interactions
 // ------------------------------------------------------------------------
-
-function toggleDimension(index) {
-    const dataset = state.dataset;
-    dataset.hot = dataset.hot === index ? null : index;
-    renderDataset();
-    if (dataset.hot !== null) {
-        const input = document.querySelector(`[data-dimension="${CSS.escape(dataset.dimensions[index].id)}"] .code-filter`);
-        if (input) input.focus();
-    }
-}
-
-function filterCodes(index, text) {
-    state.dataset.codeFilters[index] = text;
-    byId('code-list-' + index).innerHTML = renderCodeRows(index);
-}
-
-/**
- * Select or unselect a code of a dimension, then refresh the dataset
- * @param {number} index - Index of the dimension
- * @param {string} code - Code
- * @param {boolean} on - Select the code if true, unselect it otherwise
- */
-function pickCode(index, code, on) {
-    const dataset = state.dataset;
-    const codes = new Set(dataset.selection[index]);
-    if (on) codes.add(code); else codes.delete(code);
-    dataset.selection[index] = [...codes];
-    renderDataset();
-    refreshDataset();
-    updateUrl(false);
-}
-
-function resetDimensions() {
-    const dataset = state.dataset;
-    if (!dataset || !dataset.dimensions) return;
-    dataset.selection = dataset.dimensions.map(() => []);
-    dataset.codeFilters = {};
-    renderDataset();
-    refreshDataset();
-    updateUrl(false);
-}
 
 function setGridMode(grid) {
     state.dataset.grid = grid;
@@ -469,33 +401,4 @@ function copyDatasetKey() {
 function onSeriesFilter(text) {
     state.dataset.filter = text.trim();
     renderSeriesList();
-}
-
-/**
- * Find codes in all the dimensions of the current dataset
- * @param {string} text - Text to find in code ids and labels
- */
-function findCodes(text) {
-    const dataset = state.dataset;
-    const query = text.trim().toLowerCase();
-    if (!query || !dataset || !dataset.dimensions) {
-        byId('code-hits').innerHTML = '';
-        return;
-    }
-    const hits = [];
-    dataset.dimensions.forEach((dimension, index) => Object.entries(dimension.codes).forEach(([code, name]) => {
-        if ((code + ' ' + name).toLowerCase().includes(query)) hits.push({ index, dimension, code, name });
-    }));
-    byId('code-hits').innerHTML = hits.slice(0, 8).map(hit => `
-        <a href="#" class="list-group-item list-group-item-action px-1 py-1 small d-flex gap-2" onclick="event.preventDefault(); pickFoundCode(${hit.index}, ${jsArg(hit.code)})">
-            <span class="text-truncate">${highlight(hit.name || hit.code, query)}</span>
-            <span class="ms-auto text-secondary text-nowrap">${escapeHtml(hit.dimension.name)} · <code>${escapeHtml(hit.code)}</code></span>
-        </a>`).join('') || '<div class="small text-secondary px-1">No code found</div>';
-}
-
-function pickFoundCode(index, code) {
-    state.dataset.hot = index;
-    byId('code-find').value = '';
-    byId('code-hits').innerHTML = '';
-    pickCode(index, code, true);
 }

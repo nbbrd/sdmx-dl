@@ -123,16 +123,20 @@ async function renderCompare() {
         return;
     }
     const theme = plotlyTheme();
-    const traces = results.map(({ item, series }) => {
+    const rebase = loadStored('compareRebase', false);
+    byId('compare-rebase').checked = rebase;
+    const bases = rebase ? rebaseValuesOf(results.map(({ series }) => series ? sortedObs(series) : [])) : null;
+    const traces = results.map(({ item, series }, index) => {
         const obs = series ? sortedObs(series) : [];
+        const base = bases && bases[index];
         return {
             name: item.title.length > 40 ? item.title.slice(0, 39) + '…' : item.title,
             x: obs.map(entry => periodStartOf(entry.period)),
-            y: obs.map(entry => Number(entry.value)),
+            y: obs.map(entry => bases ? (base ? Number(entry.value) / base * 100 : null) : Number(entry.value)),
             text: obs.map(entry => formatPeriod(entry.period)),
             type: 'scatter',
             mode: 'lines',
-            hovertemplate: '%{text}: %{y}<extra>%{fullData.name}</extra>'
+            hovertemplate: (bases ? '%{text}: %{y:.2f}' : '%{text}: %{y}') + '<extra>%{fullData.name}</extra>'
         };
     });
     chart.innerHTML = '';
@@ -140,8 +144,30 @@ async function renderCompare() {
         ...theme.layout,
         margin: { t: 10, r: 10, b: 30, l: 50 },
         legend: { orientation: 'h', y: -0.15 },
-        xaxis: { ...theme.layout.xaxis, type: 'date' }
+        xaxis: { ...theme.layout.xaxis, type: 'date' },
+        shapes: bases ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 100, y1: 100, line: { width: 1, dash: 'dot', color: theme.layout.xaxis && theme.layout.xaxis.gridcolor || '#999' } }] : []
     }, theme.config);
+}
+
+/**
+ * Get the base of each series when rebasing to 100: its value at the first period where all the series have a value,
+ * or at its own first period when they have none in common
+ * @param {Array<Array<Object>>} series - Sorted observations of each series
+ * @returns {Array<number|null>} - Base of each series, null when it cannot be rebased
+ */
+function rebaseValuesOf(series) {
+    const filled = series.filter(obs => obs.length);
+    const common = filled.length ? filled.map(obs => periodStartOf(obs[0].period)).sort().pop() : '';
+    return series.map(obs => {
+        const first = obs.find(entry => periodStartOf(entry.period) >= common) || obs[0];
+        const value = first ? Number(first.value) : 0;
+        return value ? value : null;
+    });
+}
+
+function setCompareRebase(rebase) {
+    saveStored('compareRebase', rebase);
+    renderCompare();
 }
 
 function removeCompare(index) {

@@ -49,6 +49,7 @@ async function openSeries(key) {
     renderSeriesDimensions();
     renderSnippet();
     document.querySelectorAll('.series-row').forEach(row => row.classList.toggle('selected', row.dataset.key === key));
+    updateSeriesPosition();
     byId('drawer').classList.add('open');
     byId('backdrop').classList.add('open');
     updateUrl(false);
@@ -99,15 +100,55 @@ function reopenSeries() {
 }
 
 /**
- * Open the previous or next series of the list
+ * Open the previous or next series of the list, loading the next page of series when needed
  * @param {number} delta - -1 or 1
  */
-function stepSeries(delta) {
-    if (!state.series || !state.dataset) return;
-    const list = filteredSeries();
-    const index = list.findIndex(item => item.key === state.series.key);
+async function stepSeries(delta) {
+    const dataset = state.dataset;
+    if (!state.series || !dataset) return;
+    const key = state.series.key;
+    let list = filteredSeries();
+    let index = list.findIndex(item => item.key === key);
+    if (delta > 0 && index === list.length - 1 && dataset.series.length < dataset.seriesTotal) {
+        await loadSeries(dataset, dataset.token, true);
+        if (state.dataset !== dataset || !state.series || state.series.key !== key) return;
+        list = filteredSeries();
+        index = list.findIndex(item => item.key === key);
+    }
     const next = list[index + delta];
     if (next) openSeries(next.key);
+}
+
+/**
+ * Show the position of the open series in the list and enable the previous/next buttons accordingly
+ */
+function updateSeriesPosition() {
+    const dataset = state.dataset;
+    const series = state.series;
+    if (!dataset || !series) return;
+    const list = filteredSeries();
+    const index = list.findIndex(item => item.key === series.key);
+    const total = dataset.filter ? list.length : Math.max(dataset.seriesTotal, list.length);
+    byId('series-position').textContent = index >= 0 ? `${formatCount(index + 1)} / ${formatCount(total)}` : '';
+    byId('prev-series-btn').disabled = index <= 0;
+    byId('next-series-btn').disabled = index < 0 || (index >= list.length - 1 && (dataset.filter || dataset.series.length >= dataset.seriesTotal));
+}
+
+/**
+ * Let the drawer take the whole window, or give it back its usual width
+ * @param {boolean} expanded - Expand if true, restore if false, toggle if omitted
+ */
+function toggleDrawerExpanded(expanded) {
+    const drawer = byId('drawer');
+    const on = drawer.classList.toggle('expanded', expanded);
+    const button = byId('expand-drawer-btn');
+    button.setAttribute('aria-pressed', String(on));
+    button.innerHTML = icon(on ? 'arrows-angle-contract' : 'arrows-angle-expand');
+    button.title = on ? 'Exit full screen (F)' : 'Full screen (F)';
+    const chart = byId('series-chart');
+    if (typeof Plotly !== 'undefined' && chart.classList.contains('js-plotly-plot')) {
+        setTimeout(() => Plotly.Plots.resize(chart), 260);
+    }
 }
 
 // ------------------------------------------------------------------------
@@ -189,10 +230,44 @@ function renderSeriesDimensions() {
     byId('dimension-list').innerHTML = dims + (attributes ? `<dt class="col-12 mt-2 border-top pt-2">Attributes</dt><dd class="col-12 mb-0"></dd>${attributes}` : '');
 }
 
+let chartTransform = 'level';
+let chartLog = false;
+
+/**
+ * Get the points plotted for the observations of a series, according to the chosen transform
+ * @param {Array<Object>} obs - Sorted observations
+ * @returns {Array<number|null>} - One value per observation, null when it cannot be computed
+ */
+function chartValuesOf(obs) {
+    const values = obs.map(item => Number(item.value));
+    const percent = (value, base) => base === undefined || base === 0 || Number.isNaN(base) ? null : (value - base) / Math.abs(base) * 100;
+    if (chartTransform === 'change') {
+        return values.map((value, index) => index === 0 ? null : percent(value, values[index - 1]));
+    }
+    if (chartTransform === 'yoy') {
+        const byStart = new Map(obs.map((item, index) => [periodStartOf(item.period), values[index]]));
+        return obs.map((item, index) => {
+            const start = periodStartOf(item.period);
+            const year = Number(start.slice(0, 4));
+            return Number.isNaN(year) ? null : percent(values[index], byStart.get(String(year - 1).padStart(4, '0') + start.slice(4)));
+        });
+    }
+    return values;
+}
+
+/**
+ * Tell whether the values can be shown on a logarithmic scale
+ * @returns {boolean} - True for positive levels
+ */
+function chartLogUsable() {
+    return chartTransform === 'level';
+}
+
 async function renderSeriesChart() {
     const series = state.series;
     const obs = sortedObs(series);
     const chart = byId('series-chart');
+    updateChartControls();
     if (!obs.length) {
         chart.innerHTML = placeholderMessage('Nothing to plot');
         return;
@@ -205,15 +280,17 @@ async function renderSeriesChart() {
     }
     if (state.series !== series) return;
     const theme = plotlyTheme();
+    const log = chartLog && chartLogUsable();
+    const percent = chartTransform !== 'level';
     chart.innerHTML = '';
     Plotly.newPlot(chart, [{
         x: obs.map(item => periodStartOf(item.period)),
-        y: obs.map(item => Number(item.value)),
+        y: chartValuesOf(obs),
         text: obs.map(item => formatPeriod(item.period)),
-        type: 'scatter',
+        type: percent ? 'bar' : 'scatter',
         mode: obs.length > 60 ? 'lines' : 'lines+markers',
-        hovertemplate: '%{text}: %{y}<extra></extra>',
-        fill: 'tozeroy',
+        hovertemplate: percent ? '%{text}: %{y:.2f}%<extra></extra>' : '%{text}: %{y}<extra></extra>',
+        fill: percent || log ? 'none' : 'tozeroy',
         fillcolor: 'rgba(0, 68, 149, 0.08)'
     }, {
         x: [],
@@ -227,9 +304,39 @@ async function renderSeriesChart() {
         margin: { t: 10, r: 10, b: 30, l: 50 },
         showlegend: false,
         xaxis: { ...theme.layout.xaxis, type: 'date' },
-        yaxis: { ...theme.layout.yaxis, rangemode: 'normal' }
+        yaxis: { ...theme.layout.yaxis, rangemode: 'normal', type: log ? 'log' : 'linear', ticksuffix: percent ? '%' : '' }
     }, theme.config);
     applyRange();
+}
+
+function updateChartControls() {
+    byId('chart-transform').value = chartTransform;
+    const logInput = byId('chart-log');
+    logInput.checked = chartLog && chartLogUsable();
+    logInput.disabled = !chartLogUsable();
+}
+
+/**
+ * Plot the levels of the series, their change from the previous observation or from the same period a year before
+ * @param {string} transform - 'level', 'change' or 'yoy'
+ */
+function setChartTransform(transform) {
+    chartTransform = transform;
+    if (state.series && state.series.obs) renderSeriesChart();
+}
+
+function setChartLog(log) {
+    chartLog = log;
+    if (state.series && state.series.obs) renderSeriesChart();
+}
+
+function downloadSeriesChart() {
+    const chart = byId('series-chart');
+    if (typeof Plotly === 'undefined' || !chart.classList.contains('js-plotly-plot') || !state.series) return;
+    Plotly.downloadImage(chart, {
+        format: 'png', width: 1200, height: 600,
+        filename: `${state.dataset.source}_${flowIdOf(state.dataset.flow)}_${state.series.key}`
+    });
 }
 
 /**
@@ -241,11 +348,12 @@ function highlightObs(index) {
     const obs = state.series ? sortedObs(state.series) : [];
     if (typeof Plotly === 'undefined' || !chart.classList.contains('js-plotly-plot')) return;
     const item = obs[index];
+    const value = item ? chartValuesOf(obs)[index] : null;
     Plotly.restyle(chart, {
-        x: [item ? [periodStartOf(item.period)] : []],
-        y: [item ? [Number(item.value)] : []]
+        x: [item && value !== null ? [periodStartOf(item.period)] : []],
+        y: [item && value !== null ? [value] : []]
     }, [1]);
-    if (item) {
+    if (item && value !== null) {
         Plotly.Fx.hover(chart, [{ curveNumber: 0, pointNumber: index }]);
     } else {
         Plotly.Fx.unhover(chart);
@@ -276,7 +384,16 @@ function applyRange() {
     const end = new Date(periodStartOf(obs[obs.length - 1].period));
     const start = new Date(end);
     start.setFullYear(start.getFullYear() - rangeYears);
-    const visible = obs.filter(item => new Date(periodStartOf(item.period)) >= start).map(item => Number(item.value));
+    const log = chartLog && chartLogUsable();
+    const values = chartValuesOf(obs);
+    const visible = obs
+        .map((item, index) => ({ item, value: values[index] }))
+        .filter(({ item, value }) => value !== null && (!log || value > 0) && new Date(periodStartOf(item.period)) >= start)
+        .map(({ value }) => log ? Math.log10(value) : value);
+    if (!visible.length) {
+        Plotly.relayout(chart, { 'xaxis.range': [start.toISOString(), end.toISOString()], 'yaxis.autorange': true });
+        return;
+    }
     const min = Math.min(...visible);
     const max = Math.max(...visible);
     const pad = (max - min) * 0.05 || Math.abs(max) * 0.05 || 1;

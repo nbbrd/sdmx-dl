@@ -18,19 +18,19 @@
         <a class="navbar-brand d-flex align-items-center gap-2" href="search.html" onclick="event.preventDefault(); goHome()">
             <i class="bi bi-bar-chart-line-fill"></i> SDMX-DL <span class="fw-light">Search</span>
         </a>
+        <div class="nav-search" id="nav-search"></div>
         <div class="d-flex align-items-center gap-2 gap-md-3 small">
-            <span class="d-none d-md-inline text-white-50" id="source-count"></span>
             <button class="btn btn-sm btn-outline-light" id="compare-nav-btn" type="button" onclick="showCompare()" title="Compare series">
                 <i class="bi bi-graph-up"></i> <span class="d-none d-sm-inline">Compare</span>
                 <span id="compare-badge" class="badge text-bg-warning ms-1">0</span>
             </button>
-            <a class="btn btn-sm btn-outline-light" href="index.html" title="Open the API Explorer"><i class="bi bi-tools"></i> <span class="d-none d-sm-inline">Explorer</span></a>
+            <button class="btn btn-sm btn-outline-light" id="help-btn" type="button" onclick="showHelp()" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><i class="bi bi-question-lg"></i></button>
             <button class="btn btn-sm btn-outline-light" id="theme-toggle-btn" type="button" onclick="toggleTheme()" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi bi-moon-stars"></i></button>
         </div>
     </div>
 </nav>
 
-<!-- Search hero: centered on the landing screen, then docked at the top -->
+<!-- Search hero: shown on the landing screen only, its search form moves to the top bar on the other screens -->
 <header class="hero pb-4 pt-4">
     <div class="container-xl">
         <div class="landing-only text-center mb-4">
@@ -38,7 +38,7 @@
             <h1 class="display-5 fw-light mt-2">Find any <strong>official statistic</strong></h1>
             <p class="text-white-50 mb-0" id="hero-subtitle">One search across all the configured sources</p>
         </div>
-        <div class="position-relative mx-auto omni-wrapper">
+        <div id="hero-search"><div class="position-relative mx-auto omni-wrapper" id="omni-wrapper">
             <form class="omni bg-body d-flex align-items-center gap-2" role="search" onsubmit="event.preventDefault(); runSearch()">
                 <i class="bi bi-search text-secondary" aria-hidden="true"></i>
                 <input id="q" class="form-control" type="search" autocomplete="off" aria-label="Search"
@@ -53,15 +53,15 @@
                 <button class="btn btn-primary rounded-pill px-3" type="submit" id="search-btn">Search</button>
             </form>
             <div id="suggest" class="suggest list-group shadow d-none" role="listbox"></div>
-        </div>
-        <div class="text-center mt-3 small">
+        </div></div>
+        <div class="landing-only hero-try"><div class="text-center pt-3 small">
             <span class="text-white-50">Try:</span>
             <a href="#" class="badge text-bg-light text-decoration-none mx-1" onclick="event.preventDefault(); quickSearch('inflation')">inflation</a>
             <a href="#" class="badge text-bg-light text-decoration-none mx-1" onclick="event.preventDefault(); quickSearch('unemployment')">unemployment</a>
             <a href="#" class="badge text-bg-light text-decoration-none mx-1" onclick="event.preventDefault(); quickSearch('exchange rates')">exchange rates</a>
             <a href="#" class="badge text-bg-light text-decoration-none mx-1" onclick="event.preventDefault(); quickSearch('ECB/EXR/M.USD.EUR.SP00.A')">ECB/EXR/M.USD.EUR.SP00.A <i class="bi bi-key"></i></a>
-            <span class="text-white-50 ms-3 kbd-hint d-none d-md-inline"><kbd>/</kbd> focus · <kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>Enter</kbd> open</span>
-        </div>
+            <span class="text-white-50 ms-3 kbd-hint d-none d-md-inline"><kbd>/</kbd> focus · <kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>Enter</kbd> open · <kbd>?</kbd> help</span>
+        </div></div>
         <div class="landing-only mt-4 mx-auto omni-wrapper">
             <div class="row g-3 text-start">
                 <div class="col-md-6">
@@ -117,7 +117,7 @@
             </aside>
             <div class="col-lg-9">
                 <div class="d-flex align-items-center mb-2">
-                    <div><span id="result-count" class="fw-semibold"></span> <span class="text-secondary small" id="result-time"></span></div>
+                    <div aria-live="polite" aria-atomic="true"><span id="result-count" class="fw-semibold"></span> <span class="text-secondary small" id="result-time"></span></div>
                     <div class="ms-auto d-flex align-items-center gap-2 small">
                         <label class="text-secondary" for="sort">Sort</label>
                         <select id="sort" class="form-select form-select-sm w-auto" onchange="onSortChange()">
@@ -186,11 +186,14 @@
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <span class="small text-secondary"><i class="bi bi-key"></i> Key</span>
                             <div id="keybar" class="d-flex flex-wrap align-items-center gap-1"></div>
-                            <button class="btn btn-sm btn-outline-secondary ms-auto" type="button" onclick="copyDatasetKey()"><i class="bi bi-clipboard"></i> Copy</button>
+                            <div class="btn-group btn-group-sm ms-auto">
+                                <button class="btn btn-outline-secondary" type="button" onclick="copyDatasetKey()" title="Copy the reference SOURCE/FLOW/KEY"><i class="bi bi-clipboard"></i> Copy</button>
+                                <button class="btn btn-outline-secondary" id="dataset-link-btn" type="button" onclick="copyLink()" title="Copy a link to this selection"><i class="bi bi-link-45deg"></i> Link</button>
+                            </div>
                         </div>
                         <div class="d-flex align-items-center gap-3 mt-3">
                             <div class="progress flex-grow-1" style="height:.5rem"><div id="match-bar" class="progress-bar" style="width:100%"></div></div>
-                            <div class="small"><strong id="match-count">0</strong> <span class="text-secondary">of <span id="total-count">…</span> series match</span></div>
+                            <div class="small" aria-live="polite" aria-atomic="true"><strong id="match-count">0</strong> <span class="text-secondary">of <span id="total-count">…</span> series match</span></div>
                         </div>
                         <div class="small text-secondary mt-1" id="availability-note">Each selection narrows the list — pick codes on the left, or click a part of the key.</div>
                     </div>
@@ -228,7 +231,11 @@
     <section id="view-compare" class="view">
         <div class="d-flex align-items-center mb-3">
             <h5 class="mb-0"><i class="bi bi-graph-up"></i> Compare series</h5>
-            <button class="btn btn-sm btn-outline-secondary ms-auto me-2" type="button" onclick="clearCompare()">Clear all</button>
+            <div class="form-check form-switch ms-auto me-3 small mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" id="compare-rebase" onchange="setCompareRebase(this.checked)">
+                <label class="form-check-label" for="compare-rebase" title="Divide each series by its value at the first common period, so that series with different units can be compared">Rebase to 100</label>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary me-2" type="button" onclick="clearCompare()">Clear all</button>
             <button class="btn btn-sm btn-primary" type="button" onclick="leaveCompare()"><i class="bi bi-arrow-left"></i> Back</button>
         </div>
         <div class="card mb-3"><div class="card-body"><div id="compare-chart" class="chart chart-lg"></div></div></div>
@@ -245,23 +252,36 @@
             <h5 class="mb-1" id="series-title"></h5>
             <code id="series-key" class="small"></code>
         </div>
-        <div class="btn-group">
-            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="stepSeries(-1)" title="Previous series"><i class="bi bi-arrow-up"></i></button>
-            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="stepSeries(1)" title="Next series"><i class="bi bi-arrow-down"></i></button>
+        <div class="d-flex align-items-center gap-1 flex-none">
+            <span class="small text-secondary text-nowrap me-1" id="series-position" aria-live="polite"></span>
+            <div class="btn-group">
+                <button class="btn btn-sm btn-outline-secondary" id="prev-series-btn" type="button" onclick="stepSeries(-1)" title="Previous series (↑)" aria-label="Previous series"><i class="bi bi-arrow-up"></i></button>
+                <button class="btn btn-sm btn-outline-secondary" id="next-series-btn" type="button" onclick="stepSeries(1)" title="Next series (↓)" aria-label="Next series"><i class="bi bi-arrow-down"></i></button>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="copyLink()" title="Copy a link to this series" aria-label="Copy link"><i class="bi bi-link-45deg"></i></button>
+            <button class="btn btn-sm btn-outline-secondary d-none d-md-inline-block" id="expand-drawer-btn" type="button" onclick="toggleDrawerExpanded()" title="Full screen (F)" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-angle-expand"></i></button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="closeSeries()" title="Close (Esc)" aria-label="Close"><i class="bi bi-x-lg"></i></button>
         </div>
-        <button class="btn btn-sm btn-outline-secondary" type="button" onclick="closeSeries()" title="Close" aria-label="Close"><i class="bi bi-x-lg"></i></button>
     </div>
     <div class="p-3" id="series-body">
         <div class="row g-2 mb-3" id="series-kpis"></div>
         <div class="card mb-3">
             <div class="card-body">
-                <div class="d-flex align-items-center mb-2">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     <div class="btn-group btn-group-sm" id="range">
                         <button class="btn btn-outline-primary" type="button" data-years="1">1Y</button>
                         <button class="btn btn-outline-primary" type="button" data-years="3">3Y</button>
                         <button class="btn btn-outline-primary" type="button" data-years="10">10Y</button>
                         <button class="btn btn-outline-primary active" type="button" data-years="0">Max</button>
                     </div>
+                    <select class="form-select form-select-sm w-auto ms-auto" id="chart-transform" onchange="setChartTransform(this.value)" aria-label="Values">
+                        <option value="level">Level</option>
+                        <option value="change">% change</option>
+                        <option value="yoy">% year-on-year</option>
+                    </select>
+                    <input type="checkbox" class="btn-check" id="chart-log" autocomplete="off" onchange="setChartLog(this.checked)">
+                    <label class="btn btn-sm btn-outline-secondary" for="chart-log" title="Logarithmic scale">Log</label>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" onclick="downloadSeriesChart()" title="Download the chart as PNG" aria-label="Download the chart as PNG"><i class="bi bi-image"></i></button>
                 </div>
                 <div id="series-chart" class="chart"></div>
             </div>
@@ -307,6 +327,28 @@
     </div>
 </aside>
 
+<div class="modal fade" id="help-modal" tabindex="-1" aria-labelledby="help-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="help-title"><i class="bi bi-keyboard"></i> Keyboard shortcuts</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row mb-0 small shortcut-list">
+                    <dt class="col-4"><kbd>/</kbd></dt><dd class="col-8">Focus the search box</dd>
+                    <dt class="col-4"><kbd>↑</kbd> <kbd>↓</kbd></dt><dd class="col-8">Move in the suggestions, or to the previous/next series in the drawer</dd>
+                    <dt class="col-4"><kbd>Enter</kbd></dt><dd class="col-8">Search, or open the focused result or series</dd>
+                    <dt class="col-4"><kbd>Tab</kbd></dt><dd class="col-8">Move between results and series</dd>
+                    <dt class="col-4"><kbd>F</kbd></dt><dd class="col-8">Toggle full screen in the series drawer</dd>
+                    <dt class="col-4"><kbd>Esc</kbd></dt><dd class="col-8">Close the series drawer or this help</dd>
+                    <dt class="col-4"><kbd>?</kbd></dt><dd class="col-8">Show this help</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3" id="toast-container"></div>
 
 <script src="/_static/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
@@ -314,7 +356,9 @@
 <script src="js/search/state.js"></script>
 <script src="js/search/landing.js"></script>
 <script src="js/search/results.js"></script>
+<script src="js/search/progress.js"></script>
 <script src="js/search/dataset.js"></script>
+<script src="js/search/dimensions.js"></script>
 <script src="js/search/series.js"></script>
 <script src="js/search/compare.js"></script>
 <script src="js/search/init.js"></script>
