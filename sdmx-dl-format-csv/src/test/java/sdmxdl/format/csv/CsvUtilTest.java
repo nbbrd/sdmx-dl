@@ -2,6 +2,7 @@ package sdmxdl.format.csv;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,5 +22,16 @@ public class CsvUtilTest {
         assertThat(formatter.format(data)).isEqualTo("1=true,7=false");
 
         assertThat(formatter.format(Collections.emptyMap())).isEqualTo("");
+    }
+
+    @Test
+    public void testFieldLongerThanDefaultLimit() {
+        String longValue = String.join("", Collections.nCopies(10_000, "x"));
+
+        assertThat(CsvUtil.DEFAULT_LIST_FORMATTER.format(Arrays.asList("a", longValue)))
+                .isEqualTo("a," + longValue);
+
+        assertThat(CsvUtil.DEFAULT_MAP_FORMATTER.format(Collections.singletonMap("k", longValue)))
+                .isEqualTo("k=" + longValue);
     }
 }

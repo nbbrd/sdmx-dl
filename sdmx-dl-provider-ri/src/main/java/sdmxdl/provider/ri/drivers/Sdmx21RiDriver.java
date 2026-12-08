@@ -18,7 +18,10 @@ package sdmxdl.provider.ri.drivers;
 
 import static sdmxdl.Confidentiality.PUBLIC;
 import static sdmxdl.provider.web.DriverProperties.DETAIL_SUPPORTED_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.OBS_COUNT_SUPPORTED_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.TIME_RANGE_SUPPORTED_PROPERTY;
 import static sdmxdl.provider.web.DriverProperties.TRAILING_SLASH_PROPERTY;
+import static sdmxdl.provider.web.DriverProperties.USER_AGENT_PROPERTY;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -231,7 +234,7 @@ public final class Sdmx21RiDriver implements Driver {
                     .driver(RI_SDMX_21)
                     .confidentiality(PUBLIC)
                     .iconOf("sdmx-dl:icon/MTPS_SV")
-                    .endpointOf("https://disseminatesimel.mtps.gob.sv/rest")
+                    .endpointOf("https://design.mtps.gob.sv/rest")
                     .propertyOf(DETAIL_SUPPORTED_PROPERTY, true)
                     .websiteOf("https://datasimel.mtps.gob.sv/")
                     .monitorOf("upptime:/nbbrd/sdmx-upptime/SIMEL")
@@ -261,7 +264,7 @@ public final class Sdmx21RiDriver implements Driver {
                     .propertyOf(DETAIL_SUPPORTED_PROPERTY, true)
                     .websiteOf("https://stat.gov.ua/en")
                     .monitorOf("upptime:/nbbrd/sdmx-upptime/SSSU")
-                    .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/SSSU")
+                    .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/sssu")
                     .build())
             .source(WebSource.builder()
                     .id("STATCAN_CCEI")
@@ -356,6 +359,8 @@ public final class Sdmx21RiDriver implements Driver {
                     .iconOf("sdmx-dl:icon/UKDS")
                     .endpointOf("https://open.data.dataexplorer.ukdataservice.ac.uk/rest")
                     .propertyOf(DETAIL_SUPPORTED_PROPERTY, true)
+                    // As of December 2026, the server returns HTTP 403 unless the user agent starts with "curl/"
+                    .propertyOf(USER_AGENT_PROPERTY, "curl/8.0")
                     .websiteOf("https://dataexplorer.ukdataservice.ac.uk/")
                     .monitorOf("upptime:/nbbrd/sdmx-upptime/UKDS")
                     .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/ukds")
@@ -366,7 +371,7 @@ public final class Sdmx21RiDriver implements Driver {
                     .driver(RI_SDMX_21)
                     .confidentiality(PUBLIC)
                     .iconOf("sdmx-dl:icon/UN")
-                    .endpointOf("https://data.un.org/WS/rest")
+                    .endpointOf("https://data.un.org/legacy/ws/rest")
                     .propertyOf(DETAIL_SUPPORTED_PROPERTY, true)
                     .websiteOf("https://data.un.org/SdmxBrowser/start")
                     .monitorOf("upptime:/nbbrd/sdmx-upptime/UNDATA")
@@ -395,6 +400,9 @@ public final class Sdmx21RiDriver implements Driver {
                     .endpointOf("https://api.worldbank.org/v2/sdmx/rest")
                     .propertyOf(DETAIL_SUPPORTED_PROPERTY, true)
                     .propertyOf(TRAILING_SLASH_PROPERTY, true)
+                    // lastNObservations returns the oldest obs; day/month periods are ignored or rejected (500)
+                    .propertyOf(TIME_RANGE_SUPPORTED_PROPERTY, false)
+                    .propertyOf(OBS_COUNT_SUPPORTED_PROPERTY, false)
                     .websiteOf("https://data.worldbank.org")
                     .monitorOf("upptime:/nbbrd/sdmx-upptime/WB")
                     .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/wb")
@@ -407,7 +415,10 @@ public final class Sdmx21RiDriver implements Driver {
                     .confidentiality(PUBLIC)
                     .iconOf("sdmx-dl:icon/WB")
                     .endpointOf("https://wits.worldbank.org/API/V1/SDMX/V21/rest")
+                    .propertyOf(DETAIL_SUPPORTED_PROPERTY, true)
                     .propertyOf(TRAILING_SLASH_PROPERTY, true)
+                    // day/month periods are rejected (400 "Invalid Year")
+                    .propertyOf(TIME_RANGE_SUPPORTED_PROPERTY, false)
                     .websiteOf("https://wits.worldbank.org")
                     .monitorOf("upptime:/nbbrd/sdmx-upptime/WITS")
                     .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/wits")
@@ -421,7 +432,11 @@ public final class Sdmx21RiDriver implements Driver {
         @Override
         public @NonNull List<BaseProperty> getRestClientProperties() {
             return PropertiesSupport.merge(
-                    httpFactory.getHttpClientProperties(), DETAIL_SUPPORTED_PROPERTY, TRAILING_SLASH_PROPERTY);
+                    httpFactory.getHttpClientProperties(),
+                    DETAIL_SUPPORTED_PROPERTY,
+                    TRAILING_SLASH_PROPERTY,
+                    TIME_RANGE_SUPPORTED_PROPERTY,
+                    OBS_COUNT_SUPPORTED_PROPERTY);
         }
 
         @Override
@@ -450,18 +465,19 @@ public final class Sdmx21RiDriver implements Driver {
         }
 
         private static Set<Feature> getSupportedFeatures(WebSource s) {
+            Set<Feature> result = EnumSet.of(Feature.DATA_QUERY_ALL_KEYWORD);
+            if (DETAIL_SUPPORTED_PROPERTY.get(s.getProperties())) {
+                result.add(Feature.DATA_QUERY_DETAIL);
+            }
             // Time-range and observation-count filtering are standard SDMX-REST 2.1 data query
-            // parameters
-            return DETAIL_SUPPORTED_PROPERTY.get(s.getProperties())
-                    ? EnumSet.of(
-                            Feature.DATA_QUERY_ALL_KEYWORD,
-                            Feature.DATA_QUERY_DETAIL,
-                            Feature.DATA_QUERY_TIME_RANGE,
-                            Feature.DATA_QUERY_OBS_COUNT)
-                    : EnumSet.of(
-                            Feature.DATA_QUERY_ALL_KEYWORD,
-                            Feature.DATA_QUERY_TIME_RANGE,
-                            Feature.DATA_QUERY_OBS_COUNT);
+            // parameters, but some sources implement them incorrectly
+            if (TIME_RANGE_SUPPORTED_PROPERTY.get(s.getProperties())) {
+                result.add(Feature.DATA_QUERY_TIME_RANGE);
+            }
+            if (OBS_COUNT_SUPPORTED_PROPERTY.get(s.getProperties())) {
+                result.add(Feature.DATA_QUERY_OBS_COUNT);
+            }
+            return result;
         }
     }
 }

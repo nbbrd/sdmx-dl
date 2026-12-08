@@ -1,5 +1,12 @@
 package sdmxdl.format.csv;
 
+import static sdmxdl.DataSet.toDataSet;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import lombok.NonNull;
 import nbbrd.design.MightBePromoted;
 import nbbrd.io.picocsv.Picocsv;
@@ -9,26 +16,18 @@ import sdmxdl.*;
 import sdmxdl.format.ObsParser;
 import sdmxdl.format.time.ObservationalTimePeriod;
 
-import java.io.IOException;
-import java.util.*;
-import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
-
-import static sdmxdl.DataSet.toDataSet;
-
 @lombok.Builder(toBuilder = true)
 public final class SdmxPicocsvParser {
 
-    @lombok.NonNull
-    private final Supplier<ObsParser> factory;
+    @lombok.NonNull private final Supplier<ObsParser> factory;
 
-    @lombok.NonNull
-    @lombok.Builder.Default
+    @lombok.NonNull @lombok.Builder.Default
     private final Locale locale = Locale.ROOT;
 
     public Picocsv.@NonNull Parser<DataSet> getParser(Structure dsd) {
-        return Picocsv.Parser.builder(reader -> parseCsv(dsd, reader)).build();
+        return Picocsv.Parser.builder(reader -> parseCsv(dsd, reader))
+                .options(CsvUtil.READER_OPTIONS)
+                .build();
     }
 
     private DataSet parseCsv(Structure dsd, Csv.Reader reader) throws IOException {
@@ -53,7 +52,8 @@ public final class SdmxPicocsvParser {
 
         int seriesKeyIndex = header.subList(minHeaderSize, header.size()).indexOf(SdmxCsvFields.SERIESKEY);
         if (seriesKeyIndex != -1) {
-            Map<String, Attribute> attributes = dsd.getAttributes().stream().collect(Collectors.toMap(Attribute::getId, Function.identity()));
+            Map<String, Attribute> attributes =
+                    dsd.getAttributes().stream().collect(Collectors.toMap(Attribute::getId, Function.identity()));
             for (int i = minHeaderSize; i < seriesKeyIndex; i++) {
                 String attributeId = header.get(i);
                 if (!attributes.containsKey(attributeId)) {
@@ -94,7 +94,8 @@ public final class SdmxPicocsvParser {
             }
             obsParser.value(reader.toString());
 
-            Series.Builder series = data.computeIfAbsent(keyBuilder.build(), z -> Series.builder().key(z));
+            Series.Builder series = data.computeIfAbsent(
+                    keyBuilder.build(), z -> Series.builder().key(z));
             ObservationalTimePeriod observationalTimePeriod = obsParser.parsePeriod();
             TimeInterval nullablePeriod = observationalTimePeriod != null
                     ? TimeInterval.of(observationalTimePeriod.toStartTime(null), observationalTimePeriod.getDuration())
@@ -106,18 +107,11 @@ public final class SdmxPicocsvParser {
             if (nullableValue == null) {
                 continue;
             }
-            series.obs(obs
-                    .clearMeta()
-                    .period(nullablePeriod)
-                    .value(nullableValue)
-                    .build()
-            );
+            series.obs(
+                    obs.clearMeta().period(nullablePeriod).value(nullableValue).build());
         }
 
-        return data.values()
-                .stream()
-                .map(Series.Builder::build)
-                .collect(toDataSet(flowRef, Query.ALL));
+        return data.values().stream().map(Series.Builder::build).collect(toDataSet(flowRef, Query.ALL));
     }
 
     private List<String> readHeader(Csv.Reader reader) throws IOException {

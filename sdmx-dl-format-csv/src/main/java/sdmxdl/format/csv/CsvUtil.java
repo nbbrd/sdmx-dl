@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Iterator;
 import java.util.Map;
 import nbbrd.design.MightBePromoted;
+import nbbrd.io.function.IOFunction;
 import nbbrd.io.picocsv.Picocsv;
 import nbbrd.io.text.Formatter;
 import nbbrd.picocsv.Csv;
@@ -11,29 +12,56 @@ import nbbrd.picocsv.Csv;
 @lombok.experimental.UtilityClass
 public class CsvUtil {
 
+    /**
+     * Max number of chars per field, much larger than the picocsv default (4096) to support long values such as HTML
+     * descriptions. Note that picocsv allocates a buffer of this size for each reader and writer.
+     */
+    public static final int MAX_CHARS_PER_FIELD = 1024 * 1024;
+
+    public static final Csv.WriterOptions WRITER_OPTIONS = Csv.WriterOptions.DEFAULT.toBuilder()
+            .maxCharsPerField(MAX_CHARS_PER_FIELD)
+            .build();
+
+    public static final Csv.ReaderOptions READER_OPTIONS = Csv.ReaderOptions.DEFAULT.toBuilder()
+            .maxCharsPerField(MAX_CHARS_PER_FIELD)
+            .build();
+
     public static final Formatter<Iterable<String>> DEFAULT_LIST_FORMATTER = fromIterable(Formatter.onString(), ',');
 
     public static final Formatter<Map<String, String>> DEFAULT_MAP_FORMATTER =
             CsvUtil.fromMap(Formatter.onString(), Formatter.onString(), ',', '=');
 
     public static <T> Formatter<Iterable<T>> fromIterable(Formatter<T> itemFormatter, char delimiter) {
-        return elementsFormatter(itemFormatter)
+        Picocsv.Formatter<Iterator<T>> formatter = elementsFormatter(itemFormatter)
                 .format(Csv.Format.RFC4180.toBuilder().delimiter(delimiter).build())
-                .build()
-                .compose(Iterable<T>::iterator)
-                .asFormatter();
+                .build();
+        return withLargeFieldsFallback(formatter, Iterable<T>::iterator);
     }
 
     public static <K, V> Formatter<Map<K, V>> fromMap(
             Formatter<K> keyFormatter, Formatter<V> valueFormatter, char listDelimiter, char entryDelimiter) {
-        return mapEntriesFormatter(keyFormatter, valueFormatter)
+        Picocsv.Formatter<Iterator<Map.Entry<K, V>>> formatter = mapEntriesFormatter(keyFormatter, valueFormatter)
                 .format(Csv.Format.RFC4180.toBuilder()
                         .delimiter(entryDelimiter)
                         .separator(String.valueOf(listDelimiter))
                         .build())
+                .build();
+        return withLargeFieldsFallback(formatter, map -> map.entrySet().iterator());
+    }
+
+    // These formatters are called once per value, so the large (and eagerly allocated) buffer is only used on overflow
+    private static <T, I> Formatter<T> withLargeFieldsFallback(
+            Picocsv.Formatter<I> formatter, IOFunction<T, ? extends I> toIterator) {
+        Formatter<T> small = formatter.compose(toIterator).asFormatter();
+        Formatter<T> large = formatter.toBuilder()
+                .options(WRITER_OPTIONS)
                 .build()
-                .asFormatter()
-                .compose(map -> map.entrySet().iterator());
+                .compose(toIterator)
+                .asFormatter();
+        return value -> {
+            CharSequence result = small.format(value);
+            return result != null ? result : large.format(value);
+        };
     }
 
     @MightBePromoted

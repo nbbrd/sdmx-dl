@@ -26,6 +26,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![API] Add bundled and custom source icons [#1407](https://github.com/nbbrd/sdmx-dl/issues/1407)
 - ![API] Add unified export API [#1415](https://github.com/nbbrd/sdmx-dl/issues/1415)
 - ![PROVIDER] Add cache data of web sources [#1421](https://github.com/nbbrd/sdmx-dl/issues/1421)
+- ![PROVIDER] Add `sdmxdl.driver.timeRangeSupported` and `sdmxdl.driver.obsCountSupported` properties to RI_SDMX21
 
 ### Changed
 
@@ -50,6 +51,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![PROVIDER] Fix all-wildcard keys of two-dimension flows in rest queries [#1418](https://github.com/nbbrd/sdmx-dl/issues/1418)
 - ![PROVIDER] Fix BBK driver to filter periods and observation counts on the server [#1419](https://github.com/nbbrd/sdmx-dl/issues/1419)
 - ![PROVIDER] Fix ESTAT driver rejecting keys with trailing wildcards [#1420](https://github.com/nbbrd/sdmx-dl/issues/1420)
+- ![PROVIDER] Fix RI_SDMX21 sources issues found during re-evaluation: SIMEL and UNDATA endpoints, UKDS user agent, WB and WITS time range and observation count
+- ![CLI] ![FORMAT] Fix `Field overflow` error on long CSV fields such as HTML descriptions
 
 ## [3.2.0] - 2026-08-14
 

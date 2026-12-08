@@ -9,6 +9,7 @@ import nbbrd.console.picocli.csv.CsvOutput;
 import nbbrd.io.function.IOConsumer;
 import nbbrd.io.text.Formatter;
 import nbbrd.picocsv.Csv;
+import sdmxdl.format.csv.CsvUtil;
 
 @lombok.Value
 @lombok.Builder
@@ -65,7 +66,8 @@ public class CsvTable<T> {
 
     public static void write(CsvOutput csv, IOConsumer<Csv.Writer> head, IOConsumer<Csv.Writer> body)
             throws IOException {
-        try (Csv.Writer w = csv.newCsvWriter()) {
+        try (Csv.Writer w = Csv.Writer.of(
+                csv.toFormat(), CsvUtil.WRITER_OPTIONS, csv.newCharWriter(), Csv.DEFAULT_CHAR_BUFFER_SIZE)) {
             if (!csv.isAppending()) head.acceptWithIO(w);
             body.acceptWithIO(w);
         }

@@ -94,6 +94,22 @@ public class DriverProperties {
             BooleanProperty.of(DRIVER_PROPERTY_PREFIX + ".trailingSlash", false);
 
     /**
+     * Defines if time range query (startPeriod/endPeriod) is supported. Default value is true.
+     * If false, the time range is applied on the client side.
+     */
+    @PropertyDefinition
+    public static final BooleanProperty TIME_RANGE_SUPPORTED_PROPERTY =
+            BooleanProperty.of(DRIVER_PROPERTY_PREFIX + ".timeRangeSupported", true);
+
+    /**
+     * Defines if observation count query (firstNObservations/lastNObservations) is supported. Default value is true.
+     * If false, the observation count is applied on the client side.
+     */
+    @PropertyDefinition
+    public static final BooleanProperty OBS_COUNT_SUPPORTED_PROPERTY =
+            BooleanProperty.of(DRIVER_PROPERTY_PREFIX + ".obsCountSupported", true);
+
+    /**
      * Defines which authentication scheme should be used. Default value is blank for no authentication.
      */
     @PropertyDefinition

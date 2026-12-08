@@ -18,6 +18,7 @@ package sdmxdl.provider.ri.drivers;
 
 import static nbbrd.io.text.BaseProperty.keysOf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static sdmxdl.Feature.*;
 import static sdmxdl.provider.ri.http.CachingDecoration.HTTP_CACHING_PROPERTY;
 import static sdmxdl.provider.ri.http.CookieDecoration.COOKIE_PROPERTY;
 import static sdmxdl.provider.ri.http.DumpingDecoration.DUMP_FOLDER_PROPERTY;
@@ -26,13 +27,18 @@ import static sdmxdl.provider.ri.http.RetryDecoration.MAX_RETRIES_PROPERTY;
 import static sdmxdl.provider.web.DriverProperties.*;
 
 import java.io.IOException;
+import java.util.Set;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
+import sdmxdl.Connection;
 import sdmxdl.DataRequest;
+import sdmxdl.Feature;
+import sdmxdl.Languages;
 import sdmxdl.provider.caching.MemCachingSupport;
 import sdmxdl.provider.ri.networking.RiNetworking;
+import sdmxdl.web.WebSource;
 import sdmxdl.web.spi.WebContext;
 import tests.sdmxdl.web.spi.DriverAssert;
 
@@ -59,11 +65,41 @@ public class Sdmx21RiDriverTest {
                         DUMP_FOLDER_PROPERTY,
                         DETAIL_SUPPORTED_PROPERTY,
                         TRAILING_SLASH_PROPERTY,
+                        TIME_RANGE_SUPPORTED_PROPERTY,
+                        OBS_COUNT_SUPPORTED_PROPERTY,
                         CACHE_META_TTL_PROPERTY,
                         CACHE_DATA_TTL_PROPERTY,
                         RATE_LIMITING_PROPERTY,
                         HTTP_CACHING_PROPERTY,
                         COOKIE_PROPERTY));
+    }
+
+    @Test
+    public void testSupportedFeatures() throws IOException {
+        Sdmx21RiDriver driver = new Sdmx21RiDriver();
+        WebSource base = WebSource.builder()
+                .id("x")
+                .driver(driver.getDriverId())
+                .endpointOf("http://localhost")
+                .build();
+
+        assertThat(supportedFeaturesOf(driver, base))
+                .containsExactlyInAnyOrder(DATA_QUERY_ALL_KEYWORD, DATA_QUERY_TIME_RANGE, DATA_QUERY_OBS_COUNT);
+
+        assertThat(supportedFeaturesOf(
+                        driver,
+                        base.toBuilder()
+                                .propertyOf(DETAIL_SUPPORTED_PROPERTY, true)
+                                .propertyOf(TIME_RANGE_SUPPORTED_PROPERTY, false)
+                                .propertyOf(OBS_COUNT_SUPPORTED_PROPERTY, false)
+                                .build()))
+                .containsExactlyInAnyOrder(DATA_QUERY_ALL_KEYWORD, DATA_QUERY_DETAIL);
+    }
+
+    private Set<Feature> supportedFeaturesOf(Sdmx21RiDriver driver, WebSource source) throws IOException {
+        try (Connection connection = driver.connect(source, Languages.ANY, context)) {
+            return connection.getSupportedFeatures();
+        }
     }
 
     @ParameterizedTest
