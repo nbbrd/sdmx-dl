@@ -39,7 +39,8 @@ None specific to TAXUD.
 
 ### Recommended actions
 
-- [ ] Raise `minFlowCount` 6 → 8 (`EstatDialectDriverTest.csv:10`).
+- [x] Raise `minFlowCount` 6 → 8 (`EstatDialectDriverTest.csv:10`).
+      Done (uncommitted).
 - [ ] Add the `EC_DG_TAXUD` monitor to `nbbrd/sdmx-upptime`, or drop `monitorOf` from the declaration.
 
 ### Open questions

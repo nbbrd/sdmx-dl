@@ -53,6 +53,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![PROVIDER] Fix ESTAT driver rejecting keys with trailing wildcards [#1420](https://github.com/nbbrd/sdmx-dl/issues/1420)
 - ![PROVIDER] Fix RI_SDMX21 sources issues found during re-evaluation: SIMEL and UNDATA endpoints, UKDS user agent, WB and WITS time range and observation count
 - ![CLI] ![FORMAT] Fix `Field overflow` error on long CSV fields such as HTML descriptions
+- ![PROVIDER] Fix ESTAT sources issues found during re-evaluation: undeclared gzip responses, server-side observation count, removal of the defunct EC_DG_COMP source
 
 ## [3.2.0] - 2026-08-14
 

@@ -43,8 +43,10 @@ None specific to COMEXT. See `ESTAT.md` for the shared driver findings (out-of-r
 
 ### Recommended actions
 
-- [ ] Raise `minFlowCount` 9 → 11 (`EstatDialectDriverTest.csv:6`).
-- [ ] The feature declarations in `ESTAT.md` also apply here, since the driver is shared.
+- [x] Raise `minFlowCount` 9 → 11 (`EstatDialectDriverTest.csv:6`).
+      Done (uncommitted).
+- [x] The feature declarations in `ESTAT.md` also apply here, since the driver is shared.
+      Done (uncommitted) for `OBS_COUNT`; `TIME_RANGE` kept client-side.
 
 ### Open questions
 

@@ -1,9 +1,11 @@
 package sdmxdl.provider.dialects.drivers;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static nbbrd.io.text.BaseProperty.keysOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static sdmxdl.provider.dialects.drivers.EstatDialectDriver.AsyncDecoration.ASYNC_MAX_RETRIES_PROPERTY;
 import static sdmxdl.provider.dialects.drivers.EstatDialectDriver.AsyncDecoration.ASYNC_SLEEP_TIME_PROPERTY;
+import static sdmxdl.provider.dialects.drivers.EstatDialectDriver.AsyncDecoration.decompressUndeclaredGzip;
 import static sdmxdl.provider.ri.http.CachingDecoration.HTTP_CACHING_PROPERTY;
 import static sdmxdl.provider.ri.http.CookieDecoration.COOKIE_PROPERTY;
 import static sdmxdl.provider.ri.http.DumpingDecoration.DUMP_FOLDER_PROPERTY;
@@ -11,12 +13,21 @@ import static sdmxdl.provider.ri.http.RateLimitingDecoration.RATE_LIMITING_PROPE
 import static sdmxdl.provider.ri.http.RetryDecoration.MAX_RETRIES_PROPERTY;
 import static sdmxdl.provider.web.DriverProperties.*;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.zip.GZIPOutputStream;
+import lombok.NonNull;
+import nbbrd.io.http.HttpHeaders;
+import nbbrd.io.http.HttpResponse;
+import nbbrd.io.net.MediaType;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 import sdmxdl.DataRequest;
+import sdmxdl.format.xml.XmlMediaTypes;
 import sdmxdl.provider.caching.MemCachingSupport;
 import sdmxdl.provider.ri.networking.RiNetworking;
 import sdmxdl.web.spi.WebContext;
@@ -47,6 +58,64 @@ public class EstatDialectDriverTest {
                         RATE_LIMITING_PROPERTY,
                         ASYNC_MAX_RETRIES_PROPERTY,
                         ASYNC_SLEEP_TIME_PROPERTY));
+    }
+
+    @Test
+    public void testDecompressUndeclaredGzip() throws IOException {
+        byte[] xml = "<?xml version=\"1.0\"?><root/>".getBytes(UTF_8);
+        ByteArrayOutputStream gzip = new ByteArrayOutputStream();
+        try (GZIPOutputStream out = new GZIPOutputStream(gzip)) {
+            out.write(xml);
+        }
+
+        assertThat(readBody(decompressUndeclaredGzip(responseOf(gzip.toByteArray()))))
+                .isEqualTo(xml);
+        assertThat(readBody(decompressUndeclaredGzip(responseOf(xml)))).isEqualTo(xml);
+        assertThat(readBody(decompressUndeclaredGzip(responseOf(new byte[0])))).isEmpty();
+    }
+
+    private static byte[] readBody(HttpResponse response) throws IOException {
+        try (InputStream body = response.getBody()) {
+            ByteArrayOutputStream result = new ByteArrayOutputStream();
+            byte[] buffer = new byte[1024];
+            int n;
+            while ((n = body.read(buffer)) != -1) {
+                result.write(buffer, 0, n);
+            }
+            return result.toByteArray();
+        }
+    }
+
+    private static HttpResponse responseOf(byte[] body) {
+        return new HttpResponse() {
+            @Override
+            public @NonNull MediaType getContentType() {
+                return XmlMediaTypes.GENERIC_DATA_21;
+            }
+
+            @Override
+            public long getContentLength() {
+                return body.length;
+            }
+
+            @Override
+            public @NonNull HttpHeaders getHeaders() {
+                return HttpHeaders.EMPTY;
+            }
+
+            @Override
+            public int getStatusCode() {
+                return 200;
+            }
+
+            @Override
+            public @NonNull InputStream getBody() {
+                return new ByteArrayInputStream(body);
+            }
+
+            @Override
+            public void close() {}
+        };
     }
 
     @ParameterizedTest

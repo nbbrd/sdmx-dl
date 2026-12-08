@@ -94,12 +94,18 @@ The same happens on EC_DG_GROW and EC_DG_EMPL. Today this is harmless because `T
 
 ### Recommended actions
 
-- [ ] Handle gzip bodies without `Content-Encoding`: sniff the magic number `1f 8b`, or the `.gz` file name in `Content-Disposition`, in the ESTAT driver (e.g. next to `AsyncDecoration`). Add a new `@SdmxFix` with the `NAMA_10_A64/all` example.
-- [ ] Declare `DATA_QUERY_OBS_COUNT` (`EstatDialectDriver.java:201`). It is honoured on ESTAT, COMEXT and all live DGs.
+- [x] Handle gzip bodies without `Content-Encoding`: sniff the magic number `1f 8b`, or the `.gz` file name in `Content-Disposition`, in the ESTAT driver (e.g. next to `AsyncDecoration`). Add a new `@SdmxFix` with the `NAMA_10_A64/all` example.
+      Done (uncommitted): `@SdmxFix(id=6)` sniffs the magic number on every response. CLI `fetch data ESTAT NAMA_10_A64 all` → 9 068 318 rows.
+- [x] Declare `DATA_QUERY_OBS_COUNT` (`EstatDialectDriver.java:201`). It is honoured on ESTAT, COMEXT and all live DGs.
+      Done (uncommitted): `--last-n 1` now sends `lastNObservations=1`.
 - [ ] Declare `DATA_QUERY_TIME_RANGE` **only** together with a mapping of 400 `INVALID_QUERY_DIMENSION_VALUE` on `TIME_PERIOD` to an empty result. Otherwise keep client-side filtering.
-- [ ] Mark `@SdmxFix(id=3)` (async and footer codes) as not reproducible. Keep it for now (it is harmless: it only triggers on a footer), and update its `cause` text with the date.
-- [ ] Update `EstatDialectDriverTest.csv:3`: details "async delivery process" → "large response (formerly async)".
-- [ ] Raise `minFlowCount` for ESTAT rows 6 283 → 8 000 (`EstatDialectDriverTest.csv:2-5`).
+      Not done: `ThrowingStatusException` carries no body, so this 400 cannot be told apart from other 400 errors. Client-side filtering is kept.
+- [x] Mark `@SdmxFix(id=3)` (async and footer codes) as not reproducible. Keep it for now (it is harmless: it only triggers on a footer), and update its `cause` text with the date.
+      Done (uncommitted). Note: it only triggers on `application/vnd.sdmx.generic+xml`, which current responses (`genericdata+xml`) never use.
+- [x] Update `EstatDialectDriverTest.csv:3`: details "async delivery process" → "large response (formerly async)".
+      Done (uncommitted).
+- [x] Raise `minFlowCount` for ESTAT rows 6 283 → 8 000 (`EstatDialectDriverTest.csv:2-5`).
+      Done (uncommitted). The 9 web-query rows pass.
 
 ### Open questions
 

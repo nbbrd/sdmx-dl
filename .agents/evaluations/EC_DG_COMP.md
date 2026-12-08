@@ -46,8 +46,10 @@ The ECFIN, EMPL, GROW and TAXUD redisstat instances on the same host still work.
 
 ### Recommended actions
 
-- [ ] Remove EC_DG_COMP from `EstatDialectDriver.java:112-122` and from `EurostatDriver.java:72-81`, or mark it as unavailable.
-- [ ] Remove the `EC_DG_COMP` row from `EstatDialectDriverTest.csv:7` and regenerate `docs/assets/sources.csv`.
+- [x] Remove EC_DG_COMP from `EstatDialectDriver.java:112-122` and from `EurostatDriver.java:72-81`, or mark it as unavailable.
+      Done (uncommitted): removed from both drivers.
+- [x] Remove the `EC_DG_COMP` row from `EstatDialectDriverTest.csv:7` and regenerate `docs/assets/sources.csv`.
+      Done (uncommitted), plus the sample in `docs/content/usage/discover.md`.
 - [ ] Remove the `EC_DG_COMP` monitor from `nbbrd/sdmx-upptime`.
 
 ### Open questions

@@ -43,7 +43,8 @@ None specific to ECFIN.
 
 ### Recommended actions
 
-- [ ] Raise `minFlowCount` 223 → 300 (`EstatDialectDriverTest.csv:11`).
+- [x] Raise `minFlowCount` 223 → 300 (`EstatDialectDriverTest.csv:11`).
+      Done (uncommitted).
 - [ ] Add the `EC_DG_ECFIN` monitor to `nbbrd/sdmx-upptime`, or drop `monitorOf` from the declaration.
 
 ### Open questions

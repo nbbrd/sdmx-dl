@@ -19,18 +19,22 @@ package sdmxdl.provider.dialects.drivers;
 import static java.util.Collections.singletonList;
 import static sdmxdl.Confidentiality.PUBLIC;
 import static sdmxdl.Languages.ANY;
+import static sdmxdl.provider.SdmxFix.Category.CONTENT;
 import static sdmxdl.provider.SdmxFix.Category.PROTOCOL;
 import static sdmxdl.provider.SdmxFix.Category.QUERY;
 import static sdmxdl.provider.ri.drivers.Sdmx21RestParsers.withCharset;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.util.*;
+import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipInputStream;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
+import nbbrd.design.VisibleForTesting;
 import nbbrd.io.Resource;
 import nbbrd.io.http.HttpClient;
 import nbbrd.io.http.HttpHeaders;
@@ -110,17 +114,6 @@ public final class EstatDialectDriver implements Driver {
                     .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/estat_comext")
                     .build())
             .source(WebSource.builder()
-                    .id("EC_DG_COMP")
-                    .name("en", "European Commission - Directorate General for Competition")
-                    .driver(DIALECTS_ESTAT)
-                    .confidentiality(PUBLIC)
-                    .iconOf("sdmx-dl:icon/EC")
-                    .endpointOf("https://webgate.ec.europa.eu/comp/redisstat/api/dissemination/sdmx/2.1")
-                    .websiteOf("https://data.europa.eu/data/datasets?catalog=comp")
-                    .monitorOf("upptime:/nbbrd/sdmx-upptime/EC_DG_COMP")
-                    .monitorWebsiteOf("https://nbbrd.github.io/sdmx-upptime/history/ec_dg_comp")
-                    .build())
-            .source(WebSource.builder()
                     .id("EC_DG_ECFIN")
                     .name("en", "European Commission - Directorate-General for Economic and Financial Affairs")
                     .driver(DIALECTS_ESTAT)
@@ -198,7 +191,8 @@ public final class EstatDialectDriver implements Driver {
                     Sdmx21RestQueries.DEFAULT,
                     Sdmx21RestParsers.DEFAULT,
                     Sdmx21RestErrors.DEFAULT,
-                    EnumSet.of(Feature.DATA_QUERY_ALL_KEYWORD, Feature.DATA_QUERY_DETAIL));
+                    EnumSet.of(
+                            Feature.DATA_QUERY_ALL_KEYWORD, Feature.DATA_QUERY_DETAIL, Feature.DATA_QUERY_OBS_COUNT));
         }
 
         @SdmxFix(
@@ -241,11 +235,25 @@ public final class EstatDialectDriver implements Driver {
 
         private static InterceptingFunction getInterceptor(
                 long asyncSleepTime, int asyncMaxRetries, EventListener onEvent) {
-            return (client, request, response) ->
-                    checkCodesInMessageFooter(client, response, asyncSleepTime, asyncMaxRetries, onEvent);
+            return (client, request, response) -> checkCodesInMessageFooter(
+                    client, decompressUndeclaredGzip(response), asyncSleepTime, asyncMaxRetries, onEvent);
         }
 
-        @SdmxFix(id = 3, category = PROTOCOL, cause = "Some response codes are located in the message footer")
+        @SdmxFix(
+                id = 6,
+                category = CONTENT,
+                cause =
+                        "Since at least December 2026, some large data responses are gzip-compressed without Content-Encoding header")
+        @VisibleForTesting
+        static HttpResponse decompressUndeclaredGzip(HttpResponse response) {
+            return new GzipSniffingResponse(response);
+        }
+
+        @SdmxFix(
+                id = 3,
+                category = PROTOCOL,
+                cause =
+                        "Some response codes are located in the message footer (not reproducible since December 2026: errors use HTTP status codes and large responses are synchronous)")
         private static HttpResponse checkCodesInMessageFooter(
                 HttpClient client, HttpResponse result, long asyncSleepTime, int asyncMaxRetries, EventListener onEvent)
                 throws IOException {
@@ -307,6 +315,51 @@ public final class EstatDialectDriver implements Driver {
                 Thread.sleep(timeInMillis);
             } catch (InterruptedException ex) {
                 throw new IOException(ex);
+            }
+        }
+
+        @lombok.AllArgsConstructor
+        private static final class GzipSniffingResponse implements HttpResponse {
+
+            @lombok.NonNull private final HttpResponse delegate;
+
+            @Override
+            public @NonNull MediaType getContentType() throws IOException {
+                return delegate.getContentType();
+            }
+
+            @Override
+            public long getContentLength() throws IOException {
+                return delegate.getContentLength();
+            }
+
+            @Override
+            public @NonNull HttpHeaders getHeaders() throws IOException {
+                return delegate.getHeaders();
+            }
+
+            @Override
+            public int getStatusCode() throws IOException {
+                return delegate.getStatusCode();
+            }
+
+            @Override
+            public @NonNull InputStream getBody() throws IOException {
+                InputStream result = new BufferedInputStream(delegate.getBody());
+                try {
+                    result.mark(2);
+                    boolean gzip = result.read() == 0x1f && result.read() == 0x8b;
+                    result.reset();
+                    return gzip ? new GZIPInputStream(result) : result;
+                } catch (Throwable ex) {
+                    Resource.ensureClosed(ex, result);
+                    throw ex;
+                }
+            }
+
+            @Override
+            public void close() throws IOException {
+                delegate.close();
             }
         }
 
