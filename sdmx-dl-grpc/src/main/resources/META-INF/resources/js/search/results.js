@@ -194,9 +194,7 @@ function toggleSourceFacet(source, checked) {
  * @returns {Array<string>} - 'Id', 'Name' and/or 'Description'
  */
 function matchedFieldsOf(entry, query) {
-    const words = queryWords(query).map(word => word.toLowerCase());
-    if (!words.length) return [];
-    const has = text => words.some(word => String(text || '').toLowerCase().includes(word));
+    const has = text => matchesQuery(text, query);
     const result = [];
     if (has(entry.flow.ref)) result.push('Id');
     if (has(entry.flow.name)) result.push('Name');
@@ -278,6 +276,8 @@ function renderFacets() {
             <input class="form-check-input" type="checkbox" id="facet-source-${index}" ${search.sourceFilter.has(source) ? 'checked' : ''} onchange="toggleSourceFacet(${jsArg(source)}, this.checked)">
             <label class="form-check-label d-flex align-items-center" for="facet-source-${index}">${sourceIcon(source, 16, 'source-logo me-1')}${escapeHtml(source)}${isPublicSource(source) ? '' : `<span class="ms-1 text-warning-emphasis" title="${escapeHtml(restrictedTitleOf(source))}">${icon('lock-fill')}</span>`}<span class="ms-auto text-secondary small">${count}</span></label>
         </div>`).join('') || '<div class="small text-secondary">No source</div>';
+    byId('refine-count').textContent = search.sourceFilter.size || '';
+    byId('refine-count').hidden = !search.sourceFilter.size;
 
     const fields = new Map();
     search.items

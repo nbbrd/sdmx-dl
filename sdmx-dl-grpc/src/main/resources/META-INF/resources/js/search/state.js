@@ -81,10 +81,61 @@ function queryWords(query) {
  * @returns {string} - Safe HTML
  */
 function highlight(text, query) {
-    const words = queryWords(query);
+    const words = queryWords(query).map(foldText);
     if (!text || words.length === 0) return escapeHtml(text);
-    const pattern = new RegExp('(' + words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'ig');
-    return String(text).split(pattern).map((part, index) => index % 2 === 1 ? `<mark>${escapeHtml(part)}</mark>` : escapeHtml(part)).join('');
+    // odd parts are words, even parts are separators
+    return String(text).split(/([\p{L}\p{N}]+)/u)
+        .map((part, index) => index % 2 === 1 && matchesWord(part, words) ? `<mark>${escapeHtml(part)}</mark>` : escapeHtml(part))
+        .join('');
+}
+
+/**
+ * Check if a text contains a word of a query, ignoring case and accents and tolerating typos like the search
+ * @param {string} text - Raw text
+ * @param {string} query - Query
+ * @returns {boolean} - True if a word matches
+ */
+function matchesQuery(text, query) {
+    const words = queryWords(query).map(foldText);
+    return words.length > 0 && String(text || '').split(/[^\p{L}\p{N}]+/u).some(token => token && matchesWord(token, words));
+}
+
+/**
+ * Lower-case a text and remove its accents
+ * @param {string} text - Text
+ * @returns {string} - Folded text
+ */
+function foldText(text) {
+    return String(text).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+}
+
+/**
+ * Check if a word of a text matches a folded query word: contains it, is a shorter form of it (e.g. 'rate' for
+ * 'rates') or differs by one typo when long enough
+ * @param {string} token - Word of the text
+ * @param {Array<string>} words - Folded query words
+ * @returns {boolean} - True if it matches
+ */
+function matchesWord(token, words) {
+    const folded = foldText(token);
+    return words.some(word => folded.includes(word)
+        || (folded.length >= 4 && word.startsWith(folded) && word.length - folded.length <= 2)
+        || (word.length >= 6 && Math.abs(word.length - folded.length) <= 1 && editDistanceAtMostOne(folded, word)));
+}
+
+/**
+ * Check if two words differ by at most one insertion, deletion or substitution
+ * @param {string} a - Word
+ * @param {string} b - Word
+ * @returns {boolean} - True if at most one edit apart
+ */
+function editDistanceAtMostOne(a, b) {
+    if (a.length > b.length) [a, b] = [b, a];
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return a.length === b.length
+        ? a.slice(i + 1) === b.slice(i + 1)
+        : a.slice(i) === b.slice(i + 1);
 }
 
 /**

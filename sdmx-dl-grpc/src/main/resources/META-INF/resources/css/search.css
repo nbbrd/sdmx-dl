@@ -230,6 +230,14 @@ main,
     top: 1rem;
 }
 
+/* the refine panel is a sidebar on large screens and a slide-in panel below */
+@media (min-width: 992px) {
+    #refine-panel {
+        position: sticky;
+        top: 1rem;
+    }
+}
+
 .result {
     cursor: pointer;
     transition: box-shadow .15s, transform .15s;

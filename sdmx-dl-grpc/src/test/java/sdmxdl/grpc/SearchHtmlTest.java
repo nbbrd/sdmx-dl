@@ -601,4 +601,33 @@ class SearchHtmlTest {
         driver.switchTo().activeElement().sendKeys(Keys.ENTER);
         waitFor("state.view === 'dataset'");
     }
+
+    @Test
+    @DisplayName("Highlighting ignores case and accents and tolerates typos like the search")
+    void testHighlight() {
+        open("");
+        assertThat(eval("highlight('Crédit aux Ménages', 'credit menage')"))
+                .isEqualTo("<mark>Crédit</mark> aux <mark>Ménages</mark>");
+        assertThat(eval("highlight('Exchange rates', 'echange rate')"))
+                .isEqualTo("<mark>Exchange</mark> <mark>rates</mark>");
+        assertThat(eval("highlight('Interest dates', 'rates')")).isEqualTo("Interest dates");
+        assertThat(eval("highlight('<b>rate</b>', 'rate')")).isEqualTo("&lt;b&gt;<mark>rate</mark>&lt;/b&gt;");
+        assertThat(eval("matchesQuery('Exchange rates', 'echange')")).isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("Filters move to a slide-in panel on small screens")
+    void testMobileFilters() {
+        driver.manage().window().setSize(new org.openqa.selenium.Dimension(400, 900));
+        open("");
+        search("exchange");
+        assertThat(eval("document.getElementById('refine-panel').getBoundingClientRect().right <= 0"
+                        + " || getComputedStyle(document.getElementById('refine-panel')).visibility === 'hidden'"))
+                .isEqualTo(true);
+        driver.findElement(By.id("refine-btn")).click();
+        waitFor("document.getElementById('refine-panel').classList.contains('show')");
+        js.executeScript("document.querySelector('#facet-source input').click()");
+        waitFor("!document.getElementById('refine-count').hidden");
+        assertThat(text("document.getElementById('refine-count').textContent")).isEqualTo("1");
+    }
 }
