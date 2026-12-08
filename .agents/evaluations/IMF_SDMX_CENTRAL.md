@@ -48,8 +48,9 @@ SDMX Central is a registry (Fusion Registry), so it serves structures only.
 
 - [ ] Decide the fate of the source (see #109): remove it, keep it as structure-only and document
       this in its description, or point it to the IMF data service.
-- [ ] Until then, change `Sdmx21RiDriverTest.csv:9` so that it does not expect data
+- [x] Until then, change `Sdmx21RiDriverTest.csv:9` so that it does not expect data
       (or remove the row), and raise `minFlowCount` 125 → 210.
+      Done in `d5276f0c0`: row removed (data now returns HTTP 501).
 
 ### Open questions
 

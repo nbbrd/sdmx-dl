@@ -43,7 +43,8 @@ None (scope change of claim 2 only).
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:10` `minFlowCount` 3 → 4 (optional).
+- [x] Update `Sdmx21RiDriverTest.csv:10` `minFlowCount` 3 → 4 (optional).
+      Done in `d5276f0c0`.
 
 ### Open questions
 

@@ -46,7 +46,8 @@ status exception.
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:14` `minFlowCount` 1400 → 1500 (optional).
+- [x] Update `Sdmx21RiDriverTest.csv:14` `minFlowCount` 1400 → 1500 (optional).
+      Done in `d5276f0c0`.
 - [ ] Consider honouring `Retry-After` on 429/503 in the HTTP layer (generic).
 
 ### Open questions

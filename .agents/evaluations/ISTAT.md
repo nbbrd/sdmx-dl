@@ -49,7 +49,8 @@ each data request.
 ### Recommended actions
 
 - [ ] Re-run the web-query row later to confirm whether the 502 is transient before changing anything.
-- [ ] Update `Sdmx21RiDriverTest.csv:11` `minFlowCount` 388 → 5000.
+- [x] Update `Sdmx21RiDriverTest.csv:11` `minFlowCount` 388 → 5000.
+      Done in `d5276f0c0`.
 
 ### Open questions
 

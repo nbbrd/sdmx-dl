@@ -49,8 +49,9 @@ like a WAF allow-list. Impersonating curl is a fragile workaround.
 ### Recommended actions
 
 - [ ] Contact UKDS to ask them to allow the sdmx-dl user agent (preferred).
-- [ ] Meanwhile, consider `.propertyOf(USER_AGENT_PROPERTY, "curl/8.0")` on the UKDS declaration
+- [x] Meanwhile, consider `.propertyOf(USER_AGENT_PROPERTY, "curl/8.0")` on the UKDS declaration
       (`Sdmx21RiDriver.java:352-361`), with a comment.
+      Done in `d5276f0c0`: user agent `curl/8.0`, with a comment.
 - [ ] Update `Sdmx21RiDriverTest.csv:30` `minFlowCount` 29 → 110.
 
 ### Open questions

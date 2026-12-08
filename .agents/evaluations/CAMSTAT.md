@@ -48,7 +48,8 @@ trimmed on the client, so the result is correct but no bandwidth is saved.
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:4` `minFlowCount` 62 → 90.
+- [x] Update `Sdmx21RiDriverTest.csv:4` `minFlowCount` 62 → 90.
+      Done in `d5276f0c0`.
 
 ### Open questions
 

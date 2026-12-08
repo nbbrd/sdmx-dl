@@ -43,8 +43,9 @@ None beyond the catalog replacement.
 
 ### Recommended actions
 
-- [ ] Replace `Sdmx21RiDriverTest.csv:20` with
+- [x] Replace `Sdmx21RiDriverTest.csv:20` with
       `STATCAN_CENSUS,"STC_CP,DF_PR,1.3",A5.2021A000247.1.613.1,14,5,1,1,`.
+      Done in `d5276f0c0`.
 - [ ] Update the source description if it refers to the old "rural" tables.
 
 ### Open questions

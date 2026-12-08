@@ -47,9 +47,11 @@ unclear whether the end bound is treated as the start of 2022. Not conclusive.
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:29`: flow → `SSSU,DF_FUEL_USAGE_AND_RESERVES_M,3.0.0`,
+- [x] Update `Sdmx21RiDriverTest.csv:29`: flow → `SSSU,DF_FUEL_USAGE_AND_RESERVES_M,3.0.0`,
       `minObsCount` 29 → 20, `minFlowCount` 112 → 120.
-- [ ] Add SSSU to sdmx-upptime, or fix the monitor/website ids (lowercase `sssu`, like the other sources).
+      Done in `d5276f0c0`.
+- [x] Add SSSU to sdmx-upptime, or fix the monitor/website ids (lowercase `sssu`, like the other sources).
+      Done in `d5276f0c0`: monitor website lowercased (`history/sssu`).
 
 ### Open questions
 

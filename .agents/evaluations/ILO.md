@@ -47,7 +47,8 @@ but downloads full data for key listings. The catalog more than doubled (≥ 522
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:8` `minFlowCount` 522 → 1200.
+- [x] Update `Sdmx21RiDriverTest.csv:8` `minFlowCount` 522 → 1200.
+      Done in `d5276f0c0`.
 - [ ] Decide whether to keep `detailSupported=true` (harmless, and future-proof if ILO fixes it) or
       remove it; add a comment either way.
 

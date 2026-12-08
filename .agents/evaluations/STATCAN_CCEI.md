@@ -49,9 +49,11 @@ not a service issue.
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:19` `minFlowCount` 125 → 240.
-- [ ] Open an issue: the CLI CSV output fails with `Field overflow` on long descriptions (raise the
+- [x] Update `Sdmx21RiDriverTest.csv:19` `minFlowCount` 125 → 240.
+      Done in `d5276f0c0`.
+- [x] Open an issue: the CLI CSV output fails with `Field overflow` on long descriptions (raise the
       picocsv max field size in `sdmx-dl-cli`/`sdmx-dl-format-csv`).
+      Done in `d5276f0c0`: fixed directly instead of opening an issue: picocsv `maxCharsPerField` raised to 1M in `CsvTable`, `SdmxPicocsvFormatter` and `SdmxPicocsvParser`, with an overflow fallback in the `CsvUtil` formatters.
 
 ### Open questions
 

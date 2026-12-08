@@ -40,7 +40,8 @@ None beyond the catalog reduction. Row 25 also carries the odd `details` value `
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:25` `minFlowCount` 138 → 50 and clear the `NULL` details.
+- [x] Update `Sdmx21RiDriverTest.csv:25` `minFlowCount` 138 → 50 and clear the `NULL` details.
+      Done in `d5276f0c0`.
 
 ### Open questions
 

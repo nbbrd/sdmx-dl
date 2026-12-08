@@ -52,8 +52,9 @@ not SGR-specific.
 
 ### Recommended actions
 
-- [ ] Rewrite `Sdmx21RiDriverTest.csv:15-16` as structure-only checks on a latest flow
+- [x] Rewrite `Sdmx21RiDriverTest.csv:15-16` as structure-only checks on a latest flow
       (e.g. `ESTAT,NAMAIN_IDC_N,2.2.0`), or remove the data expectations; raise `minFlowCount` 87 → 110.
+      Done in `d5276f0c0`: both rows removed instead of being rewritten as structure-only checks.
 - [ ] Document that SGR is a structure-only source (description / docs).
 
 ### Open questions

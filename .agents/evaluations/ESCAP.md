@@ -42,7 +42,8 @@ None.
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:7` `minFlowCount` 2 → 3 (optional).
+- [x] Update `Sdmx21RiDriverTest.csv:7` `minFlowCount` 2 → 3 (optional).
+      Done in `d5276f0c0`.
 
 ### Open questions
 

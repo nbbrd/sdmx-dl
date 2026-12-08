@@ -61,9 +61,11 @@ Key `all` with `detail=serieskeysonly` → 200 with a plain-text body (see claim
 
 ### Recommended actions
 
-- [ ] Drop `DATA_QUERY_OBS_COUNT` and `DATA_QUERY_TIME_RANGE` for WB (requires a per-source
+- [x] Drop `DATA_QUERY_OBS_COUNT` and `DATA_QUERY_TIME_RANGE` for WB (requires a per-source
       feature override, e.g. new properties), so that sdmx-dl filters on the client.
-- [ ] Update `Sdmx21RiDriverTest.csv:26` `minFlowCount` 1 → 2 (optional).
+      Done in `d5276f0c0`: new properties `sdmxdl.driver.timeRangeSupported` and `sdmxdl.driver.obsCountSupported` set to false.
+- [x] Update `Sdmx21RiDriverTest.csv:26` `minFlowCount` 1 → 2 (optional).
+      Done in `d5276f0c0`.
 
 ### Open questions
 

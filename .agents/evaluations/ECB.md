@@ -51,9 +51,15 @@ Users running scripted bulk downloads may hit it; sdmx-dl surfaces it as a plain
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:5-6` `minFlowCount` 178 → 210.
+- [x] Update `Sdmx21RiDriverTest.csv:5-6` `minFlowCount` 178 → 210.
+      Done in `d5276f0c0`.
 - [ ] Consider honouring `Retry-After` / retrying on 503 in the HTTP layer (generic, not ECB-specific).
 
 ### Open questions
 
 - [ ] What are ECB's documented rate limits? Does the 503 response carry a `Retry-After` header?
+      Checked on 2026-12-08: no `Retry-After`. 60 parallel identical `dataflow/all/all/latest` requests
+      → 47 × 200, 13 × 503 (`text/html`, "We are experiencing some problems at the moment. Please try
+      again in few minutes."). 60 parallel requests with distinct query strings, and 75 mixed
+      structure/data requests, all got 200. Since `RateLimitingDecoration` only reacts to 429, a 503
+      retry would need a fixed back-off instead of `Retry-After`.

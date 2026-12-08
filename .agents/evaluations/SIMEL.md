@@ -54,9 +54,10 @@ the official dissemination endpoint before switching.
 
 ### Recommended actions
 
-- [ ] Update the endpoint in `Sdmx21RiDriver.java:234` and `docs/assets/sources.csv` to
+- [x] Update the endpoint in `Sdmx21RiDriver.java:234` and `docs/assets/sources.csv` to
       `https://design.mtps.gob.sv/rest` (after confirming with the provider), and update the
       sdmx-upptime `simel` monitor.
+      Done in `d5276f0c0`: endpoint is now `https://design.mtps.gob.sv/rest`.
 - [ ] Investigate why a 404 HTML flow listing yields 0 flows instead of an error (generic).
 
 ### Open questions

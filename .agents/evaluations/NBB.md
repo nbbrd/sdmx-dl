@@ -41,7 +41,8 @@ None for the service itself; see the monitor drift.
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:13` `minFlowCount` 212 → 220 (optional).
+- [x] Update `Sdmx21RiDriverTest.csv:13` `minFlowCount` 212 → 220 (optional).
+      Done in `d5276f0c0`.
 - [ ] Investigate the sdmx-upptime `nbb` check, which reports DOWN while the endpoint answers.
 
 ### Open questions

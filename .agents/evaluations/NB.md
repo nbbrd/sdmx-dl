@@ -41,7 +41,8 @@ as an instant). sdmx-dl only sends this shape when a user asks for a mid-year st
 
 ### Recommended actions
 
-- [ ] Update `Sdmx21RiDriverTest.csv:12` `minFlowCount` 9 → 20.
+- [x] Update `Sdmx21RiDriverTest.csv:12` `minFlowCount` 9 → 20.
+      Done in `d5276f0c0`.
 
 ### Open questions
 

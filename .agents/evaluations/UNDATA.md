@@ -48,9 +48,11 @@ disappear.
 
 ### Recommended actions
 
-- [ ] Update the endpoint in `Sdmx21RiDriver.java:369` and `docs/assets/sources.csv` to
+- [x] Update the endpoint in `Sdmx21RiDriver.java:369` and `docs/assets/sources.csv` to
       `https://data.un.org/legacy/ws/rest`, and update the sdmx-upptime `undata` monitor.
-- [ ] Update `Sdmx21RiDriverTest.csv:24` `minFlowCount` 7 → 15.
+      Done in `d5276f0c0`: endpoint is now `https://data.un.org/legacy/ws/rest`.
+- [x] Update `Sdmx21RiDriverTest.csv:24` `minFlowCount` 7 → 15.
+      Done in `d5276f0c0`.
 
 ### Open questions
 

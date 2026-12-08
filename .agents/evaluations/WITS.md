@@ -56,9 +56,11 @@ which suggests the server or a proxy cuts the connection.
 
 ### Recommended actions
 
-- [ ] Set `detailSupported=true` for WITS (`Sdmx21RiDriver.java:403-413`).
-- [ ] Drop `DATA_QUERY_TIME_RANGE` for WITS (requires a per-source feature override), or send
+- [x] Set `detailSupported=true` for WITS (`Sdmx21RiDriver.java:403-413`).
+      Done in `d5276f0c0`.
+- [x] Drop `DATA_QUERY_TIME_RANGE` for WITS (requires a per-source feature override), or send
       year-only periods.
+      Done in `d5276f0c0`: `sdmxdl.driver.timeRangeSupported` set to false.
 - [ ] Keep the trailing slash (it saves a redirect per request) but update the comment/rationale.
 
 ### Open questions
