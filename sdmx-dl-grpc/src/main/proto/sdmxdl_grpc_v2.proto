@@ -297,6 +297,7 @@ message ExportFormatDto {
   string media_type = 2; /* e.g. "text/csv" */
   string file_extension = 3; /* e.g. "csv" */
   repeated string properties = 4; /* names of the format-specific properties */
+  optional string description = 5; /* short user-friendly description, e.g. "One row per observation, for spreadsheets" */
 }
 
 message ExportDto {

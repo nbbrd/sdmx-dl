@@ -473,14 +473,6 @@ function downloadSnippet() {
     downloadText(scriptContent.content, `${state.dataset.source}_${flowIdOf(state.dataset.flow)}_${state.series.key}.${extension.replace(/^\./, '')}`, scriptContent.mediaType || 'text/plain');
 }
 
-function downloadSeriesCsv() {
-    const series = state.series;
-    if (!series || !series.obs) return;
-    const quote = value => /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-    const rows = sortedObs(series).map(item => [formatPeriod(item.period), String(item.value), (item.meta || {}).OBS_STATUS || ''].map(quote).join(','));
-    downloadText(['period,value,status', ...rows].join('\n') + '\n', `${state.dataset.source}_${flowIdOf(state.dataset.flow)}_${series.key}.csv`, 'text/csv');
-}
-
 /**
  * Download the current series as a server-side export
  * @param {string} format - Export format id
@@ -493,11 +485,13 @@ function downloadSeriesExport(format) {
 }
 
 /**
- * Add the server export formats to the series download menu
+ * Add the server export formats to the series download menu, and describe the CSV of the main button
  */
 async function loadSeriesExportFormats() {
     const formats = await loadExportFormats();
     if (formats.length === 0) return;
+    const csv = formats.find(format => format.format === 'csv');
+    if (csv && csv.description) byId('series-download-btn').title = csv.description;
     byId('series-download-menu').innerHTML = '<li><h6 class="dropdown-header">Export formats</h6></li>'
         + exportFormatItems(formats, 'downloadSeriesExport');
     byId('series-download-toggle').hidden = false;

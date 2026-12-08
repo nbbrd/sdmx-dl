@@ -420,8 +420,9 @@ function exportFormatItems(formats, onclickTemplate) {
     return formats.map(format => {
         const id = escapeHtml(format.format);
         const extension = format.fileExtension ? ` <span class="text-body-secondary small">.${escapeHtml(format.fileExtension)}</span>` : '';
-        return `<li><a class="dropdown-item export-item" href="#" data-format="${id}" title="${escapeHtml(format.mediaType || '')}"`
-            + ` onclick="event.preventDefault(); ${onclickTemplate}(${jsArg(format.format)})">${icon('file-earmark-arrow-down')} ${id.toUpperCase()}${extension}</a></li>`;
+        const description = format.description ? `<div class="small text-body-secondary text-wrap" style="max-width: 20rem">${escapeHtml(format.description)}</div>` : '';
+        return `<li><a class="dropdown-item export-item d-flex gap-2" href="#" data-format="${id}" title="${escapeHtml(format.mediaType || '')}"`
+            + ` onclick="event.preventDefault(); ${onclickTemplate}(${jsArg(format.format)})">${icon('file-earmark-arrow-down')}<span><span class="fw-medium">${id.toUpperCase()}</span>${extension}${description}</span></a></li>`;
     }).join('');
 }
 

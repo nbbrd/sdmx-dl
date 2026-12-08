@@ -44,6 +44,7 @@ public final class ProtobufPersistence implements Persistence {
                             .fileExtension(".protobuf")
                             .parsingSupported(true)
                             .formattingSupported(true)
+                            .description("Compact binary, for programs using Protocol Buffers")
                             .build())
             .build();
 

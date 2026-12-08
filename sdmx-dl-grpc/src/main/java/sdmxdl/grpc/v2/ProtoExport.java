@@ -54,12 +54,13 @@ class ProtoExport {
 
     private static ExportFormatDto fromPersistence(Persistence persistence) {
         FileFormatInfo info = Objects.requireNonNull(SdmxManager.getExportInfoOrNull(persistence));
-        return ExportFormatDto.newBuilder()
+        ExportFormatDto.Builder result = ExportFormatDto.newBuilder()
                 .setFormat(SdmxManager.getExportFormatId(persistence))
                 .setMediaType(info.getMediaType())
                 .setFileExtension(stripDot(info.getFileExtension()))
-                .addAllProperties(persistence.getPersistencePropertyNames())
-                .build();
+                .addAllProperties(persistence.getPersistencePropertyNames());
+        if (info.getDescription() != null) result.setDescription(info.getDescription());
+        return result.build();
     }
 
     // same convention as scripts: extension without leading dot

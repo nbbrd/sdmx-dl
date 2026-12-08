@@ -184,6 +184,8 @@ components:
           type: string
         fileExtension:
           type: string
+        description:
+          type: string
         properties:
           type: array
     FlowDto:

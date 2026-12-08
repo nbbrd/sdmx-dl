@@ -37,6 +37,7 @@ public class SdmxdlExportService2Test {
                     assertThat(format.getMediaType()).isEqualTo("text/csv");
                     assertThat(format.getFileExtension()).isEqualTo("csv");
                     assertThat(format.getPropertiesList()).contains("sdmxdl.persistence.csv.ignoreHeader");
+                    assertThat(format.getDescription()).isEqualTo("One row per observation, for spreadsheets");
                 });
     }
 

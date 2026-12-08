@@ -2,6 +2,7 @@ package sdmxdl.ext;
 
 import lombok.NonNull;
 import nbbrd.design.StaticFactoryMethod;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Describes a file format without being able to read or write values.
@@ -22,12 +23,18 @@ public class FileFormatInfo {
 
     boolean formattingSupported;
 
+    /**
+     * Short user-friendly description of the content (e.g. {@code One row per observation}), {@code null} if none.
+     */
+    @Nullable String description;
+
     @StaticFactoryMethod
     public static @NonNull FileFormatInfo of(@NonNull FileFormat<?> format) {
         return new FileFormatInfo(
                 format.getMediaType(),
                 format.getFileExtension(),
                 format.isParsingSupported(),
-                format.isFormattingSupported());
+                format.isFormattingSupported(),
+                null);
     }
 }

@@ -317,7 +317,7 @@
 
         <div class="d-flex flex-wrap gap-2 drawer-actions" id="drawer-actions">
             <div class="btn-group" id="series-download">
-                <button class="btn btn-primary" type="button" onclick="downloadSeriesCsv()" title="Period, value and status of the observations"><i class="bi bi-download"></i> Download CSV</button>
+                <button class="btn btn-primary" type="button" onclick="downloadSeriesExport('csv')" id="series-download-btn" title="One row per observation, for spreadsheets"><i class="bi bi-download"></i> Download CSV</button>
                 <button class="btn btn-primary dropdown-toggle dropdown-toggle-split" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More formats" id="series-download-toggle" hidden><span class="visually-hidden">More formats</span></button>
                 <ul class="dropdown-menu" id="series-download-menu"></ul>
             </div>

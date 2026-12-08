@@ -676,6 +676,7 @@ CSV columns:
 2. [`MediaType:string`](../datatypes#string)
 3. [`Extension:string`](../datatypes#string)
 4. [`Properties:list`](../datatypes#list)
+5. [`Description:string`](../datatypes#string)
 
 {{< /tab >}}
 {{< /tabs >}}

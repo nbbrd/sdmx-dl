@@ -48,6 +48,7 @@ public final class JsonPersistence implements Persistence {
                             .fileExtension(".json")
                             .parsingSupported(true)
                             .formattingSupported(true)
+                            .description("Series with their attributes and observations, for scripts and web apps")
                             .build())
             .build();
 

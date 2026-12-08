@@ -52,6 +52,7 @@ public final class CsvPersistence implements Persistence {
                             .fileExtension(".csv")
                             .parsingSupported(false)
                             .formattingSupported(true)
+                            .description("One row per observation, for spreadsheets")
                             .build())
             .properties(keysOf(IGNORE_HEADER_PROPERTY))
             .build();

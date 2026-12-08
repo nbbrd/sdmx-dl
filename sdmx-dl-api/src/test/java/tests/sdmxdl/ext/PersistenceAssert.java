@@ -68,7 +68,9 @@ public class PersistenceAssert {
             s.assertThat(format.isParsingSupported() || format.isFormattingSupported())
                     .describedAs("Listed type %s must support parsing or formatting", type)
                     .isTrue();
-            s.assertThat(info).describedAs("Format info for %s", type).isEqualTo(FileFormatInfo.of(format));
+            s.assertThat(info)
+                    .describedAs("Format info for %s", type)
+                    .isEqualTo(withDescription(FileFormatInfo.of(format), info));
         });
 
         checkDataRepository(
@@ -103,12 +105,19 @@ public class PersistenceAssert {
         if (supported) {
             s.assertThat(info)
                     .describedAs("Data format info must describe the data format")
-                    .isEqualTo(FileFormatInfo.of(fileFormat));
+                    .isEqualTo(withDescription(FileFormatInfo.of(fileFormat), info));
         } else {
             s.assertThat(info)
                     .describedAs("Data format info must be null if data sets are not supported")
                     .isNull();
         }
+    }
+
+    // the description is not part of the format itself
+    private static FileFormatInfo withDescription(FileFormatInfo expected, FileFormatInfo actual) {
+        return actual != null
+                ? expected.toBuilder().description(actual.getDescription()).build()
+                : expected;
     }
 
     private void checkDataRepository(SoftAssertions s, FileFormat<DataRepository> fileFormat, boolean supported)

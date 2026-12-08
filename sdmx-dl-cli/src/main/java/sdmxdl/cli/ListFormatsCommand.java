@@ -34,6 +34,7 @@ public final class ListFormatsCommand implements Callable<Void> {
                 .columnOf("MediaType", persistence -> getInfo(persistence).getMediaType())
                 .columnOf("Extension", persistence -> getInfo(persistence).getFileExtension())
                 .columnOf("Properties", Persistence::getPersistencePropertyNames, CsvUtil.DEFAULT_LIST_FORMATTER)
+                .columnOf("Description", persistence -> getInfo(persistence).getDescription())
                 .build();
     }
 

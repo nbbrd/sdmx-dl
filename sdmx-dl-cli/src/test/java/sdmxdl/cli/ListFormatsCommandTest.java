@@ -26,8 +26,9 @@ public class ListFormatsCommandTest {
         assertThat(watcher.getErr()).isEmpty();
 
         assertThat(FileSample.readAll(out))
-                .contains("Format,MediaType,Extension,Properties", atIndex(0))
-                .contains("csv,text/csv,.csv,sdmxdl.persistence.csv.ignoreHeader")
+                .contains("Format,MediaType,Extension,Properties,Description", atIndex(0))
+                .contains(
+                        "csv,text/csv,.csv,sdmxdl.persistence.csv.ignoreHeader,\"One row per observation, for spreadsheets\"")
                 .anyMatch(line -> line.startsWith("json,application/json,.json"))
                 .noneMatch(line -> line.startsWith("kryo,"));
     }

@@ -348,6 +348,12 @@ class SearchHtmlTest {
                                 "[...document.querySelectorAll('#series-download-menu .export-item')].map(a => a.dataset.format)"))
                 .asList()
                 .contains("csv", "json");
+        assertThat(
+                        text(
+                                "document.querySelector('#series-download-menu .export-item[data-format=\"csv\"]').textContent"))
+                .contains("One row per observation");
+        assertThat(eval("document.getElementById('series-download-btn').getAttribute('onclick')"))
+                .isEqualTo("downloadSeriesExport('csv')");
         assertThat(text("(() => { const xhr = new XMLHttpRequest();"
                         + " xhr.open('GET', exportDataUrl(state.dataset.source, state.dataset.flow, {key: state.series.key}, 'csv'), false);"
                         + " xhr.send(); return xhr.status + ' ' + xhr.responseText; })()"))
