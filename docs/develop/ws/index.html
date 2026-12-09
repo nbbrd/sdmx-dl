@@ -50,7 +50,7 @@ a gRPC endpoint which has the best performances but a limited set of clients a R
 <meta property="article:section" content="Ws" />
     <meta
       property="article:modified_time"
-      content="2026-12-08T11:42:57+01:00"
+      content="2026-12-09T13:59:04+01:00"
     />
 
 
@@ -71,7 +71,7 @@ a gRPC endpoint which has the best performances but a limited set of clients a R
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/ws/",
       "headline": "Web service",
       "description": "\nsdmx-dl WS is a web service that serves as a bridge to any application or language.\nThis service has three endpoints:\na gRPC endpoint which has the best performances but a limited set of clients a REST endpoint which has a wider range of clients but is less efficient an MCP endpoint which lets AI assistants and agents browse and fetch data It also serves a web UI to browse sources and fetch data from a browser, on top of the REST endpoint, and a search UI to find statistics across all sources.",
-      "wordCount": "1627",
+      "wordCount": "1635",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -82,7 +82,7 @@ a gRPC endpoint which has the best performances but a limited set of clients a R
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-12-08T11:42:57.00Z",
+      "dateModified": "2026-12-09T13:59:04.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -2079,7 +2079,7 @@ Each series has a <code>key</code>, optional series-level <code>meta</code>, and
   href="/sdmx-dl/docs/develop/usage/retrieve/#by-series"
 >By series</a>).</li>
 <li><code>GetDataStream</code> (<code>GET /{source}/{flow}/data:stream</code>) returns the same series objects as a plain JSON array, without the <code>ref</code>/<code>query</code> wrapper.</li>
-<li><code>ExportData</code> (<code>GET /{source}/{flow}/data:export</code>) returns the data set as a file to download in one of the formats of <code>ListExportFormats</code>, e.g. <code>{&quot;items&quot;: [{&quot;format&quot;: &quot;csv&quot;, &quot;mediaType&quot;: &quot;text/csv&quot;, &quot;fileExtension&quot;: &quot;csv&quot;, &quot;properties&quot;: [&quot;sdmxdl.persistence.csv.ignoreHeader&quot;]}], &quot;total&quot;: 1}</code>. CSV uses the same columns as the default <code>fetch data</code> command: <code>Series</code>, <code>ObsAttributes</code>, <code>ObsPeriod</code>, and <code>ObsValue</code>. Format-specific options are passed as <code>property=&lt;name&gt;=&lt;value&gt;</code>; set <code>sdmxdl.persistence.csv.ignoreHeader=true</code> to omit the CSV header. Over gRPC, the content is returned as bytes with its <code>mediaType</code> and <code>fileExtension</code>.</li>
+<li><code>ExportData</code> (<code>GET /{source}/{flow}/data:export</code>) returns the data set as a file to download in one of the formats of <code>ListExportFormats</code>, e.g. <code>{&quot;items&quot;: [{&quot;format&quot;: &quot;csv&quot;, &quot;mediaType&quot;: &quot;text/csv&quot;, &quot;fileExtension&quot;: &quot;csv&quot;, &quot;properties&quot;: [&quot;sdmxdl.persistence.csv.ignoreHeader&quot;], &quot;description&quot;: &quot;One row per observation, for spreadsheets&quot;}], &quot;total&quot;: 1}</code>. CSV uses the same columns as the default <code>fetch data</code> command: <code>Series</code>, <code>ObsAttributes</code>, <code>ObsPeriod</code>, and <code>ObsValue</code>. Format-specific options are passed as <code>property=&lt;name&gt;=&lt;value&gt;</code>; set <code>sdmxdl.persistence.csv.ignoreHeader=true</code> to omit the CSV header. Over gRPC, the content is returned as bytes with its <code>mediaType</code> and <code>fileExtension</code>.</li>
 <li>Listing operations (<code>/sources</code>, <code>/{source}/flows</code>, <code>/{source}/{flow}/dimensions</code>, <code>/{source}/{flow}/codes/{concept}</code>, …) return an object with the matching entries in <code>items</code> and their number before paging in <code>total</code>, e.g. <code>{&quot;items&quot;: [{&quot;id&quot;: &quot;A&quot;, &quot;name&quot;: &quot;Annual&quot;}, {&quot;id&quot;: &quot;Q&quot;, &quot;name&quot;: &quot;Quarterly&quot;}], &quot;total&quot;: 2}</code>. Use <code>offset</code> with <code>maxResults</code> to page through them. With a <code>query</code>, <code>scores</code> gives the relevance of each item, in the same order, from 1 (best) down to 0 (excluded).</li>
 <li>Empty fields are omitted from JSON responses: an empty list has no <code>items</code> and a <code>total</code> of <code>0</code> is omitted, so default them (e.g. <code>payload.get(&quot;items&quot;, [])</code>).</li>
 <li><code>ListAvailability</code> returns one item per selected dimension, with its id and codes, e.g. <code>{&quot;items&quot;: [{&quot;dimension&quot;: &quot;FREQ&quot;, &quot;codes&quot;: [{&quot;id&quot;: &quot;A&quot;, &quot;name&quot;: &quot;Annual&quot;}]}], &quot;total&quot;: 1}</code>. Its <code>dimension</code> parameter takes a dimension id, a zero-based index, nothing for the first wildcard dimension of the <code>key</code>, or <code>*</code> for every dimension (see <a
@@ -2093,7 +2093,7 @@ Each series has a <code>key</code>, optional series-level <code>meta</code>, and
 <li>Errors are returned as <a
   class="gdoc-markdown__link"
   href="https://www.rfc-editor.org/rfc/rfc9457"
->problem details</a> (<code>application/problem+json</code>) with an extra <code>reason</code> (<code>INVALID_ARGUMENT</code>, <code>RESOURCE_NOT_FOUND</code>, <code>UPSTREAM_HTTP_ERROR</code>, <code>UPSTREAM_TIMEOUT</code>, <code>UPSTREAM_UNREACHABLE</code>, <code>UPSTREAM_ERROR</code>, <code>INTERNAL_ERROR</code>), the <code>source</code> when known and the <code>upstreamStatus</code> of an upstream HTTP error, e.g. <code>{&quot;type&quot;: &quot;about:blank&quot;, &quot;title&quot;: &quot;Not Found&quot;, &quot;status&quot;: 404, &quot;detail&quot;: &quot;Missing source 'XYZ'&quot;, &quot;reason&quot;: &quot;RESOURCE_NOT_FOUND&quot;, &quot;source&quot;: &quot;XYZ&quot;}</code>. The gRPC endpoint returns the same information as a status code with an <code>ErrorInfo</code> detail (domain <code>sdmx-dl</code>).</li>
+>problem details</a> (<code>application/problem+json</code>) with an extra <code>reason</code> (<code>INVALID_ARGUMENT</code>, <code>RESOURCE_NOT_FOUND</code>, <code>TOO_MANY_SERIES</code>, <code>UPSTREAM_HTTP_ERROR</code>, <code>UPSTREAM_TIMEOUT</code>, <code>UPSTREAM_UNREACHABLE</code>, <code>UPSTREAM_ERROR</code>, <code>INTERNAL_ERROR</code>), the <code>source</code> when known and the <code>upstreamStatus</code> of an upstream HTTP error, e.g. <code>{&quot;type&quot;: &quot;about:blank&quot;, &quot;title&quot;: &quot;Not Found&quot;, &quot;status&quot;: 404, &quot;detail&quot;: &quot;Missing source 'XYZ'&quot;, &quot;reason&quot;: &quot;RESOURCE_NOT_FOUND&quot;, &quot;source&quot;: &quot;XYZ&quot;}</code>. The gRPC endpoint returns the same information as a status code with an <code>ErrorInfo</code> detail (domain <code>sdmx-dl</code>).</li>
 </ul>
 <div class="flex align-center gdoc-page__anchorwrap">
     <h2 id="mcp-endpoint"
