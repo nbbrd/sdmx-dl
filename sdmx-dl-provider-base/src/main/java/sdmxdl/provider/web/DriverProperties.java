@@ -72,6 +72,16 @@ public class DriverProperties {
             LongProperty.of(DRIVER_PROPERTY_PREFIX + ".cacheDataTtl", TimeUnit.MINUTES.toMillis(5));
 
     /**
+     * Defines the max number of series that a data request can receive from a source. This
+     * limit is intended to fail fast instead of exhausting memory on huge flows. It is resolved
+     * from the source properties, then the system properties, then the environment variables.
+     * A value of zero or less disables the limit. Default value is 500000.
+     */
+    @PropertyDefinition
+    public static final IntProperty MAX_SERIES_PROPERTY =
+            IntProperty.of(DRIVER_PROPERTY_PREFIX + ".maxSeries", 500_000);
+
+    /**
      * Defines the max number of redirects to be followed by HTTP client. This
      * limit is intended to prevent infinite loop. Default value is 5.
      */

@@ -42,6 +42,7 @@ public class InseeDriverTest {
                         READ_TIMEOUT_PROPERTY,
                         MAX_REDIRECTS_PROPERTY,
                         CACHE_META_TTL_PROPERTY,
-                        CACHE_DATA_TTL_PROPERTY));
+                        CACHE_DATA_TTL_PROPERTY,
+                        MAX_SERIES_PROPERTY));
     }
 }

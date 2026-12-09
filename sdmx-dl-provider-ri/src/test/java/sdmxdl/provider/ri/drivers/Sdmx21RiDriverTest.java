@@ -69,6 +69,7 @@ public class Sdmx21RiDriverTest {
                         OBS_COUNT_SUPPORTED_PROPERTY,
                         CACHE_META_TTL_PROPERTY,
                         CACHE_DATA_TTL_PROPERTY,
+                        MAX_SERIES_PROPERTY,
                         RATE_LIMITING_PROPERTY,
                         HTTP_CACHING_PROPERTY,
                         COOKIE_PROPERTY));

@@ -16,6 +16,7 @@ import java.net.http.HttpTimeoutException;
 import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLException;
 import sdmxdl.ResourceNotFoundException;
+import sdmxdl.TooManySeriesException;
 import sdmxdl.web.HttpStatusException;
 
 /**
@@ -36,6 +37,7 @@ record ApiError(Status.Code grpcCode, int httpStatus, String reason, String deta
 
     static final String INVALID_ARGUMENT = "INVALID_ARGUMENT";
     static final String RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND";
+    static final String TOO_MANY_SERIES = "TOO_MANY_SERIES";
     static final String UPSTREAM_HTTP_ERROR = "UPSTREAM_HTTP_ERROR";
     static final String UPSTREAM_TIMEOUT = "UPSTREAM_TIMEOUT";
     static final String UPSTREAM_UNREACHABLE = "UPSTREAM_UNREACHABLE";
@@ -50,6 +52,9 @@ record ApiError(Status.Code grpcCode, int httpStatus, String reason, String deta
         }
         if (find(actual, ResourceNotFoundException.class) != null) {
             return new ApiError(Status.Code.NOT_FOUND, 404, RESOURCE_NOT_FOUND, detail, null);
+        }
+        if (find(actual, TooManySeriesException.class) != null) {
+            return new ApiError(Status.Code.RESOURCE_EXHAUSTED, 422, TOO_MANY_SERIES, detail, null);
         }
         HttpStatusException http = find(actual, HttpStatusException.class);
         if (http != null) {
@@ -148,6 +153,7 @@ record ApiError(Status.Code grpcCode, int httpStatus, String reason, String deta
             case 401 -> "Unauthorized";
             case 403 -> "Forbidden";
             case 404 -> "Not Found";
+            case 422 -> "Unprocessable Content";
             case 429 -> "Too Many Requests";
             case 503 -> "Service Unavailable";
             case 504 -> "Gateway Timeout";

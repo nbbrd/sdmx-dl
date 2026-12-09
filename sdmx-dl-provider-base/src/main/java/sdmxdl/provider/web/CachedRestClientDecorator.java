@@ -19,6 +19,7 @@ package sdmxdl.provider.web;
 import static sdmxdl.DataSet.toDataSet;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -222,6 +223,8 @@ final class CachedRestClientDecorator implements RestClientDecorator {
     private DataSet copyData(DataRef ref, Structure structure) throws IOException {
         try (Stream<Series> stream = decorated.getData(ref, structure)) {
             return stream.collect(toDataSet(ref.getFlowRef(), ref.getQuery()));
+        } catch (UncheckedIOException ex) {
+            throw ex.getCause();
         }
     }
 

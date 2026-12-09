@@ -43,6 +43,7 @@ public class Sdmx21DriverTest {
                         MAX_REDIRECTS_PROPERTY,
                         CACHE_META_TTL_PROPERTY,
                         CACHE_DATA_TTL_PROPERTY,
+                        MAX_SERIES_PROPERTY,
                         NEEDS_CREDENTIALS_PROPERTY,
                         NEEDS_URL_ENCODING_PROPERTY,
                         SUPPORTS_COMPRESSION_PROPERTY,
