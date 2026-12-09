@@ -592,7 +592,8 @@ class SearchHtmlTest {
     void testKeyboardHelpAndFocus() {
         open("");
         pressKey("?");
-        waitFor("document.getElementById('help-modal').classList.contains('show')");
+        // Bootstrap handles Escape on the modal itself, which gets the focus once fully shown
+        waitFor("document.getElementById('help-modal').contains(document.activeElement)");
         new Actions(driver).sendKeys(Keys.ESCAPE).perform();
         waitFor("!document.getElementById('help-modal').classList.contains('show')");
 

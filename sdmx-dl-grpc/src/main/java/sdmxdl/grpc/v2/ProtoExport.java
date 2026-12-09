@@ -59,7 +59,8 @@ class ProtoExport {
                 .setMediaType(info.getMediaType())
                 .setFileExtension(stripDot(info.getFileExtension()))
                 .addAllProperties(persistence.getPersistencePropertyNames());
-        if (info.getDescription() != null) result.setDescription(info.getDescription());
+        String description = info.getDescription();
+        if (description != null) result.setDescription(description);
         return result.build();
     }
 
