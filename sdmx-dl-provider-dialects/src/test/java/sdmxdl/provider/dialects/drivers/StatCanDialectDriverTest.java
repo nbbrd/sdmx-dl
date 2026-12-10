@@ -18,10 +18,16 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import nbbrd.io.Resource;
 import nbbrd.io.text.TextParser;
 import org.assertj.core.api.Assertions;
@@ -170,18 +176,19 @@ public class StatCanDialectDriverTest {
             labels.put(Languages.parse("fr"), "Structure de données");
 
             for (Map.Entry<Languages, String> label : labels.entrySet()) {
-                assertThat(toSdmxRepository(x, 10100001, label.getKey())).satisfies(repo -> {
-                    assertThat(repo.getStructures()).singleElement().satisfies(dsd -> {
-                        assertThat(dsd.getDimensions()).hasSize(2);
-                        assertThat(dsd.getAttributes()).hasSize(8);
-                        assertThat(dsd.getName()).startsWith(label.getValue());
-                        assertThat(dsd.getRef()).isEqualTo(toDataStructureRef(10100001));
-                    });
-                    assertThat(repo.getDataSets()).singleElement().satisfies(dataSet -> {
-                        assertThat(dataSet.getData()).hasSize(14);
-                        assertThat(dataSet.getRef()).isEqualTo(toDataflowRef(10100001));
-                    });
-                });
+                assertThat(toSdmxRepository(x, 10100001, label.getKey(), NO_EVENT))
+                        .satisfies(repo -> {
+                            assertThat(repo.getStructures()).singleElement().satisfies(dsd -> {
+                                assertThat(dsd.getDimensions()).hasSize(2);
+                                assertThat(dsd.getAttributes()).hasSize(8);
+                                assertThat(dsd.getName()).startsWith(label.getValue());
+                                assertThat(dsd.getRef()).isEqualTo(toDataStructureRef(10100001));
+                            });
+                            assertThat(repo.getDataSets()).singleElement().satisfies(dataSet -> {
+                                assertThat(dataSet.getData()).hasSize(14);
+                                assertThat(dataSet.getRef()).isEqualTo(toDataflowRef(10100001));
+                            });
+                        });
             }
         }
 
@@ -193,7 +200,10 @@ public class StatCanDialectDriverTest {
                 Files.copy(stream, x.toPath());
             }
 
-            assertThat(toSdmxRepository(x, 34100158, ANY).getDataSets().get(0).getData())
+            assertThat(toSdmxRepository(x, 34100158, ANY, NO_EVENT)
+                            .getDataSets()
+                            .get(0)
+                            .getData())
                     .has(uniqueSeriesKeys())
                     .have(uniqueObs())
                     .filteredOn(Series::getKey, Key.parse("1"))
@@ -206,6 +216,82 @@ public class StatCanDialectDriverTest {
                             .singleElement()
                             .isEqualTo(obsOf("2021-07-01", "P1M", 274.067)));
         }
+
+        @Test
+        public void testRevisionWithPrefixedDimension(@TempDir File tmp) throws IOException {
+            File x = copyResource(tmp, "statcan-16100044.zip");
+            List<String> events = new ArrayList<>();
+
+            assertThat(toSdmxRepository(x, 16100044, ANY, events::add).getDataSets())
+                    .singleElement()
+                    .satisfies(dataSet -> assertThat(dataSet.getData())
+                            .has(uniqueSeriesKeys())
+                            .filteredOn(Series::getKey, Key.parse("1.1.1"))
+                            .singleElement()
+                            .satisfies(series -> assertThat(series.getObs())
+                                    .extracting(Obs::getPeriod)
+                                    .containsExactly(
+                                            periodOf("2024-01-01", "P1M"),
+                                            periodOf("2024-02-01", "P1M"),
+                                            periodOf("2024-03-01", "P1M"))));
+            assertThat(events).isEmpty();
+        }
+
+        @Test
+        public void testUnreadableRevision(@TempDir File tmp) throws IOException {
+            File x = copyResource(tmp, "statcan-10100001.zip");
+            try (FileSystem zip = FileSystems.newFileSystem(x.toPath(), (ClassLoader) null)) {
+                Files.write(zip.getPath("10100001_2.xml"), "<Series".getBytes(StandardCharsets.UTF_8));
+            }
+            List<String> events = new ArrayList<>();
+
+            assertThat(toSdmxRepository(x, 10100001, ANY, events::add).getDataSets())
+                    .singleElement()
+                    .satisfies(dataSet -> assertThat(dataSet.getData()).hasSize(14));
+            assertThat(events).singleElement().asString().startsWith("Skipping unreadable revision '10100001_2.xml'");
+        }
+
+        @Test
+        public void testStructureOnlyArchive(@TempDir File tmp) throws IOException {
+            File x = copyResource(tmp, "statcan-10100001.zip");
+            try (FileSystem zip = FileSystems.newFileSystem(x.toPath(), (ClassLoader) null)) {
+                Files.delete(zip.getPath("10100001_1.xml"));
+            }
+
+            assertThat(toSdmxRepository(x, 10100001, ANY, NO_EVENT)).satisfies(repo -> {
+                assertThat(repo.getStructures()).hasSize(1);
+                assertThat(repo.getDataSets()).isEmpty();
+            });
+        }
+
+        @Test
+        public void testFixPrefixedDimensions() {
+            Structure dsd = Structure.builder()
+                    .ref(toDataStructureRef(1))
+                    .dimension(Dimension.builder().id("A").name("A").build())
+                    .dimension(Dimension.builder().id("B").name("B").build())
+                    .primaryMeasureId("OBS_VALUE")
+                    .name("dsd")
+                    .build();
+
+            assertThat(fixPrefixedDimensions(dsd, Collections.singletonMap("UOM", "1")))
+                    .isEmpty();
+
+            assertThat(fixPrefixedDimensions(dsd, Collections.singletonMap("CON_B", "1")))
+                    .hasValueSatisfying(fixed -> assertThat(fixed.getDimensions())
+                            .extracting(Dimension::getId)
+                            .containsExactly("A", "CON_B"));
+        }
+    }
+
+    private static final Consumer<String> NO_EVENT = ignore -> {};
+
+    private static File copyResource(File tmp, String fileName) throws IOException {
+        File result = tmp.toPath().resolve(fileName).toFile();
+        try (InputStream stream = Resource.newInputStream(StatCanDialectDriverTest.class, fileName)) {
+            Files.copy(stream, result.toPath());
+        }
+        return result;
     }
 
     @ParameterizedTest

@@ -139,12 +139,16 @@ or in the WDS coordinate/vector endpoints.
 
 ### Recommended actions
 
-- [ ] Update `StatCanDialectDriverTest.csv` (`minFlowCount` 5924 → 8000)
-- [ ] Make one bad revision file non-fatal in `Converter.parseData` (skip it with a log entry, or map `CON_<dimId>` to `<dimId>`). Add a unit test with a fixture derived from `16100044` revisions 58–60
-- [ ] Throw a clear error when a zip has no data entry (e.g. "STATCAN provides no SDMX data for table 98100014; use the CSV download or `STATCAN_CENSUS`") instead of returning an empty dataset
-- [ ] Check `FullTableDownloadSDMX.status` against `SUCCESS`, and wrap `ThrowingStatusException` of the zip download in `HttpStatusException` with the URL
-- [ ] Validate the flow against the catalog in `getData`/`getDataStream`, as `getMeta` does
-- [ ] Delete the temp zip in a `finally` block in `getStructAndData`
+- [x] Update `StatCanDialectDriverTest.csv` (`minFlowCount` 5924 → 8000)
+- [x] Make one bad revision file non-fatal in `Converter.parseData` (skip it with a log entry, or map `CON_<dimId>` to `<dimId>`). Add a unit test with a fixture derived from `16100044` revisions 58–60
+  - Done both: `@SdmxFix(id=1)` `fixPrefixedDimensions` reparses a failing revision with `CON_<dimId>` dimension ids (keeps the 2024-02 and 2024-03 observations), and any revision still unreadable is skipped with a `Skipping unreadable revision …` event. Fixture `statcan-16100044.zip`; `DF_16100044` now returns its 40 series
+- [x] Throw a clear error when a zip has no data entry (e.g. "STATCAN provides no SDMX data for table 98100014; use the CSV download or `STATCAN_CENSUS`") instead of returning an empty dataset
+  - The repository keeps the structure (so `list dimensions` still works) and `getData` throws `STATCAN provides no SDMX data for table 98100014: its archive only contains the data structure`
+- [x] Check `FullTableDownloadSDMX.status` against `SUCCESS`, and wrap `ThrowingStatusException` of the zip download in `HttpStatusException` with the URL
+  - `DF_98100656` → `HTTP 404 on 'https://www150.statcan.gc.ca/n1/tbl/sdmx/98100656-SDMX.zip'`
+- [x] Validate the flow against the catalog in `getData`/`getDataStream`, as `getMeta` does
+  - `DF_99999999` → `Missing flow 'all,DF_99999999,latest' from 'DIALECTS_STATCAN:STATCAN'`
+- [x] Delete the temp zip in a `finally` block in `getStructAndData` (also on a failed copy)
 
 ### Open questions
 

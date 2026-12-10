@@ -6,6 +6,7 @@ import static java.util.regex.Pattern.compile;
 import static java.util.stream.Collectors.toMap;
 import static sdmxdl.Confidentiality.PUBLIC;
 import static sdmxdl.DataSet.toDataSet;
+import static sdmxdl.provider.SdmxFix.Category.CONTENT;
 import static sdmxdl.provider.web.DriverProperties.CACHE_DATA_TTL_PROPERTY;
 import static sdmxdl.provider.web.DriverProperties.CACHE_META_TTL_PROPERTY;
 import static sdmxdl.provider.web.WebValidators.dataflowRefOf;
@@ -19,13 +20,13 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
-import nbbrd.design.MightBePromoted;
 import nbbrd.design.NonNegative;
 import nbbrd.design.VisibleForTesting;
 import nbbrd.io.FileParser;
@@ -36,7 +37,9 @@ import nbbrd.io.http.ext.ThrowingStatusException;
 import nbbrd.io.net.MediaType;
 import nbbrd.io.text.BaseProperty;
 import nbbrd.service.ServiceProvider;
+import org.jspecify.annotations.Nullable;
 import sdmxdl.*;
+import sdmxdl.EventListener;
 import sdmxdl.ext.Cache;
 import sdmxdl.format.DataCursor;
 import sdmxdl.format.ObsParser;
@@ -98,7 +101,8 @@ public final class StatCanDialectDriver implements Driver {
                     HasMarker.of(source),
                     source.getEndpoint(),
                     languages,
-                    httpFactory.createHttpClient(source, context));
+                    httpFactory.createHttpClient(source, context),
+                    context.getEventListener(source));
 
             StatCanClient cachedClient = CachedStatCanClient.of(
                     client,
@@ -142,30 +146,27 @@ public final class StatCanDialectDriver implements Driver {
             return MetaSet.builder().flow(flow).structure(structure).build();
         }
 
-        private Optional<DataSet> getDataSet(FlowRef ref) throws IOException {
-            int productId = Converter.fromDataflowRef(ref);
-            return client.getStructAndData(productId).getDataSet(ref);
-        }
+        private DataSet getDataSet(DatabaseRef database, FlowRef ref) throws IOException {
+            Converter.DATAFLOW_REF_VALIDATOR.checkValidity(ref);
+            ConnectionSupport.getFlowFromFlows(database, ref, this, client);
 
-        @MightBePromoted
-        private static DataSet emptyDataSet(@NonNull FlowRef flowRef, @NonNull Query query) {
-            return DataSet.builder().ref(flowRef).query(query).build();
+            int productId = Converter.fromDataflowRef(ref);
+            return client.getStructAndData(productId)
+                    .getDataSet(ref)
+                    .orElseThrow(() -> new IOException("STATCAN provides no SDMX data for table " + productId
+                            + ": its archive only contains the data structure"));
         }
 
         @Override
         public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
                 throws IOException {
-            return getDataSet(flowRef)
-                    .map(dataSet -> dataSet.getData(query))
-                    .orElseGet(() -> emptyDataSet(flowRef, query));
+            return getDataSet(database, flowRef).getData(query);
         }
 
         @Override
         public @NonNull Stream<Series> getDataStream(
                 @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) throws IOException {
-            return getDataSet(flowRef)
-                    .map(dataSet -> dataSet.getDataStream(query))
-                    .orElseGet(Stream::empty);
+            return getDataSet(database, flowRef).getDataStream(query);
         }
 
         @Override
@@ -212,6 +213,7 @@ public final class StatCanDialectDriver implements Driver {
         private final URI endpoint;
         private final Languages langs;
         private final HttpClient client;
+        private final @Nullable EventListener onEvent;
 
         @Override
         public @NonNull List<Flow> getFlows() throws IOException {
@@ -223,12 +225,22 @@ public final class StatCanDialectDriver implements Driver {
         @Override
         public @NonNull DataRepository getStructAndData(int productId) throws IOException {
             FullTableDownloadSDMX ref = getFullTableDownloadSDMX(productId);
-            File downloaded = getFullTableDownloadSDMX(ref);
-            DataRepository result = Converter.toSdmxRepository(downloaded, productId, langs);
-            if (!downloaded.delete()) {
-                throw new IOException("Cannot delete temp file");
+            if (!FullTableDownloadSDMX.SUCCESS.equals(ref.getStatus())) {
+                throw new IOException(
+                        "Failed to get the SDMX archive of table " + productId + ": status '" + ref.getStatus() + "'");
             }
-            return result;
+            File downloaded = getFullTableDownloadSDMX(ref);
+            try {
+                return Converter.toSdmxRepository(downloaded, productId, langs, this::reportEvent);
+            } finally {
+                Files.deleteIfExists(downloaded.toPath());
+            }
+        }
+
+        private void reportEvent(String message) {
+            if (onEvent != null) {
+                onEvent.accept(marker.toString(), message);
+            }
         }
 
         @Override
@@ -287,9 +299,16 @@ public final class StatCanDialectDriver implements Driver {
             try (HttpResponse response = client.send(request)) {
                 try (InputStream stream = response.getBody()) {
                     Path result = Files.createTempFile("fullTable", ".zip");
-                    Files.copy(stream, result, StandardCopyOption.REPLACE_EXISTING);
+                    try {
+                        Files.copy(stream, result, StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException ex) {
+                        Files.deleteIfExists(result);
+                        throw ex;
+                    }
                     return result.toFile();
                 }
+            } catch (ThrowingStatusException ex) {
+                throw new HttpStatusException(ex.getResponseCode(), request.getQuery(), ex);
             }
         }
     }
@@ -405,6 +424,8 @@ public final class StatCanDialectDriver implements Driver {
     @lombok.Value
     static class FullTableDownloadSDMX {
 
+        static final String SUCCESS = "SUCCESS";
+
         String status;
         URI object;
 
@@ -473,15 +494,19 @@ public final class StatCanDialectDriver implements Driver {
                     .build();
         }
 
-        static DataRepository toSdmxRepository(File fullTable, int productId, Languages langs) throws IOException {
+        static DataRepository toSdmxRepository(File fullTable, int productId, Languages langs, Consumer<String> onEvent)
+                throws IOException {
             try (ZipFile zipFile = new ZipFile(fullTable)) {
 
                 Structure dsd = parseStruct(zipFile, langs);
+                List<ZipEntry> dataEntries = getDataEntries(zipFile);
 
-                return DataRepository.builder()
-                        .structure(dsd)
-                        .dataSet(parseData(zipFile, dsd).collect(toDataSet(toDataflowRef(productId), Query.ALL)))
-                        .build();
+                DataRepository.Builder result = DataRepository.builder().structure(dsd);
+                if (!dataEntries.isEmpty()) {
+                    result.dataSet(parseData(zipFile, dataEntries, dsd, onEvent)
+                            .collect(toDataSet(toDataflowRef(productId), Query.ALL)));
+                }
+                return result.build();
             }
         }
 
@@ -501,23 +526,82 @@ public final class StatCanDialectDriver implements Driver {
             }
         }
 
-        private static Stream<Series> parseData(ZipFile file, Structure dsd) throws IOException {
+        private static List<ZipEntry> getDataEntries(ZipFile file) {
+            return file.stream()
+                    .filter(entry -> !isDataStructure(entry))
+                    .sorted(Comparator.comparingInt(Converter::getRevisionNumber))
+                    .collect(Collectors.toList());
+        }
+
+        private static Stream<Series> parseData(
+                ZipFile file, List<ZipEntry> dataEntries, Structure dsd, Consumer<String> onEvent) throws IOException {
+            List<Series> result = new ArrayList<>();
+            for (ZipEntry entry : dataEntries) {
+                result.addAll(parseRevision(file, entry, dsd, onEvent));
+            }
+            return result.stream().collect(Collectors.groupingBy(Series::getKey)).values().stream()
+                    .map(Converter::combineObservationsByPeriod);
+        }
+
+        private static List<Series> parseRevision(
+                ZipFile file, ZipEntry entry, Structure dsd, Consumer<String> onEvent) {
+            try {
+                return parseSeries(file, entry, dsd);
+            } catch (IOException ex) {
+                try {
+                    Optional<Structure> fixedDsd =
+                            fixPrefixedDimensions(dsd, getFirstSeriesAttributes(file, entry, dsd));
+                    if (fixedDsd.isPresent()) {
+                        return parseSeries(file, entry, fixedDsd.get());
+                    }
+                } catch (IOException retryEx) {
+                    ex.addSuppressed(retryEx);
+                }
+                onEvent.accept("Skipping unreadable revision '" + entry.getName() + "': " + ex.getMessage());
+                return Collections.emptyList();
+            }
+        }
+
+        private static List<Series> parseSeries(ZipFile file, ZipEntry entry, Structure dsd) throws IOException {
             FileParser<Stream<Series>> parser =
                     SdmxXmlStreams.compactData21(dsd, ObsParser::newDefault).andThen(DataCursor::asCloseableStream);
 
-            try {
-                return file.stream()
-                        .filter(entry -> !isDataStructure(entry))
-                        .sorted(Comparator.comparingInt(Converter::getRevisionNumber))
-                        .map(entry -> asSource(file, entry))
-                        .flatMap(IOFunction.unchecked(parser::parseStream))
-                        .collect(Collectors.groupingBy(Series::getKey))
-                        .values()
-                        .stream()
-                        .map(Converter::combineObservationsByPeriod);
+            try (Stream<Series> series = parser.parseStream(asSource(file, entry))) {
+                return series.collect(Collectors.toList());
             } catch (UncheckedIOException ex) {
                 throw ex.getCause();
             }
+        }
+
+        private static Map<String, String> getFirstSeriesAttributes(ZipFile file, ZipEntry entry, Structure dsd)
+                throws IOException {
+            try (DataCursor cursor =
+                    SdmxXmlStreams.compactData21(dsd, ObsParser::newDefault).parseStream(asSource(file, entry))) {
+                return cursor.nextSeries() ? cursor.getSeriesAttributes() : Collections.emptyMap();
+            }
+        }
+
+        static final String DIMENSION_PREFIX = "CON_";
+
+        @SdmxFix(
+                id = 1,
+                category = CONTENT,
+                cause =
+                        "Some revision files prefix a dimension id with 'CON_' (December 2026: revisions 59 and 60 of table 16100044)")
+        static Optional<Structure> fixPrefixedDimensions(Structure dsd, Map<String, String> seriesAttributes) {
+            List<Dimension> dimensions = dsd.getDimensions().stream()
+                    .map(dimension -> seriesAttributes.containsKey(DIMENSION_PREFIX + dimension.getId())
+                            ? dimension.toBuilder()
+                                    .id(DIMENSION_PREFIX + dimension.getId())
+                                    .build()
+                            : dimension)
+                    .collect(Collectors.toList());
+            return dimensions.equals(dsd.getDimensions())
+                    ? Optional.empty()
+                    : Optional.of(dsd.toBuilder()
+                            .clearDimensions()
+                            .dimensions(dimensions)
+                            .build());
         }
 
         private static int getRevisionNumber(ZipEntry entry) {
