@@ -520,3 +520,137 @@ All open questions have been resolved (confirmed live 2026-06-24):
 - INE table/series identifier guide: `https://www.ine.es/dyngs/DAB/index.htm?cid=1104`
 - License: `https://creativecommons.org/licenses/by/4.0/deed.es`
 
+
+---
+
+## Re-evaluation 2026-12-10
+
+> Mode: standard — Reason: periodic audit (driver never re-evaluated since implementation)
+> Code baseline: d9c74767f — Probes run live on 2026-12-10
+
+### Summary
+
+INE is reachable and the data path is sound: 14/14 sampled tables return 200 with data. The
+random invariant harness (seed 20261210) finds 0 violations on 16 tables, and CLI series/obs counts
+match raw HTTP exactly. However, **one of the three web-query rows is broken** (`ADRH/30656`), and
+not because of the server: dimensions are ordered and named **by label**, and INE has renamed
+variables since July. The same series that was `6124.72.284048` is now `284048.6124.72` in English and
+`6124.284048.72` in Spanish, so **series keys are neither stable over time nor portable across
+languages**. Smaller findings: a permanent "volume restriction" status object (about 1% of tables)
+is reported as "service busy"; the HTTP 500 → empty-table fallback no longer has a trigger; the
+declared monitor does not exist in sdmx-upptime; and the catalog grew to 166 operations and 7,219
+table listings.
+
+### Claims
+
+| #  | Claim | Origin (file:line) | Without | With | Verdict |
+|----|-------|--------------------|---------|------|---------|
+| 1  | Endpoint is `https://servicios.ine.es/wstempus/jsCache` | `IneDialectDriver.java:90`, ce29e62cc | `js/EN/DATOS_TABLA/24077` → **301** `Location: /wstempus/jsCache/…` (only for `DATOS_TABLA`; `js/EN/OPERACIONES_DISPONIBLES` → 200) | `jsCache` → 200 on all 3 endpoints | ✅ Still needed |
+| 2  | Languages `EN` / `ES` by path segment | `toLangCode` | — | `EN` and `ES` `OPERACIONES_DISPONIBLES` → 200, 166 items each | ✅ Unchanged |
+| 3  | `tip=AM` required (`tip=A` has no `MetaData`) | `getTable` :284, correction #3 | `tip=A` fields: `COD,Nombre,T3_Unidad,T3_Escala,Data` | `tip=AM` adds `MetaData` | ✅ Still needed |
+| 4  | `Fecha` is ISO 8601 with offset; granularity derived from `T3_Periodo` | `parseFecha`, `getDuration` | — | `"Fecha":"2026-10-01T00:00:00.000+02:00"`, `"T3_Periodo":"M10"` | ✅ Unchanged |
+| 5  | HTTP 200 + non-array status object while a table is computed ("Peticion en proceso…") → IOException | `openArrayReader` :216, correction #10 | not observed in 100 + 30 + 14 table fetches | — | ❓ Not reproducible (transient by nature; keep the guard) |
+| 6  | HTTP 500 on `DATOS_TABLA` → empty structure and data set | `getTable` :308 | trigger was an unknown `tv=` value (`tv=3:999999` → **500**, still true), but the driver no longer sends `tv`; unknown table `DATOS_TABLA/999999999` → **404** HTML | 0/144 table fetches returned 500 | ❓ Not reproducible — the only known trigger is gone. The fallback now hides real server errors as an empty flow |
+| 7  | Codes are the value `Id` (`Codigo` collides) | correction #4 | `24077`: `Regional totals/National` `Codigo=00`, `ECOICOP/Overall` `Codigo=00` | `Id` 16473 / 304092 | ✅ Still needed |
+| 8  | Co-occurrence merge of mutually-exclusive variables | `groupVariables` :749, correction #8 | — | `76136`: `Autonomous Communities and Cities / Regional totals`; `30656`: `Districts / Municipalities / Sections` | ✅ Still needed |
+| 9  | Dimensions ordered **by name** so that `getMeta`/`getData` agree | `groupItems.sort` :777 | — | order follows labels, which drift (see New findings 1) | ❌ Insufficient: consistent within one response, unstable across time and languages |
+| 10 | Labels differ between calls → structure and data from one fetch | correction #9 | — | labels changed since July (`Type of data` → `Index and rates` on IPC; a new `ACCOUNTING BALANCES` on ADRH) | ✅ Still needed (and the cause of #9) |
+| 11 | A table can be reachable by id but not listed (`50902` not under `IPC`) | correction #6 | `TABLAS_OPERACION/IPC` still does not list `50902` | `24077`, `76136` listed | ✅ Unchanged |
+| 12 | Table names not unique → `Flow.description` | correction #11 | `IPS`: 9 tables, all `Services sector price index by sectors` | descriptions differ (frequency · code · period) | ✅ Still needed |
+| 13 | `getFlows` without a database throws | `getFlows` | CLI `list flows INE` → `IOException: A database (operation code) must be specified` | `-d IPC` → 59 flows | ✅ Unchanged |
+| 14 | Only `DATA_QUERY_ALL_KEYWORD`; detail/time range/obs count applied client-side | `getSupportedFeatures` :178 | server supports `date=20250101:20251231` (12 obs instead of 298), `date=20250101:` (22), `nult=3` (2 obs, see open questions) | whole table always fetched | 🔄 Under-declared by design: server filters exist but would break the single-fetch consistency (#10) and the whole-table cache |
+| 15 | Web query `IPC/24077/all`: 3 dims, ≥ 1 series, ≥ 1 obs | `IneDialectDriverTest.csv:2` | — | 1 series, 298 obs | ✅ Holds |
+| 16 | Web query `IPC/76136/8995.304092.74` | `IneDialectDriverTest.csv:3` | — | 1 series, 298 obs | ✅ Holds (label order unchanged by luck) |
+| 17 | Web query `ADRH/30656/6124.72.284048` | `IneDialectDriverTest.csv:4` | — | **0 series**; Maven `testBuiltinSources[3]` fails (`Expecting size of`) | ❌ Broken: the key is now `284048.6124.72` |
+
+### Drift
+
+| Item | Before (source) | Now | Status |
+|------|-----------------|-----|--------|
+| Endpoint | `jsCache` (ce29e62cc, 2026-08-14) | `jsCache`; `js` still 301 on `DATOS_TABLA` | unchanged |
+| Operations | 112 (2026-06-24) | 166 (EN and ES), single page (`page=2` → `[]`) | changed |
+| Operations with Tempus3 tables | not measured | 109 / 166; 57 return `[]` (PC-Axis-only operations, e.g. `EDSE`, `VIME`, `APEL`) | new data point |
+| Table listings | "~1 000–2 000" (estimate) | 7,219 listings, 6,973 distinct ids (246 tables listed under several operations); top: `EPA` 1,093, `CENSOP` 988, `ADRH` 540 | changed |
+| Operation codes | alphanumeric assumed | 13 codes contain `:` or `+` (`EEE:IND`, `I+D:AP`, `CMEA:T`, …); `EAES:Q` is used by two operations (ids 121 and 407) | new; works through sdmx-dl (`list flows -d EEE:IND` → 35, `-d I+D:AP` → 1) |
+| Table sizes | 30–54 KB per `nult=1` structure | full `tip=AM` fetch of up to 115 MB / 66 s (`EDES/35169`, 2,736 series, 976,752 obs); harness: 13/30 tables > 20 s | changed (full fetch is the price of #10) |
+| Random sample (seed 20261210, 15 ops × 2 tables) | n/a | 14/14 tables 200 with data; CLI obs counts identical to raw HTTP on 7 tables, series counts identical on 5 | healthy |
+| Status objects (100 tables, `nult=1`) | busy message only | 99 arrays, 1 `{"status" : "No puede mostrarse por restricciones de volumen"}` (`PERE/71121`); harness also hit `MNPN/32468` | new quirk |
+| Random invariant harness (seed 20261210, 30 tables, 20 s/table) | passed (2026-07-30) | 17 checked, 16 with data, 0 violations, 13 oversized, 1 volume-restricted | unchanged |
+| Monitor `upptime:/nbbrd/sdmx-upptime/INE` | declared | no `INE` entry in `summary.json` nor `.upptimerc.yml`; `check health` → empty monitor columns | broken |
+| `check health --checks access` | — | OK, 292 ms | unchanged |
+| Open issues | — | none (#1269, #1430 closed) | unchanged |
+| Duplicates | none | none | unchanged |
+
+### Through sdmx-dl
+
+| Source variant | Web-query rows passing | Notes |
+|----------------|------------------------|-------|
+| `INE` (current, `en`) | 2/3 | `ADRH/30656/6124.72.284048` → 0 series; the same series is `284048.6124.72` |
+| `INE` (`--languages es`) | n/a | `30656` dimensions: `DISTRITOS_MUNICIPIOS_SECCIONES, SALDOS_CONTABLES, TIPO_DE_DATO` → same series is `6124.284048.72` |
+
+No `RI_SDMX21` variant is possible: the API is proprietary JSON.
+
+### New findings
+
+#### 1. ❌ Dimension order and ids depend on labels: keys change over time and across languages
+
+`toStructure` names each dimension after its label (`toDimensionId`, :869), and `groupVariables`
+sorts the groups by label (:777). INE labels are not stable, and they are translated:
+
+```
+$ sdmx-dl list dimensions INE 30656 -d ADRH --languages en
+ACCOUNTING_BALANCES,ACCOUNTING BALANCES
+DISTRICTS_MUNICIPALITIES_SECTIONS,Districts / Municipalities / Sections
+TYPE_OF_DATA,Type of data
+$ sdmx-dl fetch keys INE 30656 all -d ADRH --languages en   → 284048.6124.72
+$ sdmx-dl list dimensions INE 30656 -d ADRH --languages es
+DISTRITOS_MUNICIPIOS_SECCIONES / SALDOS_CONTABLES / TIPO_DE_DATO
+$ sdmx-dl fetch keys INE 30656 all -d ADRH --languages es   → 6124.284048.72
+```
+
+The key `6124.72.284048` recorded on 2026-07-30 (72547ed60) no longer matches anything. A user who
+saved a key, or wrote a script in one language and ran it in another, silently gets 0 series.
+
+Case-sensitive sort makes this more fragile: the all-caps `ACCOUNTING BALANCES` now sorts first.
+The codes (value `Id`) are numeric and language-independent, so a label-free order is possible. For
+example, sort the groups by the smallest value `Id` of their first variable, or by a canonical
+signature of the value ids. The dimension *id* would also need a language-neutral form (e.g.
+`D<min value id>`, or the INE variable id from `SERIES_TABLA`), with the label kept in `name`.
+This is a breaking change for existing keys, but those already break when labels change.
+
+#### 2. 🆕 Permanent "volume restriction" status object is reported as "service busy"
+
+```
+GET /wstempus/jsCache/EN/DATOS_TABLA/32468?tip=AM            (MNPN, PROV-MUN)
+→ 200 application/json  {"status" : "No puede mostrarse por restricciones de volumen"}
+```
+
+The same body comes back with `nult=1`, `date=20230101:`, `tv=3:72` and from `SERIES_TABLA`, so the
+table cannot be fetched through the API at all. About 1/100 sampled tables are affected (`PERE/71121`,
+`MNPN/32468`). The driver error says `INE did not return a JSON array (service busy or table
+unavailable): {...}`. The quoted body helps, but "service busy" suggests retrying, which will never
+work. Recognise this status and report it as "table too large to be served by the INE API".
+
+#### 3. 🆕 Accented letters are dropped from dimension ids
+
+`toDimensionId` keeps only `[A-Z0-9]` after `toUpperCase`, so Spanish labels lose letters:
+`Índices y Tasas` → `NDICES_Y_TASAS`, `Comunidades y Ciudades Autónomas` → `…_AUT_NOMAS_…`.
+Strip the diacritics instead (`Normalizer.normalize(s, NFD)` + `\p{M}` removal). This becomes moot
+if finding 1 introduces language-neutral ids.
+
+### Recommended actions
+
+- [ ] Make the dimension order (and ideally the dimension ids) independent of labels and language (finding 1), then update the `ADRH` row and the unit-test expectations
+- [ ] If finding 1 is deferred, at least update `IneDialectDriverTest.csv` row `ADRH,30656` key `6124.72.284048` → `284048.6124.72`
+- [ ] Detect the `"No puede mostrarse por restricciones de volumen"` status and raise a non-retryable, explicit error (finding 2)
+- [ ] Remove the HTTP 500 → empty-table fallback in `getTable` (claim 6): its only trigger (`tv=`) is no longer sent, and it turns real server errors into silent empty flows
+- [ ] Strip diacritics in `toDimensionId` (finding 3), unless superseded by finding 1
+- [ ] Add an `INE` monitor to `nbbrd/sdmx-upptime` (external), or remove the `monitorOf` from the declaration until it exists
+- [ ] Update the "Probe results" figures of this file in the next evaluation (166 operations, 7,219 table listings)
+
+### Open questions
+
+- [ ] `nult=3` on monthly `24077` returned 2 observations: does `nult` count periods from the catalog end (including unpublished ones)? Only relevant if `Feature.DATA_QUERY_LAST_N`-like support is ever considered
+- [ ] Should `DATA_QUERY_TIME_RANGE` be supported via `date=` for very large tables (115 MB `EDES/35169`) at the cost of a second, label-inconsistent fetch? The current design deliberately trades size for consistency
+- [ ] No dialect driver sets `Dimension.index`, so `list dimensions` shows `Index` 0 for every dimension (cosmetic, all dialects)
+- [ ] 246 tables are listed under several operations: one table becomes one flow per database, with the same FlowRef. Is this a problem for flow search?
