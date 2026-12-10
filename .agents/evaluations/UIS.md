@@ -98,10 +98,10 @@ Through the CLI, the flow is validated against the indicator list first, so user
 
 ### Recommended actions
 
-- [ ] Update `UisDialectDriverTest.csv`: `minFlowCount` 1 → 5000 (5,556 now). Optionally `minObsCount` 1 → 10 (`CR.1`/`FRA` has 16).
-- [ ] Fix the `UIS` monitor in `nbbrd/sdmx-upptime`: point it to `https://api.uis.unesco.org/api/public/versions/default` instead of the retired `http://data.uis.unesco.org/RestSDMX/...` (external repository).
-- [ ] Parse `hints` in `IndicatorDataResponse`. Throw an `IOException` carrying the hint message when `records` is empty and a hint is present (e.g. `UIS::HINT::001` indicator not found), instead of returning an empty dataset.
-- [ ] Add offline unit tests with small JSON fixtures: indicators, geo units, data with null value / magnitude / qualifier, and the hint response.
+- [x] Update `UisDialectDriverTest.csv`: `minFlowCount` 1 → 5000 (5,556 now). Optionally `minObsCount` 1 → 10 (`CR.1`/`FRA` has 16). — Done (both); web query passes.
+- [ ] Fix the `UIS` monitor in `nbbrd/sdmx-upptime`: point it to `https://api.uis.unesco.org/api/public/versions/default` instead of the retired `http://data.uis.unesco.org/RestSDMX/...` (external repository). — Pending, outside this repository.
+- [x] Parse `hints` in `IndicatorDataResponse`. Throw an `IOException` carrying the hint message when `records` is empty and a hint is present (e.g. `UIS::HINT::001` indicator not found), instead of returning an empty dataset. — Done: `getRecordsOrThrow` throws `UIS provides no data for indicator '<code>': <code>: <message>`.
+- [x] Add offline unit tests with small JSON fixtures: indicators, geo units, data with null value / magnitude / qualifier, and the hint response. — Done: `testFlows`, `testStructure`, `testData`, `testDataHint` with `uis-*.json` fixtures.
 
 ### Open questions
 

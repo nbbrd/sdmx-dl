@@ -1,0 +1,41 @@
+[
+  {
+    "indicatorCode": "20222",
+    "name": "Technicians (FTE) - Not specified sectors",
+    "theme": "SCIENCE_TECHNOLOGY_INNOVATION",
+    "lastDataUpdate": "24/11/2026",
+    "lastDataUpdateDescription": "November 2026 Data Release",
+    "dataAvailability": {
+      "totalRecordCount": 657,
+      "timeLine": {
+        "min": 1996,
+        "max": 2025
+      },
+      "geoUnits": {
+        "types": [
+          "NATIONAL"
+        ]
+      }
+    }
+  },
+  {
+    "indicatorCode": "CR.1",
+    "name": "Completion rate, primary education, both sexes (%)",
+    "theme": "EDUCATION",
+    "lastDataUpdate": "12/11/2026",
+    "lastDataUpdateDescription": "November 2026 Data Release",
+    "dataAvailability": {
+      "totalRecordCount": 2958,
+      "timeLine": {
+        "min": 1990,
+        "max": 2026
+      },
+      "geoUnits": {
+        "types": [
+          "NATIONAL",
+          "REGIONAL"
+        ]
+      }
+    }
+  }
+]

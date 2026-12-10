@@ -1,0 +1,18 @@
+[
+  {
+    "id": "BEL",
+    "name": "Belgium",
+    "type": "NATIONAL"
+  },
+  {
+    "id": "FRA",
+    "name": "France",
+    "type": "NATIONAL"
+  },
+  {
+    "id": "GPE: Low income WB FY27, August 2026",
+    "name": "Low income WB FY27, August 2026",
+    "type": "REGIONAL",
+    "regionGroup": "GPE"
+  }
+]

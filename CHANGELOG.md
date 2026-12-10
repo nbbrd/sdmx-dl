@@ -59,6 +59,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![API] Fix keys with multiple codes ignoring a code that also appears inside a previous code (e.g. `RATIO_XDC+XDC`)
 - ![PROVIDER] Fix INE source issues found during re-evaluation: series keys depending on labels and language, misleading error on volume-restricted tables, server errors reported as empty tables, accents dropped from dimension ids
 - ![PROVIDER] Fix STATCAN source issues found during re-evaluation: tables failing on revisions with renamed dimensions, census tables silently returning no data, unclear errors on missing archives and unknown tables, temporary files left after failures
+- ![PROVIDER] Fix UIS source returning an empty result instead of an error when the API cannot find an indicator
 
 ## [3.2.0] - 2026-08-14
 

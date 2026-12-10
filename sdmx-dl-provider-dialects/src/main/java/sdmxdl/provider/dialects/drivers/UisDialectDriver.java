@@ -246,7 +246,7 @@ public final class UisDialectDriver implements Driver {
                 try (Reader reader = response.getBodyAsReader()) {
                     return Converter.toDataSet(
                             FlowRef.of(AGENCY, indicatorCode, VERSION),
-                            IndicatorDataResponse.parse(reader).getRecords());
+                            IndicatorDataResponse.parse(reader).getRecordsOrThrow(indicatorCode));
                 }
             }
         }
@@ -441,7 +441,16 @@ public final class UisDialectDriver implements Driver {
     @lombok.Value
     static class IndicatorDataResponse {
 
+        List<String> hints;
         List<IndicatorRecord> records;
+
+        @NonNull List<IndicatorRecord> getRecordsOrThrow(@NonNull String indicatorCode) throws IOException {
+            if (records.isEmpty() && !hints.isEmpty()) {
+                throw new IOException(
+                        "UIS provides no data for indicator '" + indicatorCode + "': " + String.join("; ", hints));
+            }
+            return records;
+        }
 
         static @NonNull IndicatorDataResponse parse(@NonNull Reader reader) {
             return GSON.fromJson(reader, IndicatorDataResponse.class);
@@ -456,12 +465,21 @@ public final class UisDialectDriver implements Driver {
 
         private static IndicatorDataResponse deserialize(
                 JsonElement json, Type typeOfT, JsonDeserializationContext context) {
-            JsonArray records = json.getAsJsonObject().getAsJsonArray("records");
-            List<IndicatorRecord> result = new ArrayList<>();
-            for (JsonElement element : records) {
-                result.add(context.deserialize(element, IndicatorRecord.class));
+            JsonObject x = json.getAsJsonObject();
+            List<String> hints = new ArrayList<>();
+            JsonArray hintArray = x.getAsJsonArray("hints");
+            if (hintArray != null) {
+                for (JsonElement element : hintArray) {
+                    JsonObject hint = element.getAsJsonObject();
+                    hints.add(hint.get("code").getAsString() + ": "
+                            + hint.get("message").getAsString());
+                }
             }
-            return new IndicatorDataResponse(result);
+            List<IndicatorRecord> records = new ArrayList<>();
+            for (JsonElement element : x.getAsJsonArray("records")) {
+                records.add(context.deserialize(element, IndicatorRecord.class));
+            }
+            return new IndicatorDataResponse(hints, records);
         }
 
         private static IndicatorRecord deserializeRecord(
