@@ -295,6 +295,12 @@ public class KeyTest {
                 .isNot(containing("4.M"))
                 .isNot(containing("4.AUS.M.X"))
                 .isNot(containing(""));
+
+        assertThat(Key.parse("4.RATIO_XDC+XDC.M"))
+                .is(containing("4.XDC.M"))
+                .is(containing("4.RATIO_XDC.M"))
+                .isNot(containing("4.RATIO.M"))
+                .isNot(containing("4.XD.M"));
     }
 
     private static Condition<Key> containingKey(String key) {

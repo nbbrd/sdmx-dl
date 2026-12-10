@@ -98,14 +98,18 @@ Users are not affected: sdmx-dl sends `all` (claim 3).
 
 ### Recommended actions
 
-- [ ] Fix `Key.containsCode` (sdmx-dl-api) to try every occurrence, or to split on `+`, and add a
-  `KeyTest` case (`RATIO_XDC+XDC` contains `XDC`); add a CHANGELOG Fixed entry
-- [ ] Remove `@SdmxFix(id=1)` and `ImfQueries` (a no-op since fd4a201f9), using
+- [x] Fix `Key.containsCode` (sdmx-dl-api) to try every occurrence, or to split on `+`, and add a
+  `KeyTest` case (`RATIO_XDC+XDC` contains `XDC`); add a CHANGELOG Fixed entry — Done
+  (uncommitted): loops over every occurrence; `ABW....` on `MFS_NSRF` now returns 111 keys
+- [x] Remove `@SdmxFix(id=1)` and `ImfQueries` (a no-op since fd4a201f9), using
   `Sdmx21RestQueries.DEFAULT`. Alternatively, move `IMF` to `Sdmx21RiDriver` with
   `detailSupported=true` and drop `DIALECTS_IMF`; that changes the driver id seen by users, so it
-  needs a deprecation note
-- [ ] Update `ImfDialectDriverTest.csv:2` (`minFlowCount` 70 → 200)
-- [ ] Optional: declare `isTrailingWildcardsSupported() = true` for IMF (raw `AUS..` works)
+  needs a deprecation note — Done (uncommitted): `IMF` moved to `Sdmx21RiDriver`, `DIALECTS_IMF`
+  removed, CHANGELOG Changed entry
+- [x] Update `ImfDialectDriverTest.csv:2` (`minFlowCount` 70 → 200) — Done (uncommitted): row moved
+  to `Sdmx21RiDriverTest.csv` with `minFlowCount` 200; 26/26 web queries pass
+- [ ] Optional: declare `isTrailingWildcardsSupported() = true` for IMF (raw `AUS..` works) — Not
+  done: `RI_SDMX21` has no per-source switch for it, and the `Key` fix removes the user impact
 
 ### Open questions
 

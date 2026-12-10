@@ -23,7 +23,6 @@ public class BundledIconsTest {
                         new BbkDialectDriver(),
                         new DotStatDialectDriver(),
                         new EstatDialectDriver(),
-                        new ImfDialectDriver(),
                         new IneDialectDriver(),
                         new InseeDialectDriver(),
                         new StatCanDialectDriver(),

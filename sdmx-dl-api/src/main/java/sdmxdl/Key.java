@@ -349,12 +349,17 @@ public final class Key {
     }
 
     private static boolean containsCode(String multiCode, String code) throws IndexOutOfBoundsException {
-        int index = multiCode.indexOf(code);
-        if (index == Chars.NOT_FOUND) return false;
-        int left = index - 1;
-        int right = index + code.length();
-        return (left < 0 || multiCode.charAt(left) == OR_CHAR)
-                && (right >= multiCode.length() || multiCode.charAt(right) == OR_CHAR);
+        for (int index = multiCode.indexOf(code);
+                index != Chars.NOT_FOUND;
+                index = index < multiCode.length() ? multiCode.indexOf(code, index + 1) : Chars.NOT_FOUND) {
+            int left = index - 1;
+            int right = index + code.length();
+            if ((left < 0 || multiCode.charAt(left) == OR_CHAR)
+                    && (right >= multiCode.length() || multiCode.charAt(right) == OR_CHAR)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String reorderMultiCode(String multiCode) {

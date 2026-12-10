@@ -43,6 +43,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![PROVIDER] Rename sdmxdl.driver.cacheTtl to sdmxdl.driver.cacheMetaTtl
 - ![API] Change the `SearchScoringProvider` SPI to index role-tagged `SearchDocument`s with content keys (breaking) and fuse rankings with category-balanced weights over the top 100 candidates of each scorer
 - ![API] ![BUILD] ![GRPC] Prepare the flow search for hybrid ranking at catalog scale [#1429](https://github.com/nbbrd/sdmx-dl/issues/1429)
+- ![SOURCE] Move IMF source from DIALECTS_IMF to RI_SDMX21 and remove the DIALECTS_IMF driver
 
 ### Fixed
 
@@ -55,6 +56,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![PROVIDER] Fix RI_SDMX21 sources issues found during re-evaluation: SIMEL and UNDATA endpoints, UKDS user agent, WB and WITS time range and observation count
 - ![CLI] ![FORMAT] Fix `Field overflow` error on long CSV fields such as HTML descriptions
 - ![PROVIDER] Fix ESTAT sources issues found during re-evaluation: undeclared gzip responses, server-side observation count, removal of the defunct EC_DG_COMP source
+- ![API] Fix keys with multiple codes ignoring a code that also appears inside a previous code (e.g. `RATIO_XDC+XDC`)
 
 ## [3.2.0] - 2026-08-14
 

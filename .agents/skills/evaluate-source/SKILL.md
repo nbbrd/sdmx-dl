@@ -211,7 +211,6 @@ SDMX 2.1 REST service.
 | `RI_SDMX21`         | Standard SDMX 2.1 REST, no known quirks — **default choice**           |
 | `DIALECTS_ESTAT`    | Eurostat Dissemination API or EC DG portals built on the same platform |
 | `DIALECTS_BBK`      | Deutsche Bundesbank API (specific pagination and error handling)       |
-| `DIALECTS_IMF`      | IMF Data API (`api.imf.org`)                                           |
 | `DIALECTS_INSEE`    | INSEE BDM API (requires `noCommaEncoding`)                             |
 | `DIALECTS_STATCAN`  | Statistics Canada WDS REST API                                         |
 | `DIALECTS_UIS`      | UNESCO UIS API                                                         |

@@ -19,7 +19,6 @@ module sdmxdl.provider.dialects {
             BbkDialectDriver,
             DotStatDialectDriver,
             EstatDialectDriver,
-            ImfDialectDriver,
             IneDialectDriver,
             InseeDialectDriver,
             StatCanDialectDriver,
