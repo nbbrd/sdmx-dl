@@ -210,7 +210,7 @@ public class IneDialectDriverTest {
 
         // The shared slot is a single dimension whose name is the union of both variable names and
         // whose codelist holds the values of both geographies; no "_Z" is needed (constant arity).
-        Dimension geography = structure.getDimensions().get(0);
+        Dimension geography = structure.getDimensions().get(1);
         assertThat(geography.getName()).contains("Regional totals").contains("Autonomous Communities and Cities");
         assertThat(geography.getCodes()).containsKeys("16473", "8995");
         assertThat(geography.getCodes()).doesNotContainKey(IneDialectDriver.NOT_APPLICABLE_CODE);
@@ -228,14 +228,46 @@ public class IneDialectDriverTest {
 
         // Both the national and the regional key resolve to exactly one series.
         assertThat(dataSet.getData(
-                                Query.builder().key(Key.parse("8995.304092.74")).build())
+                                Query.builder().key(Key.parse("74.8995.304092")).build())
                         .getData())
                 .hasSize(1);
         assertThat(dataSet.getData(Query.builder()
-                                .key(Key.parse("16473.304092.74"))
+                                .key(Key.parse("74.16473.304092"))
                                 .build())
                         .getData())
                 .hasSize(1);
+    }
+
+    // INE translates variable labels and renames them over time; the dimension order (and therefore the
+    // series keys) must only depend on the language-neutral value Ids.
+    @Test
+    public void testDimensionOrderIndependentOfLabels() throws IOException {
+        TextParser<IneDialectDriver.SeriesEntry[]> parser =
+                TextParser.onParsingReader(IneDialectDriver.SeriesEntry::parseAll);
+
+        String json;
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                IneDialectDriverTest.class.getResourceAsStream("ine-series-heterogeneous.json"),
+                StandardCharsets.UTF_8))) {
+            json = reader.lines().collect(Collectors.joining("\n"));
+        }
+        String renamed = json.replace("Index and rates", "Índices y Tasas")
+                .replace("ECOICOP Groups", "Agrupaciones ECOICOP")
+                .replace("Autonomous Communities and Cities", "Comunidades y Ciudades Autónomas")
+                .replace("Regional totals", "Totales Territoriales");
+
+        FlowRef flowRef = FlowRef.of("INE", "76136", "1.0");
+        assertThat(buildDataSet(flowRef, parser.parseChars(renamed)).getData())
+                .extracting(Series::getKey)
+                .containsExactlyElementsOf(buildDataSet(flowRef, parser.parseChars(json)).getData().stream()
+                        .map(Series::getKey)
+                        .collect(Collectors.toList()));
+        assertThat(toStructure(parser.parseChars(renamed), "76136").getDimensions())
+                .extracting(Dimension::getId)
+                .containsExactly(
+                        "INDICES_Y_TASAS",
+                        "COMUNIDADES_Y_CIUDADES_AUTONOMAS_TOTALES_TERRITORIALES",
+                        "AGRUPACIONES_ECOICOP");
     }
 
     // Table 20252 reuses the SAME variable name ("Type of marriage dissolution") twice in one series

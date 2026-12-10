@@ -24,7 +24,6 @@ import com.google.gson.*;
 import java.io.IOException;
 import java.io.Reader;
 import java.lang.reflect.Type;
-import java.net.HttpURLConnection;
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -236,6 +235,10 @@ public final class IneDialectDriver implements Driver {
                     }
                 }
                 reader.close();
+                if (snippet.indexOf(VOLUME_RESTRICTION_STATUS) != -1) {
+                    throw new IOException(
+                            "INE refuses to serve this table through its API because of its volume: " + snippet);
+                }
                 throw new IOException(
                         "INE did not return a JSON array (service busy or table unavailable): " + snippet);
             }
@@ -304,17 +307,6 @@ public final class IneDialectDriver implements Driver {
                             .dataSet(Converter.buildDataSet(flowRef, series))
                             .build();
                 }
-            } catch (ThrowingStatusException ex) {
-                if (ex.getResponseCode() == HttpURLConnection.HTTP_INTERNAL_ERROR) {
-                    return DataRepository.builder()
-                            .structure(Converter.toStructure(new SeriesEntry[0], tableId))
-                            .dataSet(DataSet.builder()
-                                    .ref(flowRef)
-                                    .query(Query.ALL)
-                                    .build())
-                            .build();
-                }
-                throw ex;
             }
         }
 
@@ -751,7 +743,9 @@ public final class IneDialectDriver implements Driver {
         // with the same signature provably never co-occur (an item is never in its own signature), so
         // they are alternative breakdowns of a single dimension and are merged; their codelist is the
         // union of their value Ids (Id is used because the value Codigo collides across variables, e.g.
-        // "00"). Dimensions are ordered by name so getMeta and getData always agree on the order.
+        // "00"). Dimensions are ordered by their value Ids rather than by name: labels are translated and
+        // INE renames variables over time, which would otherwise reorder the dimensions and change the
+        // series keys.
         private static List<VarGroup> groupVariables(SeriesEntry[] series) {
             Map<String, Set<String>> coOccurrence = new LinkedHashMap<>();
             for (SeriesEntry entry : series) {
@@ -774,7 +768,6 @@ public final class IneDialectDriver implements Driver {
             }
 
             List<Set<String>> groupItems = new ArrayList<>(bySignature.values());
-            groupItems.sort(Comparator.comparing(Converter::groupDisplayName));
 
             int groupCount = groupItems.size();
             Map<String, Integer> itemToGroup = new HashMap<>();
@@ -809,7 +802,26 @@ public final class IneDialectDriver implements Driver {
                 boolean partial = seriesWithGroup[i] < series.length;
                 result.add(new VarGroup(groupDisplayName(groupItems.get(i)), groupItems.get(i), codes.get(i), partial));
             }
+            result.sort(Comparator.comparing(Converter::sortedValueIds, Converter::compareValueIds)
+                    .thenComparing(VarGroup::getName));
             return result;
+        }
+
+        private static long[] sortedValueIds(VarGroup group) {
+            return group.getCodes().keySet().stream()
+                    .mapToLong(Long::parseLong)
+                    .sorted()
+                    .toArray();
+        }
+
+        private static int compareValueIds(long[] left, long[] right) {
+            for (int i = 0; i < Math.min(left.length, right.length); i++) {
+                int result = Long.compare(left[i], right[i]);
+                if (result != 0) {
+                    return result;
+                }
+            }
+            return Integer.compare(left.length, right.length);
         }
 
         // The items of a series: one per MetaData entry, identified by variable name + occurrence rank
@@ -867,7 +879,10 @@ public final class IneDialectDriver implements Driver {
         }
 
         static @NonNull String toDimensionId(@NonNull String variableName) {
-            String id = variableName.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_");
+            String id = java.text.Normalizer.normalize(variableName.trim(), java.text.Normalizer.Form.NFD)
+                    .replaceAll("\\p{M}+", "")
+                    .toUpperCase(Locale.ROOT)
+                    .replaceAll("[^A-Z0-9]+", "_");
             id = id.replaceAll("^_+|_+$", "");
             return id.isEmpty() ? "VAR" : id;
         }
@@ -973,6 +988,8 @@ public final class IneDialectDriver implements Driver {
     static final String OBS_STATUS = "OBS_STATUS";
     static final String NOT_APPLICABLE_CODE = "_Z";
     static final String NOT_APPLICABLE_LABEL = "Not applicable";
+    // Permanent status returned with HTTP 200 instead of the data of tables deemed too large.
+    static final String VOLUME_RESTRICTION_STATUS = "restricciones de volumen";
     // Separator between a variable name and its occurrence rank inside an internal "item" identifier.
     static final String ITEM_SEP = "\u0001";
     static final sdmxdl.Duration ANNUAL_DURATION = sdmxdl.Duration.parse("P1Y");

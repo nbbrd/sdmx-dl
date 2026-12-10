@@ -640,13 +640,13 @@ if finding 1 introduces language-neutral ids.
 
 ### Recommended actions
 
-- [ ] Make the dimension order (and ideally the dimension ids) independent of labels and language (finding 1), then update the `ADRH` row and the unit-test expectations
-- [ ] If finding 1 is deferred, at least update `IneDialectDriverTest.csv` row `ADRH,30656` key `6124.72.284048` → `284048.6124.72`
-- [ ] Detect the `"No puede mostrarse por restricciones de volumen"` status and raise a non-retryable, explicit error (finding 2)
-- [ ] Remove the HTTP 500 → empty-table fallback in `getTable` (claim 6): its only trigger (`tv=`) is no longer sent, and it turns real server errors into silent empty flows
-- [ ] Strip diacritics in `toDimensionId` (finding 3), unless superseded by finding 1
+- [x] Make the dimension order independent of labels and language (finding 1): dimensions are now sorted by their value ids (language-neutral, assigned once by INE), the label only breaks ties. Dimension *ids* stay label-based because `DATOS_TABLA` exposes no variable id. `ADRH,30656` key is now `72.6124.284048` and `IPC,76136` key `74.8995.304092`, identical in `en` and `es`
+- [x] ~~If finding 1 is deferred, at least update the `ADRH,30656` key~~ — superseded by the action above
+- [x] Detect the `"No puede mostrarse por restricciones de volumen"` status and raise an explicit error (finding 2): `INE refuses to serve this table through its API because of its volume: {...}`
+- [x] Remove the HTTP 500 → empty-table fallback in `getTable` (claim 6)
+- [x] Strip diacritics in `toDimensionId` (finding 3): `Índices y Tasas` → `INDICES_Y_TASAS`
 - [ ] Add an `INE` monitor to `nbbrd/sdmx-upptime` (external), or remove the `monitorOf` from the declaration until it exists
-- [ ] Update the "Probe results" figures of this file in the next evaluation (166 operations, 7,219 table listings)
+- [x] Record the current catalog figures (166 operations, 7,219 table listings): see the Drift table above
 
 ### Open questions
 
