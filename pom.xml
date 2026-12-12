@@ -371,7 +371,7 @@
                 <plugin>
                     <groupId>org.echocat.maven.plugins</groupId>
                     <artifactId>hugo-maven-plugin</artifactId>
-                    <version>0.2.20</version>
+                    <version>0.3.0</version>
                 </plugin>
             </plugins>
         </pluginManagement>
