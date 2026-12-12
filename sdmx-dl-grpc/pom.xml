@@ -155,7 +155,7 @@
         <dependency>
             <groupId>org.webjars.npm</groupId>
             <artifactId>plotly.js-dist-min</artifactId>
-            <version>4.1.0</version>
+            <version>4.3.1</version>
             <scope>runtime</scope>
         </dependency>
 
