@@ -1,11 +1,14 @@
 package sdmxdl.desktop;
 
-import lombok.Getter;
-import sdmxdl.HasPersistence;
-
-import javax.swing.*;
 import java.awt.*;
 import java.beans.PropertyChangeEvent;
+import java.util.function.Function;
+import javax.swing.*;
+import lombok.Getter;
+import lombok.NonNull;
+import sdmxdl.HasPersistence;
+import sdmxdl.ext.FileFormat;
+import sdmxdl.ext.Persistence;
 
 public final class JValueAsText<T extends HasPersistence> extends JComponent {
 
@@ -20,7 +23,10 @@ public final class JValueAsText<T extends HasPersistence> extends JComponent {
 
     private final JTextArea textArea = new JTextArea();
 
-    public JValueAsText() {
+    private final Function<? super Persistence, ? extends FileFormat<T>> formatOf;
+
+    public JValueAsText(@NonNull Function<? super Persistence, ? extends FileFormat<T>> formatOf) {
+        this.formatOf = formatOf;
         initComponents();
     }
 
@@ -43,6 +49,6 @@ public final class JValueAsText<T extends HasPersistence> extends JComponent {
     }
 
     private String getValueAsText() {
-        return model != null ? Sdmxdl.INSTANCE.formatAsJson((Class<T>) model.getClass(), model) : "No structure";
+        return model != null ? Sdmxdl.INSTANCE.formatAsJson(formatOf, model) : "No structure";
     }
 }

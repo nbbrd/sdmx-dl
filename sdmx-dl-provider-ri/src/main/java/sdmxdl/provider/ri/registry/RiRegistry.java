@@ -84,8 +84,7 @@ public final class RiRegistry implements Registry {
 
     private static WebSources loadCustomSources(File sourcesFile, List<Persistence> persistences) throws IOException {
         return persistences.stream()
-                .filter(persistence -> persistence.getFormatInfos().containsKey(WebSources.class))
-                .map(persistence -> persistence.getFormat(WebSources.class, emptyMap()))
+                .map(persistence -> persistence.getWebSourcesFormat(emptyMap()))
                 .filter(FileFormat::isParsingSupported)
                 .filter(format -> sourcesFile.toString().endsWith(format.getFileExtension()))
                 .findFirst()

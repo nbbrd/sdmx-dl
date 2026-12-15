@@ -98,7 +98,7 @@ public class WebOptionsTest {
                 .endpointOf("http://localhost")
                 .build();
         new XmlPersistence()
-                .getFormat(WebSources.class, emptyMap())
+                .getWebSourcesFormat(emptyMap())
                 .formatPath(WebSources.builder().source(source).build(), result.toPath());
         return result;
     }

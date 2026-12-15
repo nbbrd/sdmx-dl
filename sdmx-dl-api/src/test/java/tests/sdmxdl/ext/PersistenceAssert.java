@@ -22,8 +22,6 @@ import internal.sdmxdl.ext.PersistenceLoader;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.Map;
-import java.util.Set;
 import nbbrd.design.MightBeGenerated;
 import org.assertj.core.api.SoftAssertions;
 import sdmxdl.DataRepository;
@@ -58,59 +56,49 @@ public class PersistenceAssert {
     public void assertCompliance(SoftAssertions s, Persistence persistence) throws Exception {
         EXTENSION_POINT.assertCompliance(s, persistence);
 
-        Map<Class<? extends HasPersistence>, FileFormatInfo> infos = persistence.getFormatInfos();
-        s.assertThat(infos).isNotNull().doesNotContainKey(null).doesNotContainValue(null);
-        Set<Class<? extends HasPersistence>> supportedTypes = infos.keySet();
-        infos.forEach((type, info) -> {
-            FileFormat<?> format = DataSet.class.equals(type)
-                    ? persistence.getDataFormat(RepoSamples.META_SET, emptyMap())
-                    : persistence.getFormat(type, emptyMap());
+        FileFormatInfo dataRepositoryInfo = persistence.getDataRepositoryFormatInfoOrNull();
+        FileFormat<DataRepository> dataRepositoryFormat = persistence.getDataRepositoryFormat(emptyMap());
+        checkInfo(s, DataRepository.class, dataRepositoryInfo, dataRepositoryFormat);
+        checkDataRepository(s, dataRepositoryFormat, dataRepositoryInfo != null);
+
+        FileFormatInfo monitorReportsInfo = persistence.getMonitorReportsFormatInfoOrNull();
+        FileFormat<MonitorReports> monitorReportsFormat = persistence.getMonitorReportsFormat(emptyMap());
+        checkInfo(s, MonitorReports.class, monitorReportsInfo, monitorReportsFormat);
+        checkMonitorReports(s, monitorReportsFormat, monitorReportsInfo != null);
+
+        FileFormatInfo webSourcesInfo = persistence.getWebSourcesFormatInfoOrNull();
+        FileFormat<WebSources> webSourcesFormat = persistence.getWebSourcesFormat(emptyMap());
+        checkInfo(s, WebSources.class, webSourcesInfo, webSourcesFormat);
+        checkWebSources(s, webSourcesFormat, webSourcesInfo != null);
+
+        FileFormatInfo dataSetInfo = persistence.getDataSetFormatInfoOrNull();
+        FileFormat<DataSet> dataSetFormat = persistence.getDataSetFormat(RepoSamples.META_SET, emptyMap());
+        checkInfo(s, DataSet.class, dataSetInfo, dataSetFormat);
+        checkDataSet(s, persistence, dataSetFormat, dataSetInfo != null);
+    }
+
+    private static void checkInfo(
+            SoftAssertions s, Class<? extends HasPersistence> type, FileFormatInfo info, FileFormat<?> format) {
+        if (info != null) {
             s.assertThat(format.isParsingSupported() || format.isFormattingSupported())
-                    .describedAs("Listed type %s must support parsing or formatting", type)
+                    .describedAs("Supported type %s must support parsing or formatting", type)
                     .isTrue();
             s.assertThat(info)
-                    .describedAs("Format info for %s", type)
+                    .describedAs("Format info for %s must describe the format", type)
                     .isEqualTo(withDescription(FileFormatInfo.of(format), info));
-        });
-
-        checkDataRepository(
-                s,
-                persistence.getFormat(DataRepository.class, emptyMap()),
-                supportedTypes.contains(DataRepository.class));
-        checkMonitorReports(
-                s,
-                persistence.getFormat(MonitorReports.class, emptyMap()),
-                supportedTypes.contains(MonitorReports.class));
-        checkWebSources(
-                s, persistence.getFormat(WebSources.class, emptyMap()), supportedTypes.contains(WebSources.class));
-        checkDataSet(s, persistence, supportedTypes.contains(DataSet.class));
+        }
     }
 
     @SuppressWarnings("DataFlowIssue")
-    private void checkDataSet(SoftAssertions s, Persistence persistence, boolean supported) throws IOException {
-        s.assertThatNullPointerException().isThrownBy(() -> persistence.getDataFormat(null, emptyMap()));
-        s.assertThatNullPointerException().isThrownBy(() -> persistence.getDataFormat(RepoSamples.META_SET, null));
+    private void checkDataSet(
+            SoftAssertions s, Persistence persistence, FileFormat<DataSet> fileFormat, boolean supported)
+            throws IOException {
+        s.assertThatNullPointerException().isThrownBy(() -> persistence.getDataSetFormat(null, emptyMap()));
+        s.assertThatNullPointerException().isThrownBy(() -> persistence.getDataSetFormat(RepoSamples.META_SET, null));
 
-        FileFormat<DataSet> withoutStructure = persistence.getFormat(DataSet.class, emptyMap());
-        s.assertThat(withoutStructure.isParsingSupported() || withoutStructure.isFormattingSupported())
-                .describedAs("Data sets must be handled by getDataFormat")
-                .isFalse();
-
-        FileFormat<DataSet> fileFormat = persistence.getDataFormat(RepoSamples.META_SET, emptyMap());
         FileFormatAssert.assertCompliance(s, fileFormat, RepoSamples.DATA_SET, supported);
         FileFormatAssert.assertCompliance(
                 s, fileFormat, DataSet.builder().ref(RepoSamples.FLOW_REF).build(), supported);
-
-        FileFormatInfo info = persistence.getFormatInfos().get(DataSet.class);
-        if (supported) {
-            s.assertThat(info)
-                    .describedAs("Data format info must describe the data format")
-                    .isEqualTo(withDescription(FileFormatInfo.of(fileFormat), info));
-        } else {
-            s.assertThat(info)
-                    .describedAs("Data format info must be null if data sets are not supported")
-                    .isNull();
-        }
     }
 
     // the description is not part of the format itself

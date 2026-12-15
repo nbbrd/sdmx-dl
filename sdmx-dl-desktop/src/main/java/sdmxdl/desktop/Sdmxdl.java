@@ -1,7 +1,6 @@
 package sdmxdl.desktop;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Collections.emptyMap;
 
 import internal.sdmxdl.desktop.SdmxIconSupport;
 import internal.sdmxdl.desktop.util.AsyncSupport;
@@ -9,6 +8,7 @@ import java.beans.PropertyChangeSupport;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.function.Function;
 import javax.swing.*;
 import lombok.Getter;
 import lombok.NonNull;
@@ -16,6 +16,7 @@ import sdmxdl.HasPersistence;
 import sdmxdl.Languages;
 import sdmxdl.MetaSet;
 import sdmxdl.ext.FileFormat;
+import sdmxdl.ext.Persistence;
 import sdmxdl.script.ScriptManager;
 import sdmxdl.web.SdmxWebManager;
 
@@ -51,10 +52,10 @@ public enum Sdmxdl implements HasSdmxProperties<SdmxWebManager> {
     private final AsyncSupport<DataSourceRef, MetaSet> metaSetAsyncSupport = AsyncSupport.of(
             ref -> this.getSdmxManager().usingName(ref.getSource()).getMeta(ref.toFlowRequest()));
 
-    public <T extends HasPersistence> String formatAsJson(Class<T> type, T value) {
+    public <T extends HasPersistence> String formatAsJson(
+            Function<? super Persistence, ? extends FileFormat<T>> formatOf, T value) {
         Optional<FileFormat<T>> dsdFormat = getSdmxManager().getPersistences().stream()
-                .filter(persistence -> persistence.getFormatInfos().containsKey(type))
-                .map(persistence -> persistence.getFormat(type, emptyMap()))
+                .<FileFormat<T>>map(formatOf)
                 .filter(FileFormat::isFormattingSupported)
                 .filter(format -> format.getMediaType().equals("application/json"))
                 .findFirst();

@@ -1,9 +1,21 @@
 package sdmxdl.desktop.panels;
 
+import static j2html.TagCreator.*;
+import static org.kordamp.ikonli.materialdesign.MaterialDesign.*;
+
 import ec.util.various.swing.JCommand;
 import internal.sdmxdl.desktop.util.*;
 import j2html.tags.DomContent;
 import j2html.tags.Text;
+import java.awt.*;
+import java.awt.datatransfer.StringSelection;
+import java.io.IOException;
+import java.net.URL;
+import java.util.Collections;
+import java.util.concurrent.ExecutionException;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableModel;
 import nbbrd.io.picocsv.Picocsv;
 import sdmxdl.DataRepository;
 import sdmxdl.Dimension;
@@ -11,20 +23,7 @@ import sdmxdl.MetaSet;
 import sdmxdl.desktop.*;
 import sdmxdl.web.WebSource;
 
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableModel;
-import java.awt.*;
-import java.awt.datatransfer.StringSelection;
-import java.io.IOException;
-import java.net.URL;
-import java.util.concurrent.ExecutionException;
-
-import static j2html.TagCreator.*;
-import static org.kordamp.ikonli.materialdesign.MaterialDesign.*;
-
 public enum DataSetRefRenderer implements Renderer<DataSetRef> {
-
     INSTANCE;
 
     @Override
@@ -37,19 +36,24 @@ public enum DataSetRefRenderer implements Renderer<DataSetRef> {
 
     @Override
     public Icon toIcon(DataSetRef value, Runnable onUpdate) {
-        return value.getKey().isSeries() ? Ikons.of(MDI_CHART_LINE, 16, WebSourceRenderer.getColor(value.getDataSourceRef().toWebSource(Sdmxdl.INSTANCE.getSdmxManager()).getConfidentiality())) : null;
-        //UIManager.getIcon(expanded ? "Tree.openIcon" : "Tree.closedIcon")
+        return value.getKey().isSeries()
+                ? Ikons.of(
+                        MDI_CHART_LINE,
+                        16,
+                        WebSourceRenderer.getColor(value.getDataSourceRef()
+                                .toWebSource(Sdmxdl.INSTANCE.getSdmxManager())
+                                .getConfidentiality()))
+                : null;
+        // UIManager.getIcon(expanded ? "Tree.openIcon" : "Tree.closedIcon")
     }
 
     @Override
     public String toTooltip(DataSetRef value, Runnable onUpdate) {
         MetaSet metaSet = Sdmxdl.INSTANCE.getMetaSetAsyncSupport().getOrNull(value.getDataSourceRef(), onUpdate);
-        return html(
-                table(
+        return html(table(
                         tr(th("Key:").withStyle("text-align:right"), td(getKeyText(value))),
-                        tr(th("Dimension:").withStyle("text-align:right"), td(htmlDimension(value, metaSet)))
-                )
-        ).render();
+                        tr(th("Dimension:").withStyle("text-align:right"), td(htmlDimension(value, metaSet)))))
+                .render();
     }
 
     @Override
@@ -82,7 +86,9 @@ public enum DataSetRefRenderer implements Renderer<DataSetRef> {
                 .action(JCommand.<JDocument<DataSetRef>>of(x -> {
                             SingleSeries singleSeries = (SingleSeries) x.getClientProperty("singleSeries");
                             String csv = getCsvTestingLine(singleSeries);
-                            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(csv), null);
+                            Toolkit.getDefaultToolkit()
+                                    .getSystemClipboard()
+                                    .setContents(new StringSelection(csv), null);
                         })
                         .toAction(result)
                         .withWeakPropertyChangeListener(result, JDocument.MODEL_PROPERTY))
@@ -99,7 +105,12 @@ public enum DataSetRefRenderer implements Renderer<DataSetRef> {
         new SwingWorker<SingleSeries, Void>() {
             @Override
             protected SingleSeries doInBackground() throws Exception {
-                return SingleSeries.load(Sdmxdl.INSTANCE.getSdmxManager(), value, WebSourceRenderer.getColor(value.getDataSourceRef().toWebSource(Sdmxdl.INSTANCE.getSdmxManager()).getConfidentiality()));
+                return SingleSeries.load(
+                        Sdmxdl.INSTANCE.getSdmxManager(),
+                        value,
+                        WebSourceRenderer.getColor(value.getDataSourceRef()
+                                .toWebSource(Sdmxdl.INSTANCE.getSdmxManager())
+                                .getConfidentiality()));
             }
 
             @Override
@@ -116,8 +127,11 @@ public enum DataSetRefRenderer implements Renderer<DataSetRef> {
                     JTable idTable = new JTable();
                     idTable.setModel(asIdTableModel(value, singleSeries));
                     result.addComponent("ID", idTable);
-                    JValueAsText<DataRepository> dsdTextArea = new JValueAsText<>();
-                    dsdTextArea.setModel(DataRepository.builder().structure(singleSeries.getDsd()).build());
+                    JValueAsText<DataRepository> dsdTextArea = new JValueAsText<>(
+                            persistence -> persistence.getDataRepositoryFormat(Collections.emptyMap()));
+                    dsdTextArea.setModel(DataRepository.builder()
+                            .structure(singleSeries.getDsd())
+                            .build());
                     result.addComponent("DSD", dsdTextArea);
                     result.putClientProperty("singleSeries", singleSeries);
                 } catch (InterruptedException | ExecutionException ex) {
@@ -135,12 +149,14 @@ public enum DataSetRefRenderer implements Renderer<DataSetRef> {
         DefaultTableModel result = new DefaultTableModel();
         result.addColumn("Name");
         result.addColumn("Value");
-        result.addRow(new Object[]{"Source", ref.getDataSourceRef().getSource()});
-        result.addRow(new Object[]{"Database", ref.getDataSourceRef().getDatabase()});
-        result.addRow(new Object[]{"Flow", ref.getDataSourceRef().getFlow()});
-        result.addRow(new Object[]{"Key", item.getSeries().getKey()});
-        result.addRow(new Object[]{"Languages", ref.getDataSourceRef().getLanguages()});
-        result.addRow(new Object[]{"Dimensions", ref.getDataSourceRef().getDimensions().toString()});
+        result.addRow(new Object[] {"Source", ref.getDataSourceRef().getSource()});
+        result.addRow(new Object[] {"Database", ref.getDataSourceRef().getDatabase()});
+        result.addRow(new Object[] {"Flow", ref.getDataSourceRef().getFlow()});
+        result.addRow(new Object[] {"Key", item.getSeries().getKey()});
+        result.addRow(new Object[] {"Languages", ref.getDataSourceRef().getLanguages()});
+        result.addRow(new Object[] {
+            "Dimensions", ref.getDataSourceRef().getDimensions().toString()
+        });
         return result;
     }
 
@@ -161,9 +177,7 @@ public enum DataSetRefRenderer implements Renderer<DataSetRef> {
     }
 
     private static DomContent htmlDimension(DataSetRef ref, MetaSet metaSet) {
-        return metaSet != null
-                ? htmlDimension(getDimension(ref, metaSet))
-                : htmlDimension(ref);
+        return metaSet != null ? htmlDimension(getDimension(ref, metaSet)) : htmlDimension(ref);
     }
 
     private static DomContent htmlDimension(Dimension dimension) {
@@ -177,15 +191,18 @@ public enum DataSetRefRenderer implements Renderer<DataSetRef> {
     private static String getCsvTestingLine(SingleSeries series) {
         try {
             return Picocsv.Formatter.<SingleSeries>of((value, writer) -> {
-                writer.writeField(value.getRef().getDataSourceRef().getSource());
-                writer.writeField(value.getRef().getDataSourceRef().getFlow());
-                writer.writeField(value.getRef().getKey().toString());
-                writer.writeField(String.valueOf(value.getFlows().size()));
-                writer.writeField(String.valueOf(value.getDsd().getDimensions().size()));
-                writer.writeField("1");
-                writer.writeField(String.valueOf(value.getSeries().getObs().size()));
-                writer.writeField("");
-            }).formatToString(series);
+                        writer.writeField(value.getRef().getDataSourceRef().getSource());
+                        writer.writeField(value.getRef().getDataSourceRef().getFlow());
+                        writer.writeField(value.getRef().getKey().toString());
+                        writer.writeField(String.valueOf(value.getFlows().size()));
+                        writer.writeField(
+                                String.valueOf(value.getDsd().getDimensions().size()));
+                        writer.writeField("1");
+                        writer.writeField(
+                                String.valueOf(value.getSeries().getObs().size()));
+                        writer.writeField("");
+                    })
+                    .formatToString(series);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

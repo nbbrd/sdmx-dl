@@ -13,7 +13,6 @@ import nbbrd.design.DirectImpl;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.DataRepository;
 import sdmxdl.DataSet;
-import sdmxdl.HasPersistence;
 import sdmxdl.MetaSet;
 import sdmxdl.ext.FileFormat;
 import sdmxdl.ext.FileFormatInfo;
@@ -36,64 +35,62 @@ public final class JsonPersistence implements Persistence {
     private final PersistenceSupport persistence = PersistenceSupport.builder()
             .id("JSON")
             .rank(200)
-            .formatInfo(DataRepository.class, FileFormatInfo.of(create(DataRepository.class, Collections.emptyMap())))
-            .formatInfo(MonitorReports.class, FileFormatInfo.of(create(MonitorReports.class, Collections.emptyMap())))
-            .formatInfo(WebSources.class, FileFormatInfo.of(create(WebSources.class, Collections.emptyMap())))
-            .factory(this::create)
-            .dataFactory(this::createData)
-            .formatInfo(
-                    DataSet.class,
-                    FileFormatInfo.builder()
-                            .mediaType("application/json")
-                            .fileExtension(".json")
-                            .parsingSupported(true)
-                            .formattingSupported(true)
-                            .description("Series with their attributes and observations, for scripts and web apps")
-                            .build())
+            .dataRepositoryFormatInfo(FileFormatInfo.of(createDataRepository(Collections.emptyMap())))
+            .dataRepositoryFactory(this::createDataRepository)
+            .monitorReportsFormatInfo(FileFormatInfo.of(createMonitorReports(Collections.emptyMap())))
+            .monitorReportsFactory(this::createMonitorReports)
+            .webSourcesFormatInfo(FileFormatInfo.of(createWebSources(Collections.emptyMap())))
+            .webSourcesFactory(this::createWebSources)
+            .dataSetFormatInfo(FileFormatInfo.builder()
+                    .mediaType("application/json")
+                    .fileExtension(".json")
+                    .parsingSupported(true)
+                    .formattingSupported(true)
+                    .description("Series with their attributes and observations, for scripts and web apps")
+                    .build())
+            .dataSetFactory(this::createDataSet)
             .build();
 
-    @SuppressWarnings("unchecked")
-    private <T extends HasPersistence> FileFormat<T> create(Class<T> type, Map<String, String> properties) {
-        if (DataRepository.class.equals(type)) {
-            return (FileFormat<T>) FileFormatSupport.builder(DataRepository.class)
-                    .parser(onParsingReader(this::parseJsonRepository)
-                            .andThen(ProtoApi::toDataRepository)
-                            .asFileParser(UTF_8))
-                    .formatter(onFormattingWriter(formatter::appendTo)
-                            .compose(ProtoApi::fromDataRepository)
-                            .asFileFormatter(UTF_8))
-                    .mediaType("application/json")
-                    .extension(".json")
-                    .build();
-        }
-        if (MonitorReports.class.equals(type)) {
-            return (FileFormat<T>) FileFormatSupport.builder(MonitorReports.class)
-                    .parser(onParsingReader(this::parseJsonReports)
-                            .andThen(ProtoWeb::toMonitorReports)
-                            .asFileParser(UTF_8))
-                    .formatter(onFormattingWriter(formatter::appendTo)
-                            .compose(ProtoWeb::fromMonitorReports)
-                            .asFileFormatter(UTF_8))
-                    .mediaType("application/json")
-                    .extension(".json")
-                    .build();
-        }
-        if (WebSources.class.equals(type)) {
-            return (FileFormat<T>) FileFormatSupport.builder(WebSources.class)
-                    .parser(onParsingReader(this::parseJsonSources)
-                            .andThen(ProtoWeb::toWebSources)
-                            .asFileParser(UTF_8))
-                    .formatter(onFormattingWriter(formatter::appendTo)
-                            .compose(ProtoWeb::fromWebSources)
-                            .asFileFormatter(UTF_8))
-                    .mediaType("application/json")
-                    .extension(".json")
-                    .build();
-        }
-        return FileFormat.noOp();
+    private FileFormat<DataRepository> createDataRepository(Map<String, String> properties) {
+        return FileFormatSupport.builder(DataRepository.class)
+                .parser(onParsingReader(this::parseJsonRepository)
+                        .andThen(ProtoApi::toDataRepository)
+                        .asFileParser(UTF_8))
+                .formatter(onFormattingWriter(formatter::appendTo)
+                        .compose(ProtoApi::fromDataRepository)
+                        .asFileFormatter(UTF_8))
+                .mediaType("application/json")
+                .extension(".json")
+                .build();
     }
 
-    private FileFormat<DataSet> createData(MetaSet meta, Map<String, String> properties) {
+    private FileFormat<MonitorReports> createMonitorReports(Map<String, String> properties) {
+        return FileFormatSupport.builder(MonitorReports.class)
+                .parser(onParsingReader(this::parseJsonReports)
+                        .andThen(ProtoWeb::toMonitorReports)
+                        .asFileParser(UTF_8))
+                .formatter(onFormattingWriter(formatter::appendTo)
+                        .compose(ProtoWeb::fromMonitorReports)
+                        .asFileFormatter(UTF_8))
+                .mediaType("application/json")
+                .extension(".json")
+                .build();
+    }
+
+    private FileFormat<WebSources> createWebSources(Map<String, String> properties) {
+        return FileFormatSupport.builder(WebSources.class)
+                .parser(onParsingReader(this::parseJsonSources)
+                        .andThen(ProtoWeb::toWebSources)
+                        .asFileParser(UTF_8))
+                .formatter(onFormattingWriter(formatter::appendTo)
+                        .compose(ProtoWeb::fromWebSources)
+                        .asFileFormatter(UTF_8))
+                .mediaType("application/json")
+                .extension(".json")
+                .build();
+    }
+
+    private FileFormat<DataSet> createDataSet(MetaSet meta, Map<String, String> properties) {
         return FileFormatSupport.builder(DataSet.class)
                 .parser(onParsingReader(this::parseJsonDataSet)
                         .andThen(ProtoApi::toDataSet)

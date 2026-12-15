@@ -1,32 +1,34 @@
 package sdmxdl.format.kryo;
 
-import java.util.Map;
 import nbbrd.design.DirectImpl;
 import nbbrd.service.ServiceProvider;
-import sdmxdl.DataSet;
-import sdmxdl.HasPersistence;
+import sdmxdl.DataRepository;
 import sdmxdl.ext.FileFormat;
 import sdmxdl.ext.FileFormatInfo;
 import sdmxdl.ext.Persistence;
 import sdmxdl.format.PersistenceSupport;
+import sdmxdl.web.MonitorReports;
+import sdmxdl.web.WebSources;
 
 @DirectImpl
 @ServiceProvider
 public final class KryoPersistence implements Persistence {
 
+    private static final FileFormat<DataRepository> DATA_REPOSITORY_FORMAT = KryoFileFormat.of(DataRepository.class);
+
+    private static final FileFormat<MonitorReports> MONITOR_REPORTS_FORMAT = KryoFileFormat.of(MonitorReports.class);
+
+    private static final FileFormat<WebSources> WEB_SOURCES_FORMAT = KryoFileFormat.of(WebSources.class);
+
     @lombok.experimental.Delegate
     private final PersistenceSupport persistence = PersistenceSupport.builder()
             .id("KRYO")
             .rank(400)
-            .formatInfo(sdmxdl.DataRepository.class, FileFormatInfo.of(KryoFileFormat.of(sdmxdl.DataRepository.class)))
-            .formatInfo(
-                    sdmxdl.web.MonitorReports.class,
-                    FileFormatInfo.of(KryoFileFormat.of(sdmxdl.web.MonitorReports.class)))
-            .formatInfo(sdmxdl.web.WebSources.class, FileFormatInfo.of(KryoFileFormat.of(sdmxdl.web.WebSources.class)))
-            .factory(KryoPersistence::create)
+            .dataRepositoryFormatInfo(FileFormatInfo.of(DATA_REPOSITORY_FORMAT))
+            .dataRepositoryFactory(ignore -> DATA_REPOSITORY_FORMAT)
+            .monitorReportsFormatInfo(FileFormatInfo.of(MONITOR_REPORTS_FORMAT))
+            .monitorReportsFactory(ignore -> MONITOR_REPORTS_FORMAT)
+            .webSourcesFormatInfo(FileFormatInfo.of(WEB_SOURCES_FORMAT))
+            .webSourcesFactory(ignore -> WEB_SOURCES_FORMAT)
             .build();
-
-    private static <T extends HasPersistence> FileFormat<T> create(Class<T> type, Map<String, String> properties) {
-        return DataSet.class.equals(type) ? FileFormat.noOp() : KryoFileFormat.of(type);
-    }
 }

@@ -113,7 +113,7 @@ public abstract class SdmxManager<SOURCE extends Source> {
      * @return the info if the persistence can format data sets, {@code null} otherwise
      */
     public static @Nullable FileFormatInfo getExportInfoOrNull(@NonNull Persistence persistence) {
-        FileFormatInfo result = persistence.getFormatInfos().get(DataSet.class);
+        FileFormatInfo result = persistence.getDataSetFormatInfoOrNull();
         return result != null && result.isFormattingSupported() ? result : null;
     }
 

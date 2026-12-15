@@ -30,7 +30,7 @@ public class FileSample {
 
         Path source = Files.createFile(temp.resolve("source.xml"));
         new XmlPersistence()
-                .getFormat(WebSources.class, emptyMap())
+                .getWebSourcesFormat(emptyMap())
                 .formatPath(
                         WebSources.builder()
                                 .source(sourceOf("sample", data.toFile(), struct.toFile()))

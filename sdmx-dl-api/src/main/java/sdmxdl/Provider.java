@@ -466,7 +466,7 @@ public final class Provider<SOURCE extends Source> {
                 .flow(request.getFlow())
                 .languages(request.getLanguages())
                 .build());
-        return persistence.getDataFormat(meta, properties);
+        return persistence.getDataSetFormat(meta, properties);
     }
 
     private static FileFormatInfo getExportInfo(Persistence persistence) {

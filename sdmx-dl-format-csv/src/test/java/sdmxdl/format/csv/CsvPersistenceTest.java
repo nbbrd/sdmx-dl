@@ -26,7 +26,7 @@ public class CsvPersistenceTest {
 
     @Test
     public void testDataFormat() throws IOException {
-        FileFormat<DataSet> x = new CsvPersistence().getDataFormat(META_SET, Collections.emptyMap());
+        FileFormat<DataSet> x = new CsvPersistence().getDataSetFormat(META_SET, Collections.emptyMap());
 
         assertThat(x.isFormattingSupported()).isTrue();
         assertThat(x.isParsingSupported()).isFalse();
@@ -47,7 +47,7 @@ public class CsvPersistenceTest {
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         persistence
-                .getDataFormat(META_SET, singletonMap(IGNORE_HEADER_PROPERTY.getKey(), "true"))
+                .getDataSetFormat(META_SET, singletonMap(IGNORE_HEADER_PROPERTY.getKey(), "true"))
                 .formatStream(DATA_SET, output);
         assertThat(new String(output.toByteArray(), UTF_8))
                 .startsWith("M.BE.INDUSTRY,,2010-01-01T00:00:00,3.141592653589793")
@@ -55,7 +55,7 @@ public class CsvPersistenceTest {
 
         output.reset();
         persistence
-                .getDataFormat(META_SET, singletonMap(IGNORE_HEADER_PROPERTY.getKey(), "invalid"))
+                .getDataSetFormat(META_SET, singletonMap(IGNORE_HEADER_PROPERTY.getKey(), "invalid"))
                 .formatStream(DATA_SET, output);
         assertThat(new String(output.toByteArray(), UTF_8)).startsWith("Series,ObsAttributes,ObsPeriod,ObsValue\r\n");
     }
@@ -64,7 +64,7 @@ public class CsvPersistenceTest {
     public void testSeriesAreSortedByKey() throws IOException {
         DataSet data = DATA_SET.toBuilder().clearData().series(S3).series(S1).build();
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        new CsvPersistence().getDataFormat(META_SET, Collections.emptyMap()).formatStream(data, output);
+        new CsvPersistence().getDataSetFormat(META_SET, Collections.emptyMap()).formatStream(data, output);
 
         assertThat(new String(output.toByteArray(), UTF_8)).containsSubsequence("M.BE.INDUSTRY,", "M.FR.INDUSTRY,");
     }
@@ -73,7 +73,7 @@ public class CsvPersistenceTest {
     public void testMissingTimeDimensionId() throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         new CsvPersistence()
-                .getDataFormat(
+                .getDataSetFormat(
                         META_SET.toBuilder()
                                 .structure(META_SET.getStructure().toBuilder()
                                         .timeDimensionId(null)

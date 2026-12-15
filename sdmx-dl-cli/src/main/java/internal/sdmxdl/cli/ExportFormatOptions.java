@@ -42,7 +42,7 @@ public class ExportFormatOptions {
 
     public void export(TextOutput output, SdmxManager<?> manager, MetaSet meta, DataSet data) throws IOException {
         FileFormat<DataSet> fileFormat =
-                manager.getExportPersistence(format).getDataFormat(meta, getProperties(output));
+                manager.getExportPersistence(format).getDataSetFormat(meta, getProperties(output));
         if (output.hasFile()) {
             try (OutputStream stream = newFileStream(output)) {
                 fileFormat.formatStream(data, stream);

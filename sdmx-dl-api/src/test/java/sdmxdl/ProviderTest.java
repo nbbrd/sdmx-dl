@@ -987,12 +987,12 @@ public class ProviderTest {
         }
 
         @Override
-        public @NonNull Map<Class<? extends HasPersistence>, FileFormatInfo> getFormatInfos() {
-            return info != null ? Collections.singletonMap(DataSet.class, info) : Collections.emptyMap();
+        public @Nullable FileFormatInfo getDataSetFormatInfoOrNull() {
+            return info;
         }
 
         @Override
-        public @NonNull FileFormat<DataSet> getDataFormat(
+        public @NonNull FileFormat<DataSet> getDataSetFormat(
                 @NonNull MetaSet meta, @NonNull Map<String, String> properties) {
             return new ExportFormat(id + ":" + meta.getFlow().getRef() + ":" + properties);
         }

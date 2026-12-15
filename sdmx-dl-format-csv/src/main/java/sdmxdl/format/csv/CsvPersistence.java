@@ -44,20 +44,18 @@ public final class CsvPersistence implements Persistence {
     private final PersistenceSupport persistence = PersistenceSupport.builder()
             .id("CSV")
             .rank(100)
-            .dataFactory(CsvPersistence::createData)
-            .formatInfo(
-                    DataSet.class,
-                    FileFormatInfo.builder()
-                            .mediaType("text/csv")
-                            .fileExtension(".csv")
-                            .parsingSupported(false)
-                            .formattingSupported(true)
-                            .description("One row per observation, for spreadsheets")
-                            .build())
+            .dataSetFactory(CsvPersistence::createDataSet)
+            .dataSetFormatInfo(FileFormatInfo.builder()
+                    .mediaType("text/csv")
+                    .fileExtension(".csv")
+                    .parsingSupported(false)
+                    .formattingSupported(true)
+                    .description("One row per observation, for spreadsheets")
+                    .build())
             .properties(keysOf(IGNORE_HEADER_PROPERTY))
             .build();
 
-    private static FileFormat<DataSet> createData(MetaSet meta, Map<String, String> properties) {
+    private static FileFormat<DataSet> createDataSet(MetaSet meta, Map<String, String> properties) {
         return FileFormatSupport.builder(DataSet.class)
                 .formatter(createDataFormatter(meta, properties).asFileFormatter(UTF_8))
                 .mediaType("text/csv")

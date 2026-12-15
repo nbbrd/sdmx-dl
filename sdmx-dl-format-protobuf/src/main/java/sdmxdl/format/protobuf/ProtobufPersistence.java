@@ -12,7 +12,6 @@ import nbbrd.design.DirectImpl;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.DataRepository;
 import sdmxdl.DataSet;
-import sdmxdl.HasPersistence;
 import sdmxdl.MetaSet;
 import sdmxdl.ext.FileFormat;
 import sdmxdl.ext.FileFormatInfo;
@@ -32,55 +31,53 @@ public final class ProtobufPersistence implements Persistence {
     private final PersistenceSupport persistence = PersistenceSupport.builder()
             .id("PROTOBUF")
             .rank(300)
-            .formatInfo(DataRepository.class, FileFormatInfo.of(create(DataRepository.class, Collections.emptyMap())))
-            .formatInfo(MonitorReports.class, FileFormatInfo.of(create(MonitorReports.class, Collections.emptyMap())))
-            .formatInfo(WebSources.class, FileFormatInfo.of(create(WebSources.class, Collections.emptyMap())))
-            .factory(this::create)
-            .dataFactory(this::createData)
-            .formatInfo(
-                    DataSet.class,
-                    FileFormatInfo.builder()
-                            .mediaType("application/x-protobuf")
-                            .fileExtension(".protobuf")
-                            .parsingSupported(true)
-                            .formattingSupported(true)
-                            .description("Compact binary, for programs using Protocol Buffers")
-                            .build())
+            .dataRepositoryFormatInfo(FileFormatInfo.of(createDataRepository(Collections.emptyMap())))
+            .dataRepositoryFactory(ProtobufPersistence::createDataRepository)
+            .monitorReportsFormatInfo(FileFormatInfo.of(createMonitorReports(Collections.emptyMap())))
+            .monitorReportsFactory(ProtobufPersistence::createMonitorReports)
+            .webSourcesFormatInfo(FileFormatInfo.of(createWebSources(Collections.emptyMap())))
+            .webSourcesFactory(ProtobufPersistence::createWebSources)
+            .dataSetFormatInfo(FileFormatInfo.builder()
+                    .mediaType("application/x-protobuf")
+                    .fileExtension(".protobuf")
+                    .parsingSupported(true)
+                    .formattingSupported(true)
+                    .description("Compact binary, for programs using Protocol Buffers")
+                    .build())
+            .dataSetFactory(ProtobufPersistence::createDataSet)
             .build();
 
-    @SuppressWarnings("unchecked")
-    private <T extends HasPersistence> FileFormat<T> create(Class<T> type, Map<String, String> properties) {
-        if (DataRepository.class.equals(type)) {
-            return (FileFormat<T>) FileFormatSupport.builder(DataRepository.class)
-                    .parser(onParsingStream(DataRepositoryDto::parseFrom).andThen(ProtoApi::toDataRepository))
-                    .formatter(onFormattingStream(ProtobufPersistence::writeProtobuf)
-                            .compose(ProtoApi::fromDataRepository))
-                    .mediaType("application/x-protobuf")
-                    .extension(".protobuf")
-                    .build();
-        }
-        if (MonitorReports.class.equals(type)) {
-            return (FileFormat<T>) FileFormatSupport.builder(MonitorReports.class)
-                    .parser(onParsingStream(MonitorReportsDto::parseFrom).andThen(ProtoWeb::toMonitorReports))
-                    .formatter(onFormattingStream(ProtobufPersistence::writeProtobuf)
-                            .compose(ProtoWeb::fromMonitorReports))
-                    .mediaType("application/x-protobuf")
-                    .extension(".protobuf")
-                    .build();
-        }
-        if (WebSources.class.equals(type)) {
-            return (FileFormat<T>) FileFormatSupport.builder(WebSources.class)
-                    .parser(onParsingStream(WebSourcesDto::parseFrom).andThen(ProtoWeb::toWebSources))
-                    .formatter(onFormattingStream(ProtobufPersistence::writeProtobuf)
-                            .compose(ProtoWeb::fromWebSources))
-                    .mediaType("application/x-protobuf")
-                    .extension(".protobuf")
-                    .build();
-        }
-        return FileFormat.noOp();
+    private static FileFormat<DataRepository> createDataRepository(Map<String, String> properties) {
+        return FileFormatSupport.builder(DataRepository.class)
+                .parser(onParsingStream(DataRepositoryDto::parseFrom).andThen(ProtoApi::toDataRepository))
+                .formatter(
+                        onFormattingStream(ProtobufPersistence::writeProtobuf).compose(ProtoApi::fromDataRepository))
+                .mediaType("application/x-protobuf")
+                .extension(".protobuf")
+                .build();
     }
 
-    private FileFormat<DataSet> createData(MetaSet meta, Map<String, String> properties) {
+    private static FileFormat<MonitorReports> createMonitorReports(Map<String, String> properties) {
+        return FileFormatSupport.builder(MonitorReports.class)
+                .parser(onParsingStream(MonitorReportsDto::parseFrom).andThen(ProtoWeb::toMonitorReports))
+                .formatter(
+                        onFormattingStream(ProtobufPersistence::writeProtobuf).compose(ProtoWeb::fromMonitorReports))
+                .mediaType("application/x-protobuf")
+                .extension(".protobuf")
+                .build();
+    }
+
+    private static FileFormat<WebSources> createWebSources(Map<String, String> properties) {
+        return FileFormatSupport.builder(WebSources.class)
+                .parser(onParsingStream(WebSourcesDto::parseFrom).andThen(ProtoWeb::toWebSources))
+                .formatter(
+                        onFormattingStream(ProtobufPersistence::writeProtobuf).compose(ProtoWeb::fromWebSources))
+                .mediaType("application/x-protobuf")
+                .extension(".protobuf")
+                .build();
+    }
+
+    private static FileFormat<DataSet> createDataSet(MetaSet meta, Map<String, String> properties) {
         return FileFormatSupport.builder(DataSet.class)
                 .parser(onParsingStream(DataSetDto::parseFrom).andThen(ProtoApi::toDataSet))
                 .formatter(

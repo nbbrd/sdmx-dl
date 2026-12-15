@@ -10,10 +10,19 @@ import nbbrd.service.Quantifier;
 import nbbrd.service.ServiceDefinition;
 import nbbrd.service.ServiceId;
 import nbbrd.service.ServiceSorter;
+import org.jspecify.annotations.Nullable;
+import sdmxdl.DataRepository;
 import sdmxdl.DataSet;
-import sdmxdl.HasPersistence;
 import sdmxdl.MetaSet;
+import sdmxdl.web.MonitorReports;
+import sdmxdl.web.WebSources;
 
+/**
+ * Provides the formats of the persistable types, one pair of methods per type.
+ * A format info describes a format without requiring a structure: it is {@code null} if the type is unsupported,
+ * otherwise the type supports parsing or formatting and the info must match the corresponding format,
+ * independently of the structure and properties supplied when creating it.
+ */
 @ServiceDefinition(quantifier = Quantifier.MULTIPLE, loaderName = "internal.{{canonicalName}}Loader")
 @ThreadSafe
 public interface Persistence {
@@ -25,26 +34,70 @@ public interface Persistence {
     int getPersistenceRank();
 
     /**
-     * Describes the formats supported by type, without requiring a structure.
-     * An absent type is unsupported; every listed type supports parsing or formatting.
-     * Each description must match the corresponding format, independently of the structure
-     * and properties supplied when creating it. {@link DataSet} describes the format returned
-     * by {@link #getDataFormat(MetaSet, Map)}.
+     * Describes the format of data repositories.
      *
-     * @return a non-null map with non-null keys and values
+     * @return the info if data repositories are supported, {@code null} otherwise
      */
-    @NonNull Map<Class<? extends HasPersistence>, FileFormatInfo> getFormatInfos();
+    default @Nullable FileFormatInfo getDataRepositoryFormatInfoOrNull() {
+        return null;
+    }
 
     /**
-     * Gets the format of a self-contained type.
-     * Data sets require a structure and are handled by {@link #getDataFormat(MetaSet, Map)} instead.
+     * Gets the format of data repositories.
      *
-     * @param type       a persistable type
      * @param properties per-call properties, overriding the system properties
-     * @param <T>        the persistable type
-     * @return a non-null format, {@link FileFormat#noOp()} if the type is not supported
+     * @return a non-null format, {@link FileFormat#noOp()} if data repositories are not supported
      */
-    @NonNull <T extends HasPersistence> FileFormat<T> getFormat(@NonNull Class<T> type, @NonNull Map<String, String> properties);
+    default @NonNull FileFormat<DataRepository> getDataRepositoryFormat(@NonNull Map<String, String> properties) {
+        return FileFormat.noOp();
+    }
+
+    /**
+     * Describes the format of monitor reports.
+     *
+     * @return the info if monitor reports are supported, {@code null} otherwise
+     */
+    default @Nullable FileFormatInfo getMonitorReportsFormatInfoOrNull() {
+        return null;
+    }
+
+    /**
+     * Gets the format of monitor reports.
+     *
+     * @param properties per-call properties, overriding the system properties
+     * @return a non-null format, {@link FileFormat#noOp()} if monitor reports are not supported
+     */
+    default @NonNull FileFormat<MonitorReports> getMonitorReportsFormat(@NonNull Map<String, String> properties) {
+        return FileFormat.noOp();
+    }
+
+    /**
+     * Describes the format of web sources.
+     *
+     * @return the info if web sources are supported, {@code null} otherwise
+     */
+    default @Nullable FileFormatInfo getWebSourcesFormatInfoOrNull() {
+        return null;
+    }
+
+    /**
+     * Gets the format of web sources.
+     *
+     * @param properties per-call properties, overriding the system properties
+     * @return a non-null format, {@link FileFormat#noOp()} if web sources are not supported
+     */
+    default @NonNull FileFormat<WebSources> getWebSourcesFormat(@NonNull Map<String, String> properties) {
+        return FileFormat.noOp();
+    }
+
+    /**
+     * Describes the format returned by {@link #getDataSetFormat(MetaSet, Map)}.
+     *
+     * @return the info if data sets are supported, {@code null} otherwise
+     */
+    default @Nullable FileFormatInfo getDataSetFormatInfoOrNull() {
+        return null;
+    }
 
     /**
      * Gets the format of the data sets that follow a structure.
@@ -54,7 +107,10 @@ public interface Persistence {
      * @param properties per-call properties, overriding the system properties
      * @return a non-null format, {@link FileFormat#noOp()} if data sets are not supported
      */
-    @NonNull FileFormat<DataSet> getDataFormat(@NonNull MetaSet meta, @NonNull Map<String, String> properties);
+    default @NonNull FileFormat<DataSet> getDataSetFormat(
+            @NonNull MetaSet meta, @NonNull Map<String, String> properties) {
+        return FileFormat.noOp();
+    }
 
     @NonNull Collection<String> getPersistencePropertyNames();
 

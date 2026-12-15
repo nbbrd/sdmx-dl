@@ -39,7 +39,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![GRPC] Migrate the web UI to the REST v2 endpoint
 - ![GRPC] Migrate the web UI to bootstrap and local-served resources
 - ![PROVIDER] Change caching configuration to disable HTTP caching by default
-- ![API] Change the `Persistence` and `FileFormat` SPIs to support data export (breaking): `FileFormat` requires `isParsingSupported`, `isFormattingSupported` and `getMediaType`, `Persistence#getFormatSupportedTypes` is replaced by `getFormatInfos`, `Persistence#getFormat` takes per-call properties and `Persistence#getDataFormat` is added
+- ![API] Change the `Persistence` and `FileFormat` SPIs to support data export (breaking): `FileFormat` requires `isParsingSupported`, `isFormattingSupported` and `getMediaType`, `Persistence#getFormatSupportedTypes` and `Persistence#getFormat` are replaced by one pair of methods per type (e.g. `getWebSourcesFormatInfoOrNull` and `getWebSourcesFormat`) taking per-call properties, including `Persistence#getDataSetFormat` for data sets
 - ![PROVIDER] Rename sdmxdl.driver.cacheTtl to sdmxdl.driver.cacheMetaTtl
 - ![API] Change the `SearchScoringProvider` SPI to index role-tagged `SearchDocument`s with content keys (breaking) and fuse rankings with category-balanced weights over the top 100 candidates of each scorer
 - ![API] ![BUILD] ![GRPC] Prepare the flow search for hybrid ranking at catalog scale [#1429](https://github.com/nbbrd/sdmx-dl/issues/1429)

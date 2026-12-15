@@ -54,7 +54,7 @@ public class ScriptGeneratorsTest {
                         "System.out",
                         "java.nio.file.Files",
                         "MetaRequest",
-                        "getDataFormat");
+                        "getDataSetFormat");
     }
 
     @Test
