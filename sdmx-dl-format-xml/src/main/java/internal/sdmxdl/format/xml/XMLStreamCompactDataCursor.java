@@ -16,6 +16,11 @@
  */
 package internal.sdmxdl.format.xml;
 
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.Map;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import lombok.NonNull;
 import nbbrd.io.WrappedIOException;
 import org.jspecify.annotations.Nullable;
@@ -23,12 +28,6 @@ import sdmxdl.Key;
 import sdmxdl.format.DataCursor;
 import sdmxdl.format.ObsParser;
 import sdmxdl.format.time.ObservationalTimePeriod;
-
-import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
-import java.io.Closeable;
-import java.io.IOException;
-import java.util.Map;
 
 /**
  * @author Philippe Charles
@@ -47,11 +46,29 @@ public final class XMLStreamCompactDataCursor implements DataCursor {
     private final AttributesBuilder obsAttributes;
     private final String timeDimensionId;
     private final String primaryMeasureId;
+    private final StringPool strings;
     private boolean closed;
     private boolean hasSeries;
     private boolean hasObs;
 
-    public XMLStreamCompactDataCursor(XMLStreamReader reader, Closeable onClose, Key.Builder keyBuilder, ObsParser obsParser, String timeDimensionId, String primaryMeasureId) {
+    public XMLStreamCompactDataCursor(
+            XMLStreamReader reader,
+            Closeable onClose,
+            Key.Builder keyBuilder,
+            ObsParser obsParser,
+            String timeDimensionId,
+            String primaryMeasureId) {
+        this(reader, onClose, keyBuilder, obsParser, timeDimensionId, primaryMeasureId, StringPool.NONE);
+    }
+
+    public XMLStreamCompactDataCursor(
+            XMLStreamReader reader,
+            Closeable onClose,
+            Key.Builder keyBuilder,
+            ObsParser obsParser,
+            String timeDimensionId,
+            String primaryMeasureId,
+            StringPool strings) {
         if (!XMLStreamUtil.isNotNamespaceAware(reader)) {
             throw new IllegalArgumentException("Using XMLStreamReader with namespace awareness");
         }
@@ -63,6 +80,7 @@ public final class XMLStreamCompactDataCursor implements DataCursor {
         this.obsAttributes = new AttributesBuilder();
         this.timeDimensionId = timeDimensionId;
         this.primaryMeasureId = primaryMeasureId;
+        this.strings = strings;
         this.closed = false;
         this.hasSeries = false;
         this.hasObs = false;
@@ -167,7 +185,9 @@ public final class XMLStreamCompactDataCursor implements DataCursor {
         if (start) {
             return XMLStreamUtil.isTagMatch(localName, SERIES_TAG) ? parseSeries() : XMLStreamUtil.Status.CONTINUE;
         } else {
-            return XMLStreamUtil.isTagMatch(localName, DATASET_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, DATASET_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
@@ -185,11 +205,12 @@ public final class XMLStreamCompactDataCursor implements DataCursor {
 
     private void parserSeriesHead() {
         for (int i = 0; i < reader.getAttributeCount(); i++) {
-            String id = reader.getAttributeName(i).getLocalPart();
+            String id = strings.get(reader.getAttributeName(i).getLocalPart());
+            String value = strings.get(reader.getAttributeValue(i));
             if (keyBuilder.isDimension(id)) {
-                keyBuilder.put(id, reader.getAttributeValue(i));
+                keyBuilder.put(id, value);
             } else {
-                seriesAttributes.put(id, reader.getAttributeValue(i));
+                seriesAttributes.put(id, value);
             }
         }
     }
@@ -198,7 +219,9 @@ public final class XMLStreamCompactDataCursor implements DataCursor {
         if (start) {
             return XMLStreamUtil.isTagMatch(localName, OBS_TAG) ? parseObs() : XMLStreamUtil.Status.CONTINUE;
         } else {
-            return XMLStreamUtil.isTagMatch(localName, SERIES_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, SERIES_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
@@ -211,7 +234,7 @@ public final class XMLStreamCompactDataCursor implements DataCursor {
             } else if (primaryMeasureId.equals(name)) {
                 obsParser.value(value);
             } else {
-                obsAttributes.put(name, value);
+                obsAttributes.put(strings.get(name), strings.get(value));
             }
         }
         return XMLStreamUtil.Status.SUSPEND;

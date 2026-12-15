@@ -16,6 +16,13 @@
  */
 package internal.sdmxdl.format.xml;
 
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import lombok.NonNull;
 import nbbrd.io.WrappedIOException;
 import org.jspecify.annotations.Nullable;
@@ -24,25 +31,37 @@ import sdmxdl.format.DataCursor;
 import sdmxdl.format.ObsParser;
 import sdmxdl.format.time.ObservationalTimePeriod;
 
-import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
-import java.io.Closeable;
-import java.io.IOException;
-import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-
 /**
  * @author Philippe Charles
  */
 public final class XMLStreamGenericDataCursor implements DataCursor {
 
-    public static XMLStreamGenericDataCursor sdmx20(XMLStreamReader reader, Closeable onClose, Key.Builder keyBuilder, ObsParser obsParser) {
-        return new XMLStreamGenericDataCursor(reader, onClose, keyBuilder, obsParser, SeriesHeadParser.SDMX20);
+    public static XMLStreamGenericDataCursor sdmx20(
+            XMLStreamReader reader, Closeable onClose, Key.Builder keyBuilder, ObsParser obsParser) {
+        return sdmx20(reader, onClose, keyBuilder, obsParser, StringPool.NONE);
     }
 
-    public static XMLStreamGenericDataCursor sdmx21(XMLStreamReader reader, Closeable onClose, Key.Builder keyBuilder, ObsParser obsParser) {
-        return new XMLStreamGenericDataCursor(reader, onClose, keyBuilder, obsParser, SeriesHeadParser.SDMX21);
+    public static XMLStreamGenericDataCursor sdmx20(
+            XMLStreamReader reader,
+            Closeable onClose,
+            Key.Builder keyBuilder,
+            ObsParser obsParser,
+            StringPool strings) {
+        return new XMLStreamGenericDataCursor(reader, onClose, keyBuilder, obsParser, SeriesHeadParser.SDMX20, strings);
+    }
+
+    public static XMLStreamGenericDataCursor sdmx21(
+            XMLStreamReader reader, Closeable onClose, Key.Builder keyBuilder, ObsParser obsParser) {
+        return sdmx21(reader, onClose, keyBuilder, obsParser, StringPool.NONE);
+    }
+
+    public static XMLStreamGenericDataCursor sdmx21(
+            XMLStreamReader reader,
+            Closeable onClose,
+            Key.Builder keyBuilder,
+            ObsParser obsParser,
+            StringPool strings) {
+        return new XMLStreamGenericDataCursor(reader, onClose, keyBuilder, obsParser, SeriesHeadParser.SDMX21, strings);
     }
 
     private static final String DATASET_TAG = "DataSet";
@@ -61,11 +80,18 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
     private final ObsParser obsParser;
     private final AttributesBuilder obsAttributes;
     private final SeriesHeadParser headParser;
+    private final StringPool strings;
     private boolean closed;
     private boolean hasSeries;
     private boolean hasObs;
 
-    private XMLStreamGenericDataCursor(XMLStreamReader reader, Closeable onClose, Key.Builder keyBuilder, ObsParser obsParser, SeriesHeadParser headParser) {
+    private XMLStreamGenericDataCursor(
+            XMLStreamReader reader,
+            Closeable onClose,
+            Key.Builder keyBuilder,
+            ObsParser obsParser,
+            SeriesHeadParser headParser,
+            StringPool strings) {
         if (!XMLStreamUtil.isNotNamespaceAware(reader)) {
             throw new IllegalArgumentException("Using XMLStreamReader with namespace awareness");
         }
@@ -76,6 +102,7 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
         this.obsParser = obsParser;
         this.obsAttributes = new AttributesBuilder();
         this.headParser = headParser;
+        this.strings = strings;
         this.closed = false;
         this.hasSeries = false;
         this.hasObs = false;
@@ -187,7 +214,9 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
         if (start) {
             return XMLStreamUtil.isTagMatch(localName, SERIES_TAG) ? parseSeries() : XMLStreamUtil.Status.CONTINUE;
         } else {
-            return XMLStreamUtil.isTagMatch(localName, DATASET_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, DATASET_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
@@ -208,7 +237,9 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
                 return XMLStreamUtil.Status.CONTINUE;
             }
         } else {
-            return XMLStreamUtil.isTagMatch(localName, SERIES_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, SERIES_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
@@ -224,27 +255,36 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
 
     private XMLStreamUtil.Status onSeriesKey(boolean start, String localName) throws XMLStreamException {
         if (start) {
-            return XMLStreamUtil.isTagMatch(localName, VALUE_TAG) ? parseSeriesKeyValue() : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, VALUE_TAG)
+                    ? parseSeriesKeyValue()
+                    : XMLStreamUtil.Status.CONTINUE;
         } else {
-            return XMLStreamUtil.isTagMatch(localName, SERIES_KEY_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, SERIES_KEY_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
-    private XMLStreamUtil.Status onAttributes(boolean start, String localName, AttributesBuilder builder) throws XMLStreamException {
+    private XMLStreamUtil.Status onAttributes(boolean start, String localName, AttributesBuilder builder)
+            throws XMLStreamException {
         if (start) {
-            return XMLStreamUtil.isTagMatch(localName, VALUE_TAG) ? parseAttributesValue(builder) : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, VALUE_TAG)
+                    ? parseAttributesValue(builder)
+                    : XMLStreamUtil.Status.CONTINUE;
         } else {
-            return XMLStreamUtil.isTagMatch(localName, ATTRIBUTES_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, ATTRIBUTES_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
     private XMLStreamUtil.Status parseSeriesKeyValue() throws XMLStreamException {
-        headParser.parseValueElement(reader, keyBuilder::put);
+        headParser.parseValueElement(reader, (id, value) -> keyBuilder.put(strings.get(id), strings.get(value)));
         return XMLStreamUtil.Status.CONTINUE;
     }
 
     private XMLStreamUtil.Status parseAttributesValue(AttributesBuilder builder) throws XMLStreamException {
-        headParser.parseValueElement(reader, builder::put);
+        headParser.parseValueElement(reader, (id, value) -> builder.put(strings.get(id), strings.get(value)));
         return XMLStreamUtil.Status.CONTINUE;
     }
 
@@ -260,7 +300,9 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
         if (start) {
             return XMLStreamUtil.isTagMatch(localName, OBS_TAG) ? parseObs() : XMLStreamUtil.Status.CONTINUE;
         } else {
-            return XMLStreamUtil.isTagMatch(localName, SERIES_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, SERIES_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
@@ -276,7 +318,9 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
                 return XMLStreamUtil.Status.CONTINUE;
             }
         } else {
-            return XMLStreamUtil.isTagMatch(localName, OBS_TAG) ? XMLStreamUtil.Status.HALT : XMLStreamUtil.Status.CONTINUE;
+            return XMLStreamUtil.isTagMatch(localName, OBS_TAG)
+                    ? XMLStreamUtil.Status.HALT
+                    : XMLStreamUtil.Status.CONTINUE;
         }
     }
 
@@ -300,7 +344,6 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
     }
 
     private enum SeriesHeadParser {
-
         SDMX20 {
             @Override
             public void parseValueElement(XMLStreamReader r, BiConsumer<String, String> c) {
@@ -334,11 +377,12 @@ public final class XMLStreamGenericDataCursor implements DataCursor {
             }
         };
 
-        abstract void parseValueElement(@NonNull XMLStreamReader r, @NonNull BiConsumer<String, String> c) throws XMLStreamException;
+        abstract void parseValueElement(@NonNull XMLStreamReader r, @NonNull BiConsumer<String, String> c)
+                throws XMLStreamException;
 
-        abstract void parseTimeElement(@NonNull XMLStreamReader r, @NonNull Consumer<String> c) throws XMLStreamException;
+        abstract void parseTimeElement(@NonNull XMLStreamReader r, @NonNull Consumer<String> c)
+                throws XMLStreamException;
 
-        @NonNull
-        abstract String getTimeELement();
+        @NonNull abstract String getTimeELement();
     }
 }

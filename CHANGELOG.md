@@ -44,6 +44,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![API] Change the `SearchScoringProvider` SPI to index role-tagged `SearchDocument`s with content keys (breaking) and fuse rankings with category-balanced weights over the top 100 candidates of each scorer
 - ![API] ![BUILD] ![GRPC] Prepare the flow search for hybrid ranking at catalog scale [#1429](https://github.com/nbbrd/sdmx-dl/issues/1429)
 - ![SOURCE] Move IMF source from DIALECTS_IMF to RI_SDMX21 and remove the DIALECTS_IMF driver
+- ![FORMAT] Reduce memory usage of SDMX-ML data parsing by sharing the ids and codes of the structure between series
 
 ### Fixed
 

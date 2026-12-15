@@ -16,23 +16,30 @@
  */
 package internal.sdmxdl.format.xml;
 
+import static java.util.Arrays.asList;
+import static java.util.stream.Collectors.toMap;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamException;
 import org.junit.jupiter.api.Test;
+import sdmxdl.Attribute;
 import sdmxdl.Detail;
 import sdmxdl.Key;
+import sdmxdl.Languages;
+import sdmxdl.Structure;
 import sdmxdl.format.DataCursor;
 import sdmxdl.format.ObsParser;
 import sdmxdl.format.time.GregorianTimePeriod;
+import sdmxdl.format.xml.SdmxXmlStreams;
 import tests.sdmxdl.api.ByteSource;
 import tests.sdmxdl.format.DataCursorAssert;
 import tests.sdmxdl.format.xml.SdmxXmlSources;
-
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamException;
-import java.io.IOException;
-import java.io.InputStream;
-
-import static java.util.Arrays.asList;
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * @author Philippe Charles
@@ -44,38 +51,43 @@ public class XMLStreamGenericDataCursorTest {
         ByteSource xml = SdmxXmlSources.NBB_DATA;
         Key.Builder builder = Key.builder(asList("SUBJECT", "LOCATION", "FREQUENCY"));
 
-        DataCursorAssert.assertCompliance(() -> {
-            InputStream stream = xml.openStream();
-            ObsParser obsParser = ObsParser.newDefault();
-            try {
-                return XMLStreamGenericDataCursor.sdmx20(xif.createXMLStreamReader(stream), stream, builder, obsParser);
-            } catch (XMLStreamException e) {
-                throw new IOException(e);
-            }
-        }, Key.ALL, Detail.FULL);
+        DataCursorAssert.assertCompliance(
+                () -> {
+                    InputStream stream = xml.openStream();
+                    ObsParser obsParser = ObsParser.newDefault();
+                    try {
+                        return XMLStreamGenericDataCursor.sdmx20(
+                                xif.createXMLStreamReader(stream), stream, builder, obsParser);
+                    } catch (XMLStreamException e) {
+                        throw new IOException(e);
+                    }
+                },
+                Key.ALL,
+                Detail.FULL);
 
         ObsParser obsParser = ObsParser.newDefault();
         try (InputStream stream = xml.openStream();
-             DataCursor o = XMLStreamGenericDataCursor.sdmx20(xif.createXMLStreamReader(stream), stream, builder, obsParser)) {
+                DataCursor o = XMLStreamGenericDataCursor.sdmx20(
+                        xif.createXMLStreamReader(stream), stream, builder, obsParser)) {
             int indexSeries = -1;
             while (o.nextSeries()) {
                 switch (++indexSeries) {
                     case 0:
                         assertThat(o.getSeriesKey()).isEqualTo(Key.of("LOCSTL04", "AUS", "M"));
-                        assertThat(o.getSeriesAttributes())
-                                .hasSize(1)
-                                .containsEntry("TIME_FORMAT", "P1M");
+                        assertThat(o.getSeriesAttributes()).hasSize(1).containsEntry("TIME_FORMAT", "P1M");
                         assertThat(o.getSeriesAttribute("TIME_FORMAT")).isEqualTo("P1M");
                         assertThat(o.getSeriesAttribute("hello")).isNull();
                         int indexObs = -1;
                         while (o.nextObs()) {
                             switch (++indexObs) {
                                 case 0:
-                                    assertThat(o.getObsPeriod()).isEqualTo(GregorianTimePeriod.YearMonth.parse("1966-02"));
+                                    assertThat(o.getObsPeriod())
+                                            .isEqualTo(GregorianTimePeriod.YearMonth.parse("1966-02"));
                                     assertThat(o.getObsValue()).isEqualTo(98.68823);
                                     break;
                                 case 188:
-                                    assertThat(o.getObsPeriod()).isEqualTo(GregorianTimePeriod.YearMonth.parse("1970-08"));
+                                    assertThat(o.getObsPeriod())
+                                            .isEqualTo(GregorianTimePeriod.YearMonth.parse("1970-08"));
                                     assertThat(o.getObsValue()).isEqualTo(101.1945);
                                     break;
                                 case 199:
@@ -93,29 +105,69 @@ public class XMLStreamGenericDataCursorTest {
     }
 
     @Test
+    public void testStringPool() throws Exception {
+        Structure dsd = SdmxXmlStreams.struct21(Languages.ANY)
+                .parseReader(SdmxXmlSources.ECB_DATA_STRUCTURE::openReader)
+                .get(0);
+        Map<String, String> structureIds =
+                dsd.getAttributes().stream().collect(toMap(Attribute::getId, Attribute::getId));
+
+        List<Key> keys = new ArrayList<>();
+        List<String> attributeIds = new ArrayList<>();
+        try (DataCursor o = SdmxXmlStreams.genericData21(dsd, ObsParser::newDefault)
+                .parseReader(SdmxXmlSources.ECB_DATA::openReader)) {
+            while (o.nextSeries()) {
+                keys.add(o.getSeriesKey());
+                attributeIds.addAll(o.getSeriesAttributes().keySet());
+            }
+        }
+
+        assertThat(attributeIds).isNotEmpty().allSatisfy(id -> assertThat(id).isSameAs(structureIds.get(id)));
+
+        assertThat(keys).hasSizeGreaterThan(1);
+        assertThat(keys.get(1).get(0))
+                .isEqualTo(keys.get(0).get(0))
+                .isSameAs(keys.get(0).get(0));
+    }
+
+    @Test
     public void testGenericData21() throws Exception {
         ByteSource xml = SdmxXmlSources.OTHER_GENERIC21;
-        Key.Builder builder = Key.builder(asList("FREQ", "AME_REF_AREA", "AME_TRANSFORMATION", "AME_AGG_METHOD", "AME_UNIT", "AME_REFERENCE", "AME_ITEM"));
+        Key.Builder builder = Key.builder(asList(
+                "FREQ",
+                "AME_REF_AREA",
+                "AME_TRANSFORMATION",
+                "AME_AGG_METHOD",
+                "AME_UNIT",
+                "AME_REFERENCE",
+                "AME_ITEM"));
 
-        DataCursorAssert.assertCompliance(() -> {
-            InputStream stream = xml.openStream();
-            ObsParser obsParser = ObsParser.newDefault();
-            try {
-                return XMLStreamGenericDataCursor.sdmx21(xif.createXMLStreamReader(stream), stream, builder, obsParser);
-            } catch (XMLStreamException e) {
-                throw new IOException(e);
-            }
-        }, Key.ALL, Detail.FULL);
+        DataCursorAssert.assertCompliance(
+                () -> {
+                    InputStream stream = xml.openStream();
+                    ObsParser obsParser = ObsParser.newDefault();
+                    try {
+                        return XMLStreamGenericDataCursor.sdmx21(
+                                xif.createXMLStreamReader(stream), stream, builder, obsParser);
+                    } catch (XMLStreamException e) {
+                        throw new IOException(e);
+                    }
+                },
+                Key.ALL,
+                Detail.FULL);
 
         ObsParser obsParser = ObsParser.newDefault();
         try (InputStream stream = xml.openStream();
-             DataCursor o = XMLStreamGenericDataCursor.sdmx21(xif.createXMLStreamReader(stream), stream, builder, obsParser)) {
+                DataCursor o = XMLStreamGenericDataCursor.sdmx21(
+                        xif.createXMLStreamReader(stream), stream, builder, obsParser)) {
             assertThat(o.nextSeries()).isTrue();
             assertThat(o.getSeriesKey()).isEqualTo(Key.of("A", "BEL", "1", "0", "0", "0", "OVGD"));
             assertThat(o.getSeriesAttributes())
                     .hasSize(3)
                     .containsEntry("EXT_TITLE", "Belgium - Gross domestic product at 2010 market prices")
-                    .containsEntry("TITLE_COMPL", "Belgium - Gross domestic product at 2010 market prices - Mrd EURO-BEF - AMECO data class: Data at constant prices")
+                    .containsEntry(
+                            "TITLE_COMPL",
+                            "Belgium - Gross domestic product at 2010 market prices - Mrd EURO-BEF - AMECO data class: Data at constant prices")
                     .containsEntry("EXT_UNIT", "Mrd EURO-BEF");
             assertThat(o.getSeriesAttribute("EXT_UNIT")).isEqualTo("Mrd EURO-BEF");
             assertThat(o.getSeriesAttribute("hello")).isNull();
@@ -140,21 +192,33 @@ public class XMLStreamGenericDataCursorTest {
     @Test
     public void testGenericData21Bis() throws Exception {
         ByteSource xml = SdmxXmlSources.ECB_DATA;
-        Key.Builder builder = Key.builder(asList("FREQ", "AME_REF_AREA", "AME_TRANSFORMATION", "AME_AGG_METHOD", "AME_UNIT", "AME_REFERENCE", "AME_ITEM"));
+        Key.Builder builder = Key.builder(asList(
+                "FREQ",
+                "AME_REF_AREA",
+                "AME_TRANSFORMATION",
+                "AME_AGG_METHOD",
+                "AME_UNIT",
+                "AME_REFERENCE",
+                "AME_ITEM"));
 
-        DataCursorAssert.assertCompliance(() -> {
-            InputStream stream = xml.openStream();
-            ObsParser obsParser = ObsParser.newDefault();
-            try {
-                return XMLStreamGenericDataCursor.sdmx21(xif.createXMLStreamReader(stream), stream, builder, obsParser);
-            } catch (XMLStreamException e) {
-                throw new IOException(e);
-            }
-        }, Key.ALL, Detail.FULL);
+        DataCursorAssert.assertCompliance(
+                () -> {
+                    InputStream stream = xml.openStream();
+                    ObsParser obsParser = ObsParser.newDefault();
+                    try {
+                        return XMLStreamGenericDataCursor.sdmx21(
+                                xif.createXMLStreamReader(stream), stream, builder, obsParser);
+                    } catch (XMLStreamException e) {
+                        throw new IOException(e);
+                    }
+                },
+                Key.ALL,
+                Detail.FULL);
 
         ObsParser obsParser = ObsParser.newDefault();
         try (InputStream stream = xml.openStream();
-             DataCursor o = XMLStreamGenericDataCursor.sdmx21(xif.createXMLStreamReader(stream), stream, builder, obsParser)) {
+                DataCursor o = XMLStreamGenericDataCursor.sdmx21(
+                        xif.createXMLStreamReader(stream), stream, builder, obsParser)) {
             int indexSeries = -1;
             while (o.nextSeries()) {
                 switch (++indexSeries) {

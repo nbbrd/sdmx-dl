@@ -16,8 +16,9 @@
  */
 package sdmxdl.format.xml;
 
-
 import internal.sdmxdl.format.xml.*;
+import java.util.List;
+import java.util.function.Supplier;
 import lombok.NonNull;
 import nbbrd.io.xml.Stax;
 import nbbrd.io.xml.Xml;
@@ -26,9 +27,6 @@ import sdmxdl.format.DataCursor;
 import sdmxdl.format.MessageFooter;
 import sdmxdl.format.ObsParser;
 
-import java.util.List;
-import java.util.function.Supplier;
-
 /**
  * @author Philippe Charles
  */
@@ -36,30 +34,50 @@ import java.util.function.Supplier;
 public class SdmxXmlStreams {
 
     public Xml.@NonNull Parser<DataCursor> compactData20(@NonNull Structure dsd, @NonNull Supplier<ObsParser> df) {
+        StringPool strings = StringPool.of(dsd);
         return Stax.StreamParser.<DataCursor>builder()
                 .factory(ImmutableXMLInputFactory::getInputFactoryWithoutNamespace)
-                .handler((o, onClose) -> new XMLStreamCompactDataCursor(o, onClose, Key.builder(dsd), df.get(), dsd.getTimeDimensionId(), dsd.getPrimaryMeasureId()))
+                .handler((o, onClose) -> new XMLStreamCompactDataCursor(
+                        o,
+                        onClose,
+                        Key.builder(dsd),
+                        df.get(),
+                        dsd.getTimeDimensionId(),
+                        dsd.getPrimaryMeasureId(),
+                        strings))
                 .build();
     }
 
     public Xml.@NonNull Parser<DataCursor> compactData21(@NonNull Structure dsd, @NonNull Supplier<ObsParser> df) {
+        StringPool strings = StringPool.of(dsd);
         return Stax.StreamParser.<DataCursor>builder()
                 .factory(ImmutableXMLInputFactory::getInputFactoryWithoutNamespace)
-                .handler((o, onClose) -> new XMLStreamCompactDataCursor(o, onClose, Key.builder(dsd), df.get(), dsd.getTimeDimensionId(), dsd.getPrimaryMeasureId()))
+                .handler((o, onClose) -> new XMLStreamCompactDataCursor(
+                        o,
+                        onClose,
+                        Key.builder(dsd),
+                        df.get(),
+                        dsd.getTimeDimensionId(),
+                        dsd.getPrimaryMeasureId(),
+                        strings))
                 .build();
     }
 
     public Xml.@NonNull Parser<DataCursor> genericData20(@NonNull Structure dsd, @NonNull Supplier<ObsParser> df) {
+        StringPool strings = StringPool.of(dsd);
         return Stax.StreamParser.<DataCursor>builder()
                 .factory(ImmutableXMLInputFactory::getInputFactoryWithoutNamespace)
-                .handler((o, onClose) -> XMLStreamGenericDataCursor.sdmx20(o, onClose, Key.builder(dsd), df.get()))
+                .handler((o, onClose) ->
+                        XMLStreamGenericDataCursor.sdmx20(o, onClose, Key.builder(dsd), df.get(), strings))
                 .build();
     }
 
     public Xml.@NonNull Parser<DataCursor> genericData21(@NonNull Structure dsd, @NonNull Supplier<ObsParser> df) {
+        StringPool strings = StringPool.of(dsd);
         return Stax.StreamParser.<DataCursor>builder()
                 .factory(ImmutableXMLInputFactory::getInputFactoryWithoutNamespace)
-                .handler((o, onClose) -> XMLStreamGenericDataCursor.sdmx21(o, onClose, Key.builder(dsd), df.get()))
+                .handler((o, onClose) ->
+                        XMLStreamGenericDataCursor.sdmx21(o, onClose, Key.builder(dsd), df.get(), strings))
                 .build();
     }
 
