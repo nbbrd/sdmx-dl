@@ -122,7 +122,7 @@ For CSV export, `-P sdmxdl.persistence.csv.ignoreHeader=true` omits the header.
 
 | Name                                                                | Shortcut | Parameter      | Description                                                                                   |
 |---------------------------------------------------------------------|----------|----------------|-----------------------------------------------------------------------------------------------|
-| <a id="format" href="#format">`--format`</a>                        | -        | `<format>`     | Export format, e.g. `csv` or `json` (case-insensitive); see `list formats`.                   |
+| <a id="format" href="#format">`--format`</a>                        | -        | `<format>`     | Export format, e.g. `csv`, `json` or `xlsx` (case-insensitive); see `list formats`.            |
 | <a id="export-property" href="#export-property">`--property`</a>    | `-P`     | `<name=value>` | Format-specific property (repeatable); see `list formats` for the supported ones.             |
 
 ## CSV

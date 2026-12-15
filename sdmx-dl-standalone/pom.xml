@@ -58,6 +58,11 @@
             <artifactId>sdmx-dl-script</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>sdmx-dl-format-spreadsheet</artifactId>
+            <version>${project.version}</version>
+        </dependency>
 
         <!-- test only -->
         <dependency>
@@ -199,6 +204,22 @@
                                 <relocation>
                                     <pattern>org.slf4j</pattern>
                                     <shadedPattern>standalone_sdmxdl.org.slf4j</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>ec.util.spreadsheet</pattern>
+                                    <shadedPattern>standalone_sdmxdl.ec.util.spreadsheet</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>spreadsheet.fastexcel</pattern>
+                                    <shadedPattern>standalone_sdmxdl.spreadsheet.fastexcel</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>spreadsheet.xlsx</pattern>
+                                    <shadedPattern>standalone_sdmxdl.spreadsheet.xlsx</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>standalone_spreadsheet</pattern>
+                                    <shadedPattern>standalone_sdmxdl.standalone_spreadsheet</shadedPattern>
                                 </relocation>
                             </relocations>
                             <createDependencyReducedPom>true</createDependencyReducedPom>

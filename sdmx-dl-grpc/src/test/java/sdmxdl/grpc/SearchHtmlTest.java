@@ -354,6 +354,18 @@ class SearchHtmlTest {
                 .contains("One row per observation");
         assertThat(eval("document.getElementById('series-download-btn').getAttribute('onclick')"))
                 .isEqualTo("downloadSeriesExport('csv')");
+
+        js.executeScript("const menu = document.getElementById('series-download-menu');"
+                + " menu.insertAdjacentHTML('beforeend', menu.innerHTML.repeat(10));"
+                + " bootstrap.Dropdown.getOrCreateInstance(document.getElementById('series-download-toggle')).show();");
+        waitFor("document.getElementById('series-download-menu').classList.contains('show')");
+        assertThat(eval("(() => { const menu = document.getElementById('series-download-menu');"
+                        + " const rect = menu.getBoundingClientRect();"
+                        + " return rect.top >= 0 && rect.bottom <= window.innerHeight"
+                        + " && menu.scrollHeight > menu.clientHeight; })()"))
+                .describedAs("Long export menu fits in the window and scrolls")
+                .isEqualTo(true);
+        js.executeScript("bootstrap.Dropdown.getInstance(document.getElementById('series-download-toggle')).hide();");
         assertThat(text("(() => { const xhr = new XMLHttpRequest();"
                         + " xhr.open('GET', exportDataUrl(state.dataset.source, state.dataset.flow, {key: state.series.key}, 'csv'), false);"
                         + " xhr.send(); return xhr.status + ' ' + xhr.responseText; })()"))

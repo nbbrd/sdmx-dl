@@ -218,6 +218,31 @@ public class FetchDataCommandTest {
 
     @SetSystemProperty(key = "enableFileDriver", value = "true")
     @Test
+    public void testSpreadsheetExportFormat(@TempDir Path temp) throws IOException {
+        CommandLine cmd = new CommandLine(new FetchDataCommand());
+        CommandWatcher watcher = CommandWatcher.on(cmd);
+
+        File src = FileSample.create(temp);
+        File out = temp.resolve("out.xlsx").toFile();
+
+        assertThat(cmd.execute(
+                        "sample",
+                        "data&struct",
+                        "all",
+                        "--no-log",
+                        "-s",
+                        src.getPath(),
+                        "-o",
+                        out.getPath(),
+                        "--format",
+                        "xlsx"))
+                .isEqualTo(CommandLine.ExitCode.OK);
+        assertThat(watcher.getErr()).isEmpty();
+        assertThat(Files.readAllBytes(out.toPath())).startsWith((byte) 'P', (byte) 'K');
+    }
+
+    @SetSystemProperty(key = "enableFileDriver", value = "true")
+    @Test
     public void testUnknownExportFormat(@TempDir Path temp) throws IOException {
         CommandLine cmd = new CommandLine(new FetchDataCommand());
         CommandWatcher watcher = CommandWatcher.on(cmd);
@@ -235,11 +260,11 @@ public class FetchDataCommandTest {
                         "-o",
                         out.getPath(),
                         "--format",
-                        "xlsx"))
+                        "pdf"))
                 .isEqualTo(CommandLine.ExitCode.SOFTWARE);
         assertThat(watcher.getExecutionException())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("xlsx")
+                .hasMessageContaining("pdf")
                 .hasMessageContaining("csv");
     }
 

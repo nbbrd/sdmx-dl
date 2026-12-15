@@ -29,7 +29,15 @@ public class RuntimeDependenciesTest {
                 .satisfies(RuntimeDependenciesTest::checkKryo5)
                 .satisfies(RuntimeDependenciesTest::checkMsal)
                 .satisfies(RuntimeDependenciesTest::checkMustache)
-                .hasSize(29);
+                .satisfies(RuntimeDependenciesTest::checkSpreadsheet4j)
+                .hasSize(32);
+    }
+
+    private static void checkSpreadsheet4j(List<? extends DependencyResolver.GAV> coordinates) {
+        assertThatGroupId(coordinates, "com.github.nbbrd.spreadsheet4j")
+                .has(sameVersion())
+                .extracting(DependencyResolver.GAV::getArtifactId)
+                .containsExactlyInAnyOrder("spreadsheet-api", "spreadsheet-standalone");
     }
 
     private static void checkMustache(List<? extends DependencyResolver.GAV> coordinates) {
@@ -55,6 +63,7 @@ public class RuntimeDependenciesTest {
                         "sdmx-dl-format-base",
                         "sdmx-dl-format-csv",
                         "sdmx-dl-format-kryo",
+                        "sdmx-dl-format-spreadsheet",
                         "sdmx-dl-format-xml",
                         "sdmx-dl-provider-base",
                         "sdmx-dl-provider-dialects",

@@ -514,6 +514,12 @@ main,
     border-top: var(--bs-border-width) solid var(--bs-border-color);
 }
 
+/* Export format menu, too tall for small windows when many formats are available */
+.export-menu {
+    max-height: min(60vh, 28rem);
+    overflow-y: auto;
+}
+
 pre.code {
     background: #0d1b2e;
     color: #d6e4f5;

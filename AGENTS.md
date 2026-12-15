@@ -31,13 +31,14 @@ Core domain model and SPI contracts. All other modules depend on this.
 
 Serialization/deserialization implementations, used by providers and caching:
 
-| Module                    | Purpose                    |
-|---------------------------|----------------------------|
-| `sdmx-dl-format-base`     | Shared format utilities    |
-| `sdmx-dl-format-xml`      | SDMX-ML (XML) parsing      |
-| `sdmx-dl-format-csv`      | CSV output via picocsv     |
-| `sdmx-dl-format-kryo`     | Kryo binary caching format |
-| `sdmx-dl-format-protobuf` | Protocol Buffers format    |
+| Module                       | Purpose                              |
+|------------------------------|--------------------------------------|
+| `sdmx-dl-format-base`        | Shared format utilities              |
+| `sdmx-dl-format-xml`         | SDMX-ML (XML) parsing                |
+| `sdmx-dl-format-csv`         | CSV output via picocsv               |
+| `sdmx-dl-format-kryo`        | Kryo binary caching format           |
+| `sdmx-dl-format-protobuf`    | Protocol Buffers format              |
+| `sdmx-dl-format-spreadsheet` | Spreadsheet output via spreadsheet4j |
 
 ### 3. Provider (`sdmx-dl-provider-*`)
 

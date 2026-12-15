@@ -281,6 +281,13 @@ code,
     overflow-y: auto;
 }
 
+/* Export format menus, too tall for small windows when many formats are available */
+
+.export-menu {
+    max-height: min(60vh, 28rem);
+    overflow-y: auto;
+}
+
 .script-item {
     display: flex !important;
     align-items: center;

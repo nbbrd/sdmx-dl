@@ -19,6 +19,7 @@ sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv
 ```
 
 In Excel, open `ecb-chf.csv` directly or use **Data → From Text/CSV**.
+To get a workbook with typed dates and numbers instead, add `--format xlsx` and write to `ecb-chf.xlsx`.
 This approach works well for scheduled exports, shared folders, or manual refresh workflows.
 {{< /tab >}}
 

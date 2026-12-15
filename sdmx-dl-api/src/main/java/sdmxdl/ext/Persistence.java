@@ -3,6 +3,7 @@ package sdmxdl.ext;
 import internal.sdmxdl.NoOpPersistence;
 import java.util.Collection;
 import java.util.Map;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.StaticFactoryMethod;
 import nbbrd.design.ThreadSafe;
@@ -23,7 +24,10 @@ import sdmxdl.web.WebSources;
  * otherwise the type supports parsing or formatting and the info must match the corresponding format,
  * independently of the structure and properties supplied when creating it.
  */
-@ServiceDefinition(quantifier = Quantifier.MULTIPLE, loaderName = "internal.{{canonicalName}}Loader")
+@ServiceDefinition(
+        quantifier = Quantifier.MULTIPLE,
+        loaderName = "internal.{{canonicalName}}Loader",
+        batchType = Persistence.Batch.class)
 @ThreadSafe
 public interface Persistence {
 
@@ -121,5 +125,15 @@ public interface Persistence {
     @StaticFactoryMethod
     static @NonNull Persistence noOp() {
         return NoOpPersistence.INSTANCE;
+    }
+
+    /**
+     * Provides several persistences at once, alongside the regular ones.
+     * Useful to bridge another service, such as a library offering many file formats.
+     */
+    @FunctionalInterface
+    interface Batch {
+
+        @NonNull Stream<Persistence> getProviders();
     }
 }

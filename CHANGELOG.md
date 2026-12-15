@@ -28,6 +28,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ![PROVIDER] Add cache data of web sources [#1421](https://github.com/nbbrd/sdmx-dl/issues/1421)
 - ![PROVIDER] Add `sdmxdl.driver.timeRangeSupported` and `sdmxdl.driver.obsCountSupported` properties to RI_SDMX21
 - ![PROVIDER] Fail fast instead of running out of memory on huge flows [#1430](https://github.com/nbbrd/sdmx-dl/issues/1430)
+- ![FORMAT] Add spreadsheet export formats (XLSX, ODS, XMLSS, HTML and Markdown) via spreadsheet4j
 
 ### Changed
 
