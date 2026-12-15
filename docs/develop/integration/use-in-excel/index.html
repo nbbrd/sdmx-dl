@@ -14,7 +14,7 @@
 
   <meta name="description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.
 From CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:
-sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
+sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. To get a workbook with typed dates and numbers instead, add --format xlsx and write to ecb-chf.xlsx. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
 From REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:
 let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data:export&#34;, Query = [format = &#34;csv&#34;, key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ), [Delimiter = &#34;,&#34;, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{&#34;ObsValue&#34;, type number}}, &#34;en-US&#34;) in TypedColumns For discovery endpoints such as /sources or /{source}/flows, convert the returned JSON list into a table instead." />
 
@@ -44,7 +44,7 @@ let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rela
   <meta property="og:site_name" content="sdmx-dl" />
   <meta property="og:description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.
 From CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:
-sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
+sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. To get a workbook with typed dates and numbers instead, add --format xlsx and write to ecb-chf.xlsx. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
 From REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:
 let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data:export&#34;, Query = [format = &#34;csv&#34;, key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ), [Delimiter = &#34;,&#34;, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{&#34;ObsValue&#34;, type number}}, &#34;en-US&#34;) in TypedColumns For discovery endpoints such as /sources or /{source}/flows, convert the returned JSON list into a table instead." />
 <meta property="og:type" content="article" />
@@ -53,7 +53,7 @@ let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rela
 <meta property="article:section" content="Integration" />
     <meta
       property="article:modified_time"
-      content="2026-12-15T09:35:44+01:00"
+      content="2026-12-15T15:15:30+01:00"
     />
 
 
@@ -61,7 +61,7 @@ let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rela
 <meta name="twitter:title" content="Use in Excel" />
   <meta name="twitter:description" content="Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.
 From CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:
-sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
+sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text/CSV. To get a workbook with typed dates and numbers instead, add --format xlsx and write to ecb-chf.xlsx. This approach works well for scheduled exports, shared folders, or manual refresh workflows.
 From REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:
 let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ RelativePath = &#34;sdmx-dl/v2/ECB/EXR/data:export&#34;, Query = [format = &#34;csv&#34;, key = &#34;M.CHF.EUR.SP00.A&#34;, lastN = &#34;12&#34;] ] ), [Delimiter = &#34;,&#34;, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{&#34;ObsValue&#34;, type number}}, &#34;en-US&#34;) in TypedColumns For discovery endpoints such as /sources or /{source}/flows, convert the returned JSON list into a table instead." />
 
@@ -74,8 +74,8 @@ let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rela
       "name": "Use in Excel",
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/integration/use-in-excel/",
       "headline": "Use in Excel",
-      "description": "Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.\nFrom CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:\nsdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text\/CSV. This approach works well for scheduled exports, shared folders, or manual refresh workflows.\nFrom REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:\nlet Source = Csv.Document( Web.Contents( \u0022http:\/\/localhost:4559\u0022, [ RelativePath = \u0022sdmx-dl\/v2\/ECB\/EXR\/data:export\u0022, Query = [format = \u0022csv\u0022, key = \u0022M.CHF.EUR.SP00.A\u0022, lastN = \u002212\u0022] ] ), [Delimiter = \u0022,\u0022, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{\u0022ObsValue\u0022, type number}}, \u0022en-US\u0022) in TypedColumns For discovery endpoints such as \/sources or \/{source}\/flows, convert the returned JSON list into a table instead.",
-      "wordCount": "303",
+      "description": "Bring sdmx-dl output into Excel when you want lightweight analysis, ad-hoc filtering, or a workbook that non-developers can refresh. Two common approaches are to import a CSV produced by the CLI, or to connect Excel directly to the REST CSV export.\nFrom CLI CSV Use the CLI to produce a CSV file, then open or import that file in Excel:\nsdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n 12 -o ecb-chf.csv In Excel, open ecb-chf.csv directly or use Data → From Text\/CSV. To get a workbook with typed dates and numbers instead, add --format xlsx and write to ecb-chf.xlsx. This approach works well for scheduled exports, shared folders, or manual refresh workflows.\nFrom REST Excel Power Query can also load CSV directly from the web service. Create a blank query and use this M script:\nlet Source = Csv.Document( Web.Contents( \u0022http:\/\/localhost:4559\u0022, [ RelativePath = \u0022sdmx-dl\/v2\/ECB\/EXR\/data:export\u0022, Query = [format = \u0022csv\u0022, key = \u0022M.CHF.EUR.SP00.A\u0022, lastN = \u002212\u0022] ] ), [Delimiter = \u0022,\u0022, Encoding = 65001, QuoteStyle = QuoteStyle.Csv] ), Headers = Table.PromoteHeaders(Source, [PromoteAllScalars = true]), TypedColumns = Table.TransformColumnTypes(Headers, {{\u0022ObsValue\u0022, type number}}, \u0022en-US\u0022) in TypedColumns For discovery endpoints such as \/sources or \/{source}\/flows, convert the returned JSON list into a table instead.",
+      "wordCount": "320",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -86,7 +86,7 @@ let Source = Csv.Document( Web.Contents( &#34;http://localhost:4559&#34;, [ Rela
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-12-15T09:35:44.00Z",
+      "dateModified": "2026-12-15T15:15:30.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -1813,6 +1813,7 @@ Two common approaches are to import a CSV produced by the CLI, or to connect Exc
       <p>Use the CLI to produce a CSV file, then open or import that file in Excel:</p>
 <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-shell" data-lang="shell"><span class="line"><span class="cl">sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A --last-n <span class="m">12</span> -o ecb-chf.csv
 </span></span></code></pre></div><p>In Excel, open <code>ecb-chf.csv</code> directly or use <strong>Data → From Text/CSV</strong>.
+To get a workbook with typed dates and numbers instead, add <code>--format xlsx</code> and write to <code>ecb-chf.xlsx</code>.
 This approach works well for scheduled exports, shared folders, or manual refresh workflows.</p>
 </div>
     <input
