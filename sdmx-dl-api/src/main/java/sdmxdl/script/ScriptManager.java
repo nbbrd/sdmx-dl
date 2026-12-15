@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.StaticFactoryMethod;
+import sdmxdl.DataRequest;
 import sdmxdl.Request;
 import sdmxdl.script.spi.ScriptGenerator;
 
@@ -75,6 +76,12 @@ public class ScriptManager {
                                 + request.getClass().getSimpleName() + "' for target '" + target + "'")
                         : new IllegalArgumentException(
                                 "Unknown target '" + target + "', expecting one of " + getTargets()));
+        if (request instanceof DataRequest) {
+            String filtersError = ((DataRequest) request).validateFilters();
+            if (filtersError != null) {
+                throw new IllegalArgumentException(filtersError);
+            }
+        }
         Script result = generator.generateScript(sourceId, request, options);
         return reportUnsupportedProperties(result, options, generator.getScriptPropertyNames());
     }

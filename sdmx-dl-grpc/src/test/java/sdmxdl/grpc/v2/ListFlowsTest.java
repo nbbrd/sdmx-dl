@@ -108,6 +108,11 @@ public class ListFlowsTest {
                 .isInstanceOfSatisfying(
                         StatusRuntimeException.class,
                         ex -> assertThat(ex.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT));
+        assertThatThrownBy(() -> grpcFlows(
+                        WebFlowsRequestDto.newBuilder().setSource("ECB").setTruncate(-1)))
+                .isInstanceOfSatisfying(
+                        StatusRuntimeException.class,
+                        ex -> assertThat(ex.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT));
     }
 
     @Test
@@ -159,6 +164,23 @@ public class ListFlowsTest {
                 .statusCode(400)
                 .contentType("application/problem+json")
                 .body("reason", equalTo("INVALID_ARGUMENT"));
+
+        given().queryParam("truncate", -1)
+                .when()
+                .get("/sdmx-dl/v2/ECB/flows")
+                .then()
+                .statusCode(400)
+                .contentType("application/problem+json")
+                .body("reason", equalTo("INVALID_ARGUMENT"));
+
+        given().queryParam("maxResults", "abc")
+                .when()
+                .get("/sdmx-dl/v2/ECB/flows")
+                .then()
+                .statusCode(400)
+                .contentType("application/problem+json")
+                .body("reason", equalTo("INVALID_ARGUMENT"))
+                .body("detail", containsString("abc"));
     }
 
     private List<FlowDto> grpcFlows(WebFlowsRequestDto.Builder request) {

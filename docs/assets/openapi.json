@@ -130,6 +130,10 @@
           }
         }
       },
+      "Confidentiality" : {
+        "type" : "string",
+        "enum" : [ "PUBLIC", "UNRESTRICTED", "RESTRICTED", "CONFIDENTIAL", "SECRET" ]
+      },
       "ConfidentialityDto" : {
         "type" : "string",
         "enum" : [ "PUBLIC", "UNRESTRICTED", "RESTRICTED", "CONFIDENTIAL", "SECRET", "UNRECOGNIZED" ]
@@ -1482,11 +1486,11 @@
           }
         }, {
           "description" : "Maximum confidentiality of the searched sources; defaults to PUBLIC for 'all' sources and to SECRET (any) for named sources",
-          "name" : "maxConfidentiality",
-          "in" : "query",
           "schema" : {
-            "type" : "string"
-          }
+            "$ref" : "#/components/schemas/Confidentiality"
+          },
+          "name" : "maxConfidentiality",
+          "in" : "query"
         }, {
           "name" : "maxResults",
           "in" : "query",
@@ -1622,12 +1626,15 @@
             "default" : "*"
           }
         }, {
-          "name" : "maxConfidentiality",
-          "in" : "query",
           "schema" : {
-            "type" : "string",
-            "default" : "SECRET"
-          }
+            "allOf" : [ {
+              "$ref" : "#/components/schemas/Confidentiality"
+            }, {
+              "default" : "SECRET"
+            } ]
+          },
+          "name" : "maxConfidentiality",
+          "in" : "query"
         }, {
           "name" : "maxResults",
           "in" : "query",
@@ -2256,15 +2263,15 @@
             "default" : ""
           }
         }, {
-          "name" : "detail",
-          "in" : "query",
           "schema" : {
             "allOf" : [ {
               "$ref" : "#/components/schemas/Detail"
             }, {
               "default" : "FULL"
             } ]
-          }
+          },
+          "name" : "detail",
+          "in" : "query"
         }, {
           "name" : "end",
           "in" : "query",
@@ -2360,15 +2367,15 @@
             "default" : ""
           }
         }, {
-          "name" : "detail",
-          "in" : "query",
           "schema" : {
             "allOf" : [ {
               "$ref" : "#/components/schemas/Detail"
             }, {
               "default" : "FULL"
             } ]
-          }
+          },
+          "name" : "detail",
+          "in" : "query"
         }, {
           "name" : "end",
           "in" : "query",
@@ -2492,15 +2499,15 @@
             "default" : ""
           }
         }, {
-          "name" : "detail",
-          "in" : "query",
           "schema" : {
             "allOf" : [ {
               "$ref" : "#/components/schemas/Detail"
             }, {
               "default" : "FULL"
             } ]
-          }
+          },
+          "name" : "detail",
+          "in" : "query"
         }, {
           "name" : "end",
           "in" : "query",
@@ -2640,15 +2647,15 @@
             "default" : ""
           }
         }, {
-          "name" : "detail",
-          "in" : "query",
           "schema" : {
             "allOf" : [ {
               "$ref" : "#/components/schemas/Detail"
             }, {
               "default" : "FULL"
             } ]
-          }
+          },
+          "name" : "detail",
+          "in" : "query"
         }, {
           "name" : "end",
           "in" : "query",

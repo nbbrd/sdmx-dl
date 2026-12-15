@@ -23,8 +23,7 @@ public class Sdmx21RestQueries implements RiRestQueries {
     }
 
     @Override
-    public @NonNull UriQueryBuilder getStructureQuery(
-            @NonNull URI endpoint, @NonNull StructureRef ref) {
+    public @NonNull UriQueryBuilder getStructureQuery(@NonNull URI endpoint, @NonNull StructureRef ref) {
         return onMeta(endpoint, DEFAULT_DATASTRUCTURE_PATH, ref)
                 .param(REFERENCES_PARAM, "descendants")
                 .trailingSlash(trailingSlashRequired);
@@ -35,20 +34,14 @@ public class Sdmx21RestQueries implements RiRestQueries {
             @NonNull URI endpoint, @NonNull DataRef ref, @NonNull StructureRef dsdRef) {
         Query query = ref.getQuery();
         UriQueryBuilder result =
-                onData(
-                        endpoint,
-                        DEFAULT_DATA_PATH,
-                        ref.getFlowRef(),
-                        query.getKey(),
-                        DEFAULT_PROVIDER_REF);
+                onData(endpoint, DEFAULT_DATA_PATH, ref.getFlowRef(), query.getKey(), DEFAULT_PROVIDER_REF);
         applyFilter(query.getDetail(), result);
         applyPeriodAndCount(query, result);
         return result.trailingSlash(trailingSlashRequired);
     }
 
     @Override
-    public @NonNull UriQueryBuilder getCodelistQuery(
-            @NonNull URI endpoint, @NonNull CodelistRef ref) {
+    public @NonNull UriQueryBuilder getCodelistQuery(@NonNull URI endpoint, @NonNull CodelistRef ref) {
         return onMeta(endpoint, DEFAULT_CODELIST_PATH, ref).trailingSlash(trailingSlashRequired);
     }
 
@@ -71,7 +64,7 @@ public class Sdmx21RestQueries implements RiRestQueries {
             result.param(START_PERIOD_PARAM, formatPeriod(query.getStartPeriod()));
         }
         if (query.getEndPeriod() != null) {
-            result.param(END_PERIOD_PARAM, formatPeriod(query.getEndPeriod()));
+            result.param(END_PERIOD_PARAM, formatEndPeriod(query.getEndPeriod()));
         }
         if (query.getFirstNObservations() != null) {
             result.param(FIRST_N_OBS_PARAM, String.valueOf(query.getFirstNObservations()));
@@ -81,24 +74,21 @@ public class Sdmx21RestQueries implements RiRestQueries {
         }
     }
 
+    static String formatEndPeriod(LocalDateTime period) {
+        // the end of a period, such as 2020-12-31T23:59:59.999999999, is sent with reduced precision
+        return period.getNano() == 999_999_999 ? TimeInterval.formatEnd(period) : formatPeriod(period);
+    }
+
     static String formatPeriod(LocalDateTime period) {
-        if (period.getNano() == 0
-                && period.getSecond() == 0
-                && period.getMinute() == 0
-                && period.getHour() == 0) {
+        if (period.getNano() == 0 && period.getSecond() == 0 && period.getMinute() == 0 && period.getHour() == 0) {
             if (period.getMonthValue() == 1 && period.getDayOfMonth() == 1) {
                 return String.format(Locale.ROOT, "%04d", period.getYear());
             }
             if (period.getDayOfMonth() == 1) {
-                return String.format(
-                        Locale.ROOT, "%04d-%02d", period.getYear(), period.getMonthValue());
+                return String.format(Locale.ROOT, "%04d-%02d", period.getYear(), period.getMonthValue());
             }
             return String.format(
-                    Locale.ROOT,
-                    "%04d-%02d-%02d",
-                    period.getYear(),
-                    period.getMonthValue(),
-                    period.getDayOfMonth());
+                    Locale.ROOT, "%04d-%02d-%02d", period.getYear(), period.getMonthValue(), period.getDayOfMonth());
         }
         return period.toString();
     }
@@ -111,8 +101,7 @@ public class Sdmx21RestQueries implements RiRestQueries {
                 .path(ref.getVersion());
     }
 
-    protected UriQueryBuilder onData(
-            URI endpoint, String resourcePath, FlowRef flowRef, Key key, String providerRef) {
+    protected UriQueryBuilder onData(URI endpoint, String resourcePath, FlowRef flowRef, Key key, String providerRef) {
         return UriQueryBuilder.of(endpoint)
                 .path(resourcePath)
                 .path(flowRef.toString())

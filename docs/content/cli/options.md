@@ -74,9 +74,9 @@ so the result is always consistent (but the download is not necessarily smaller)
 | Name                                            | Shortcut | Parameter                          | Description                                     |
 |---------------------------------------------------|----------|------------------------------------|-------------------------------------------------|
 | <a id="start" href="#start">`--start`</a>       | -        | [`<period>`](../datatypes#period)  | Start period (inclusive), e.g. `2020`.          |
-| <a id="end" href="#end">`--end`</a>             | -        | [`<period>`](../datatypes#period)  | End period (inclusive), e.g. `2020-12`.         |
-| <a id="first-n" href="#first-n">`--first-n`</a> | -        | `<count>`                          | Keep only the first N observations per series.  |
-| <a id="last-n" href="#last-n">`--last-n`</a>    | -        | `<count>`                          | Keep only the last N observations per series.   |
+| <a id="end" href="#end">`--end`</a>             | -        | [`<period>`](../datatypes#period)  | End period (inclusive, up to the end of the period), e.g. `2020`. |
+| <a id="first-n" href="#first-n">`--first-n`</a> | -        | `<count>`                          | Keep only the first N observations per series (`0`: no limit). |
+| <a id="last-n" href="#last-n">`--last-n`</a>    | -        | `<count>`                          | Keep only the last N observations per series (`0`: no limit).  |
 
 When `--first-n` and `--last-n` are combined, the result is the union of the first N and the last N
 observations of each series (computed independently after any period filtering).
@@ -90,7 +90,7 @@ When paging is used, the number of series before paging is printed on the standa
 | Name                                                              | Shortcut | Parameter  | Description                                             |
 |-------------------------------------------------------------------|----------|------------|---------------------------------------------------------|
 | <a id="series-offset" href="#series-offset">`--series-offset`</a> | -        | `<offset>` | Number of series to skip, sorted by key (default: `0`). |
-| <a id="series-limit" href="#series-limit">`--series-limit`</a>    | -        | `<limit>`  | Maximum number of series to return (default: no limit). |
+| <a id="series-limit" href="#series-limit">`--series-limit`</a>    | -        | `<limit>`  | Maximum number of series to return (default or `0`: no limit). |
 
 ## Health
 

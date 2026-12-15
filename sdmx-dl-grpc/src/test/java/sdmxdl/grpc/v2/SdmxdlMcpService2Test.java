@@ -520,9 +520,9 @@ public class SdmxdlMcpService2Test {
                                 assertThat(data.getDataList()).hasSize(1);
                                 // a one-year monthly window holds at most 12 observations
                                 assertThat(data.getData(0).getObsCount()).isBetween(1, 12);
-                                // the returned query echoes the applied bounds
-                                assertThat(data.getQuery().getStartPeriod()).startsWith("2020-01");
-                                assertThat(data.getQuery().getEndPeriod()).startsWith("2020-12");
+                                // the returned query echoes the applied bounds in their shortest equivalent form
+                                assertThat(data.getQuery().getStartPeriod()).isEqualTo("2020");
+                                assertThat(data.getQuery().getEndPeriod()).isEqualTo("2020");
                             })
                     .thenAssertResults();
         }

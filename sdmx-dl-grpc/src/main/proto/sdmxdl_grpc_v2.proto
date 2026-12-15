@@ -132,13 +132,13 @@ message WebAttributesRequestDto {
 message WebDataRequestDto {
   string source = 1;
   string flow = 2;
-  string key = 3;
+  string key = 3; /* series key such as 'M.CHF+USD.EUR'; empty or 'all' = every series */
   optional string start = 4; /* inclusive lower bound on the period, ISO-8601 reduced-precision date-time; absent = unbounded */
-  optional string end = 5; /* inclusive upper bound on the period, ISO-8601 reduced-precision date-time; absent = unbounded */
-  optional int32 first_n = 6; /* keep only the N first observations of each series; absent = no limit */
-  optional int32 last_n = 7; /* keep only the N last observations of each series; absent = no limit */
+  optional string end = 5; /* inclusive upper bound on the period, ISO-8601 reduced-precision date-time covering its whole period ('2020' = up to the end of 2020); absent = unbounded */
+  optional int32 first_n = 6; /* keep only the N first observations of each series; absent or 0 = no limit */
+  optional int32 last_n = 7; /* keep only the N last observations of each series; absent or 0 = no limit */
   optional int32 series_offset = 11; /* number of series to skip, sorted by key; absent = 0 */
-  optional int32 series_limit = 12; /* maximum number of series to return; absent = no limit */
+  optional int32 series_limit = 12; /* maximum number of series to return; absent or 0 = no limit */
   optional sdmxdl.format.protobuf.DetailDto detail = 8;
   optional string database = 9;
   optional string languages = 10;
@@ -159,7 +159,7 @@ message WebAvailabilityRequestDto {
   string source = 1;
   string flow = 2;
   string dimension = 3; /* dimension id (as returned by ListDimensions), zero-based dimension index, '*' for every dimension (each one ignoring its own code in the key), or empty for the first wildcard dimension of the key */
-  string key = 4;
+  string key = 4; /* series key such as 'M..EUR'; empty or 'all' = every series */
   optional string database = 5;
   optional string languages = 6;
 }

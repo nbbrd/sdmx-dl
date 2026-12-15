@@ -446,11 +446,12 @@ public class SdmxWebManager extends SdmxManager<WebSource> {
      * @param request the non-null request describing the sources, query and paging to apply
      * @return a non-null page of matching flows with the total number of matches and the failures
      * @throws IOException              if a requested source cannot be found or is not allowed
-     * @throws IllegalArgumentException if the paging parameters are invalid
+     * @throws IllegalArgumentException if the paging or truncate parameters are invalid
      */
     public @NonNull WebFlowsResult searchFlows(@NonNull WebFlowsRequest request) throws IOException {
         request.getEffectiveOffset();
         request.getEffectiveMaxResults();
+        SearchSupport.checkTruncate(request.getTruncate());
 
         Confidentiality threshold = request.getEffectiveConfidentialityThreshold();
         List<WebSource> sources = new ArrayList<>();

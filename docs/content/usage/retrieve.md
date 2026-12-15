@@ -144,7 +144,7 @@ M.CHF.EUR.SP00.A,"OBS_STATUS=A,OBS_CONF=F",2022-12-01T00:00:00,.9864904761905
 ```
 {{< /expand >}}
 
-Bounds are inclusive and accept reduced-precision ISO-8601 (`"2020"`, `"2020-12"`, `"2020-12-01"`) on every flavor.
+Bounds are inclusive and accept reduced-precision ISO-8601 (`"2020"`, `"2020-12"`, `"2020-12-01"`) on every flavor. An end bound covers its whole period: `"2020"` goes up to the end of 2020, like `"2020-12"`.
 
 ### By observation count
 

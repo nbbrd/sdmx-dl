@@ -13,8 +13,10 @@ import java.net.NoRouteToHostException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
+import java.time.DateTimeException;
 import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLException;
+import nbbrd.io.http.ext.ThrowingStatusException;
 import sdmxdl.ResourceNotFoundException;
 import sdmxdl.TooManySeriesException;
 import sdmxdl.web.HttpStatusException;
@@ -47,7 +49,7 @@ record ApiError(Status.Code grpcCode, int httpStatus, String reason, String deta
     static ApiError of(Throwable error) {
         Throwable actual = error instanceof UncheckedIOException && error.getCause() != null ? error.getCause() : error;
         String detail = getDetail(actual);
-        if (actual instanceof IllegalArgumentException) {
+        if (actual instanceof IllegalArgumentException || actual instanceof DateTimeException) {
             return new ApiError(Status.Code.INVALID_ARGUMENT, 400, INVALID_ARGUMENT, detail, null);
         }
         if (find(actual, ResourceNotFoundException.class) != null) {
@@ -59,6 +61,10 @@ record ApiError(Status.Code grpcCode, int httpStatus, String reason, String deta
         HttpStatusException http = find(actual, HttpStatusException.class);
         if (http != null) {
             return ofUpstreamStatus(http.getStatusCode(), detail);
+        }
+        ThrowingStatusException throwing = find(actual, ThrowingStatusException.class);
+        if (throwing != null) {
+            return ofUpstreamStatus(throwing.getResponseCode(), "HTTP " + throwing.getResponseCode());
         }
         if (find(actual, SocketTimeoutException.class) != null
                 || find(actual, HttpTimeoutException.class) != null

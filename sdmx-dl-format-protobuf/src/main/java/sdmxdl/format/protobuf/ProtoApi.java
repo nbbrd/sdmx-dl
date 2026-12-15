@@ -2,7 +2,6 @@ package sdmxdl.format.protobuf;
 
 import static sdmxdl.format.protobuf.WellKnownTypes.*;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -202,10 +201,10 @@ public class ProtoApi {
         QueryDto.Builder result =
                 QueryDto.newBuilder().setKey(value.getKey().toString()).setDetail(fromDataDetail(value.getDetail()));
         if (value.getStartPeriod() != null) {
-            result.setStartPeriod(value.getStartPeriod().toString());
+            result.setStartPeriod(TimeInterval.formatStart(value.getStartPeriod()));
         }
         if (value.getEndPeriod() != null) {
-            result.setEndPeriod(value.getEndPeriod().toString());
+            result.setEndPeriod(TimeInterval.formatEnd(value.getEndPeriod()));
         }
         if (value.getFirstNObservations() != null) {
             result.setFirstNObservations(value.getFirstNObservations());
@@ -219,10 +218,10 @@ public class ProtoApi {
     public static Query toDataQuery(QueryDto value) {
         Query.Builder result = Query.builder().key(Key.parse(value.getKey())).detail(toDataDetail(value.getDetail()));
         if (value.hasStartPeriod()) {
-            result.startPeriod(LocalDateTime.parse(value.getStartPeriod()));
+            result.startPeriod(TimeInterval.parseStart(value.getStartPeriod()));
         }
         if (value.hasEndPeriod()) {
-            result.endPeriod(LocalDateTime.parse(value.getEndPeriod()));
+            result.endPeriod(TimeInterval.parseEnd(value.getEndPeriod()));
         }
         if (value.hasFirstNObservations()) {
             result.firstNObservations(value.getFirstNObservations());

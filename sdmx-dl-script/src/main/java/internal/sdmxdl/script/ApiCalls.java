@@ -40,7 +40,7 @@ public final class ApiCalls implements RequestVisitor<ApiCall> {
             result.argument(ApiCall.Argument.of("startPeriodOf", formatPeriod(request.getStartPeriod())));
         }
         if (request.getEndPeriod() != null) {
-            result.argument(ApiCall.Argument.of("endPeriodOf", formatPeriod(request.getEndPeriod())));
+            result.argument(ApiCall.Argument.of("endPeriodOf", TimeInterval.formatEnd(request.getEndPeriod())));
         }
         if (request.getFirstNObservations() != null) {
             result.argument(ApiCall.Argument.of("firstNObservations", request.getFirstNObservations()));

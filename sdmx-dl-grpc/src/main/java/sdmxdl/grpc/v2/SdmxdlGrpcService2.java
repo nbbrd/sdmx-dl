@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.stream.Stream;
 import nbbrd.io.function.IOSupplier;
 import org.jspecify.annotations.Nullable;
 import sdmxdl.*;
@@ -61,7 +62,8 @@ public class SdmxdlGrpcService2 implements SdmxWebManager {
                     .offset(request.hasOffset() ? request.getOffset() : NO_OFFSET)
                     .confidentialityThreshold(
                             request.hasMaxConfidentiality()
-                                    ? ProtoApi.toConfidentiality(request.getMaxConfidentiality())
+                                    ? ProtoApi.toConfidentiality(
+                                            checkKnown(request.getMaxConfidentiality(), "max_confidentiality"))
                                     : Confidentiality.SECRET)
                     .build());
             return ListSourcesResponseDto.newBuilder()
@@ -133,7 +135,8 @@ public class SdmxdlGrpcService2 implements SdmxWebManager {
                         .truncate(request.hasTruncate() ? request.getTruncate() : NO_DESCRIPTION_LIMIT)
                         .confidentialityThreshold(
                                 request.hasMaxConfidentiality()
-                                        ? ProtoApi.toConfidentiality(request.getMaxConfidentiality())
+                                        ? ProtoApi.toConfidentiality(
+                                                checkKnown(request.getMaxConfidentiality(), "max_confidentiality"))
                                         : null)
                         .timeout(toTimeout(request.hasTimeout() ? request.getTimeout() : 0))
                         .build())));
@@ -248,7 +251,7 @@ public class SdmxdlGrpcService2 implements SdmxWebManager {
             var result = manager.checkHealth(toHealthRequest(
                     request.getSourcesList(),
                     request.getChecksList().stream()
-                            .map(ProtoWeb::toHealthCheck)
+                            .map(check -> ProtoWeb.toHealthCheck(checkKnown(check, "checks")))
                             .toList()));
             return CheckHealthResponseDto.newBuilder()
                     .addAllItems(result.stream().map(ProtoWeb::fromHealthReport).toList())
@@ -413,7 +416,7 @@ public class SdmxdlGrpcService2 implements SdmxWebManager {
                 .lastNObservations(request.hasLastN() ? request.getLastN() : null)
                 .seriesOffset(request.hasSeriesOffset() ? request.getSeriesOffset() : 0)
                 .seriesLimit(request.hasSeriesLimit() ? request.getSeriesLimit() : null)
-                .detail(ProtoApi.toDataDetail(request.getDetail()))
+                .detail(ProtoApi.toDataDetail(checkKnown(request.getDetail(), "detail")))
                 .build();
     }
 
@@ -427,6 +430,43 @@ public class SdmxdlGrpcService2 implements SdmxWebManager {
             result.checks(EnumSet.copyOf(checks));
         }
         return result.build();
+    }
+
+    /**
+     * Rejects a proto enum value unknown to this server, instead of failing on an obscure
+     * "No enum constant ... UNRECOGNIZED" error.
+     */
+    static <E extends Enum<E>> E checkKnown(E value, String name) {
+        if (UNRECOGNIZED.equals(value.name())) {
+            throw new IllegalArgumentException(
+                    "Invalid " + name + ", expected one of " + getEnumNames(value.getDeclaringClass()));
+        }
+        return value;
+    }
+
+    /**
+     * Parses an enum constant by name, ignoring case and surrounding whitespace.
+     *
+     * @throws IllegalArgumentException if the text matches no constant, with the expected values
+     */
+    static <E extends Enum<E>> E parseEnum(Class<E> type, String text, String name) {
+        String trimmed = text.trim();
+        for (E constant : type.getEnumConstants()) {
+            if (constant.name().equalsIgnoreCase(trimmed)) {
+                return constant;
+            }
+        }
+        throw new IllegalArgumentException(
+                "Invalid " + name + " '" + text + "', expected one of " + getEnumNames(type));
+    }
+
+    private static final String UNRECOGNIZED = "UNRECOGNIZED";
+
+    private static List<String> getEnumNames(Class<? extends Enum<?>> type) {
+        return Stream.of(type.getEnumConstants())
+                .map(Enum::name)
+                .filter(constant -> !UNRECOGNIZED.equals(constant))
+                .toList();
     }
 
     private static <T> Uni<T> uniOfIO(String source, IOSupplier<T> supplier) {

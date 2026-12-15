@@ -76,10 +76,23 @@ public class SearchSupport {
      * @return a function transforming a flow's description accordingly
      */
     public static @NonNull UnaryOperator<Flow> flowTransformer(boolean plainText, int truncate) {
+        checkTruncate(truncate);
         return !plainText && truncate == HasDescription.NO_DESCRIPTION_LIMIT
                 ? UnaryOperator.identity()
                 : flow -> flow.toBuilder()
                         .description(flow.getDescription(plainText, truncate))
                         .build();
+    }
+
+    /**
+     * Checks the maximum length of descriptions of a request.
+     *
+     * @param truncate the maximum length of descriptions, or {@link HasDescription#NO_DESCRIPTION_LIMIT}
+     * @throws IllegalArgumentException if the length is negative
+     */
+    public static void checkTruncate(int truncate) throws IllegalArgumentException {
+        if (truncate < HasDescription.NO_DESCRIPTION_LIMIT) {
+            throw new IllegalArgumentException("Invalid truncate: " + truncate);
+        }
     }
 }

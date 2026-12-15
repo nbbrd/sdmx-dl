@@ -20,18 +20,18 @@ public class WebFilterOptions {
     @CommandLine.Option(
             names = {"--end"},
             paramLabel = "<period>",
-            description = "End period (inclusive), e.g. 2020, 2020-12 or 2020-12-31.")
+            description = "End period (inclusive, up to the end of the period), e.g. 2020, 2020-12 or 2020-12-31.")
     private String endPeriod;
 
     @CommandLine.Option(
             names = {"--first-n"},
             paramLabel = "<count>",
-            description = "Keep only the first N observations of each series.")
+            description = "Keep only the first N observations of each series (0: no limit).")
     private Integer firstNObservations;
 
     @CommandLine.Option(
             names = {"--last-n"},
             paramLabel = "<count>",
-            description = "Keep only the last N observations of each series.")
+            description = "Keep only the last N observations of each series (0: no limit).")
     private Integer lastNObservations;
 }

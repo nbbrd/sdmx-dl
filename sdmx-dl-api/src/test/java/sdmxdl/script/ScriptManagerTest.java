@@ -145,6 +145,23 @@ public class ScriptManagerTest {
                 .isThrownBy(() -> x.generate(ScriptTarget.of("cobol", "cli"), "ECB", data, ScriptOptions.DEFAULT))
                 .withMessageContaining("Unknown target 'cobol/cli'")
                 .withMessageContaining("python/cli");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> x.generate(
+                        PYTHON_CLI,
+                        "ECB",
+                        DataRequest.builder()
+                                .flowOf("EXR")
+                                .lastNObservations(-1)
+                                .build(),
+                        ScriptOptions.DEFAULT))
+                .withMessageContaining("lastNObservations");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> x.generate(
+                        PYTHON_CLI,
+                        "ECB",
+                        DataRequest.builder().flowOf("EXR").seriesLimit(-1).build(),
+                        ScriptOptions.DEFAULT))
+                .withMessageContaining("series limit");
     }
 
     @lombok.AllArgsConstructor

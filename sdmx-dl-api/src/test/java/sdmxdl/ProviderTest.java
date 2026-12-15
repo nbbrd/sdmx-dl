@@ -350,6 +350,10 @@ public class ProviderTest {
                         .getItems())
                 .extracting(Flow::getDescription)
                 .containsExactly("hell…");
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        provider.listFlows(FlowsRequest.builder().truncate(-1).build()));
     }
 
     @Test
@@ -771,7 +775,46 @@ public class ProviderTest {
                         DataRequest.builder().flow(FLOW_REF).seriesOffset(-1).build()));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> provider.getData(
-                        DataRequest.builder().flow(FLOW_REF).seriesLimit(0).build()));
+                        DataRequest.builder().flow(FLOW_REF).seriesLimit(-1).build()));
+
+        DataSet unlimited = provider.getData(DataRequest.builder()
+                .flow(FLOW_REF)
+                .seriesLimit(0)
+                .firstNObservations(0)
+                .lastNObservations(0)
+                .build());
+        assertThat(unlimited.getData()).isEqualTo(all.getData());
+    }
+
+    @Test
+    public void testGetDataWithInvalidObsFilters() {
+        Provider<WebSource> provider = providerOf(new ForwardingConnection() {
+            @Override
+            public @NonNull DataSet getData(
+                    @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) throws IOException {
+                throw new IOException("Must not reach the source");
+            }
+        });
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> provider.getData(DataRequest.builder()
+                        .flow(FLOW_REF)
+                        .firstNObservations(-1)
+                        .build()))
+                .withMessageContaining("firstNObservations");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> provider.getData(DataRequest.builder()
+                        .flow(FLOW_REF)
+                        .lastNObservations(-1)
+                        .build()))
+                .withMessageContaining("lastNObservations");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> provider.getData(DataRequest.builder()
+                        .flow(FLOW_REF)
+                        .startPeriodOf("2021")
+                        .endPeriodOf("2020")
+                        .build()))
+                .withMessageContaining("startPeriod");
     }
 
     @Test

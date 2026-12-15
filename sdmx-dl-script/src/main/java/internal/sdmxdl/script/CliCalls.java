@@ -38,7 +38,7 @@ public final class CliCalls implements RequestVisitor<CliCall> {
             result.argument("--start").argument(formatPeriod(request.getStartPeriod()));
         }
         if (request.getEndPeriod() != null) {
-            result.argument("--end").argument(formatPeriod(request.getEndPeriod()));
+            result.argument("--end").argument(TimeInterval.formatEnd(request.getEndPeriod()));
         }
         if (request.getFirstNObservations() != null) {
             result.argument("--first-n")

@@ -85,7 +85,8 @@ Trailing dimensions can be omitted: they are then treated as wildcards (partial 
 ### `period`
 
 A period is a reduced-precision [ISO-8601](https://en.wikipedia.org/wiki/ISO_8601) date-time used as an
-inclusive bound when filtering observations by time.
+inclusive bound when filtering observations by time. As an end bound, it covers its whole period:
+`2020` goes up to the end of 2020, like `2020-12`.
 
 **Format:** a year, optionally followed by finer fields (month, day, time).
 

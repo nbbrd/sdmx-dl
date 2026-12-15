@@ -107,7 +107,7 @@ message QueryDto {
   string key = 1; /* Representation of Key */
   DetailDto detail = 2;
   optional string start_period = 3; /* ISO-8601 reduced-precision date-time; absent = unbounded */
-  optional string end_period = 4; /* ISO-8601 reduced-precision date-time; absent = unbounded */
+  optional string end_period = 4; /* ISO-8601 reduced-precision date-time covering its whole period ('2020' = up to the end of 2020); absent = unbounded */
   optional int32 first_n_observations = 5; /* absent = no first-N truncation */
   optional int32 last_n_observations = 6; /* absent = no last-N truncation */
 }

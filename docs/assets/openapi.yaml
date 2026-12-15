@@ -93,6 +93,14 @@ components:
         codeCount:
           type: integer
           format: int32
+    Confidentiality:
+      type: string
+      enum:
+      - PUBLIC
+      - UNRESTRICTED
+      - RESTRICTED
+      - CONFIDENTIAL
+      - SECRET
     ConfidentialityDto:
       type: string
       enum:
@@ -1019,10 +1027,10 @@ paths:
           default: '*'
       - description: Maximum confidentiality of the searched sources; defaults to
           PUBLIC for 'all' sources and to SECRET (any) for named sources
+        schema:
+          $ref: "#/components/schemas/Confidentiality"
         name: maxConfidentiality
         in: query
-        schema:
-          type: string
       - name: maxResults
         in: query
         schema:
@@ -1123,11 +1131,12 @@ paths:
         schema:
           type: string
           default: '*'
-      - name: maxConfidentiality
+      - schema:
+          allOf:
+          - $ref: "#/components/schemas/Confidentiality"
+          - default: SECRET
+        name: maxConfidentiality
         in: query
-        schema:
-          type: string
-          default: SECRET
       - name: maxResults
         in: query
         schema:
@@ -1586,12 +1595,12 @@ paths:
         schema:
           type: string
           default: ""
-      - name: detail
-        in: query
-        schema:
+      - schema:
           allOf:
           - $ref: "#/components/schemas/Detail"
           - default: FULL
+        name: detail
+        in: query
       - name: end
         in: query
         schema:
@@ -1658,12 +1667,12 @@ paths:
         schema:
           type: string
           default: ""
-      - name: detail
-        in: query
-        schema:
+      - schema:
           allOf:
           - $ref: "#/components/schemas/Detail"
           - default: FULL
+        name: detail
+        in: query
       - name: end
         in: query
         schema:
@@ -1751,12 +1760,12 @@ paths:
         schema:
           type: string
           default: ""
-      - name: detail
-        in: query
-        schema:
+      - schema:
           allOf:
           - $ref: "#/components/schemas/Detail"
           - default: FULL
+        name: detail
+        in: query
       - name: end
         in: query
         schema:
@@ -1854,12 +1863,12 @@ paths:
         schema:
           type: string
           default: ""
-      - name: detail
-        in: query
-        schema:
+      - schema:
           allOf:
           - $ref: "#/components/schemas/Detail"
           - default: FULL
+        name: detail
+        in: query
       - name: end
         in: query
         schema:

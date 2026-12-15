@@ -157,10 +157,11 @@ public final class Provider<SOURCE extends Source> {
      *
      * @param request database-level request parameters (non-null)
      * @return non-null page of flows with the total number of matches
-     * @throws IllegalArgumentException if the paging parameters are invalid
+     * @throws IllegalArgumentException if the paging or truncate parameters are invalid
      * @throws IOException if flow discovery fails due to I/O issues
      */
     public @NonNull SearchResult<Flow> listFlows(@NonNull FlowsRequest request) throws IOException {
+        SearchSupport.checkTruncate(request.getTruncate());
         try (Connection connection = manager.getConnection(source, request.getLanguages())) {
             return SearchSupport.search(
                     connection.getFlows(request.getDatabase()),
@@ -351,13 +352,16 @@ public final class Provider<SOURCE extends Source> {
      *
      * @param request key/data query parameters (non-null)
      * @return non-null dataset containing matching observations/series
-     * @throws IllegalArgumentException if the series paging parameters are invalid
+     * @throws IllegalArgumentException if the series paging or observation filter parameters are invalid
      * @throws IOException if data retrieval fails due to I/O issues
      */
     public @NonNull DataSet getData(@NonNull DataRequest request) throws IOException {
-        checkSeriesPaging(request);
+        String filtersError = request.validateFilters();
+        if (filtersError != null) {
+            throw new IllegalArgumentException(filtersError);
+        }
+        Query query = request.toQuery();
         try (Connection connection = manager.getConnection(source, request.getLanguages())) {
-            Query query = request.toQuery();
             if (!Key.ALL.equals(query.getKey())) {
                 Structure structure = connection
                         .getMeta(request.getDatabase(), request.getFlow())
@@ -467,15 +471,6 @@ public final class Provider<SOURCE extends Source> {
 
     private static FileFormatInfo getExportInfo(Persistence persistence) {
         return Objects.requireNonNull(SdmxManager.getExportInfoOrNull(persistence));
-    }
-
-    private static void checkSeriesPaging(DataRequest request) throws IllegalArgumentException {
-        if (request.getSeriesOffset() < 0) {
-            throw new IllegalArgumentException("Invalid series offset: " + request.getSeriesOffset());
-        }
-        if (request.getSeriesLimit() != null && request.getSeriesLimit() <= 0) {
-            throw new IllegalArgumentException("Invalid series limit: " + request.getSeriesLimit());
-        }
     }
 
     private static DataSet pageSeries(DataSet dataSet, DataRequest request) {

@@ -7,7 +7,6 @@ import static sdmxdl.Languages.ANY_KEYWORD;
 
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
-import io.quarkiverse.mcp.server.WrapBusinessError;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -32,7 +31,7 @@ import sdmxdl.web.WebSourcesRequest;
 
 @ApplicationScoped
 @RegisterForReflection
-@WrapBusinessError({IOException.class, IllegalArgumentException.class})
+@WrapApiError
 public class SdmxdlMcpService2 {
 
     private static final String SOURCE_ARG =
@@ -70,7 +69,7 @@ public class SdmxdlMcpService2 {
     private static final String START_ARG =
             "Inclusive lower bound on the observation period, as reduced-precision ISO-8601 (e.g. '2000', '2000-01', '2000-01-01'). Omit for no lower bound.";
     private static final String END_ARG =
-            "Inclusive upper bound on the observation period, as reduced-precision ISO-8601 (e.g. '2020', '2020-12'). Omit for no upper bound.";
+            "Inclusive upper bound on the observation period, as reduced-precision ISO-8601 covering its whole period (e.g. '2020' up to the end of 2020, '2020-06' up to the end of June 2020). Omit for no upper bound.";
     private static final String SCRIPT_LANGUAGES_ARG =
             "Language priority list for labels, as comma-separated IETF tags (e.g. 'en', 'fr,en'). Defaults to any language (the source default); only set it when the user asks for a specific language.";
     private static final String SCRIPT_LAST_N_ARG =
@@ -193,7 +192,7 @@ public class SdmxdlMcpService2 {
 
     @Tool(
             description =
-                    "List or search the data flows (datasets) of a source; this is how you find the dataset that holds a given indicator. A source can expose thousands of flows, so pass a topic as 'query' (e.g. 'exchange rates', 'unemployment') to rank them by relevance instead of listing them all. Empty 'query' returns flows sorted by ref.                     Each entry gives the flow ref (to use as 'flow'), its structure ref, a name and a description (plain text truncated to 200 characters by default). Next step: call getMeta or listDimensions on the chosen flow.")
+                    "List or search the data flows (datasets) of a source; this is how you find the dataset that holds a given indicator. A source can expose thousands of flows, so pass a topic as 'query' (e.g. 'exchange rates', 'unemployment') to rank them by relevance instead of listing them all. Empty 'query' returns flows sorted by ref. Each entry gives the flow ref (to use as 'flow'), its structure ref, a name and a description (plain text truncated to 200 characters by default). Next step: call getMeta or listDimensions on the chosen flow.")
     public ListFlowsResponseDto listFlows(
             @ToolArg(description = SOURCE_ARG) String source,
             @ToolArg(description = QUERY_ARG, required = false, defaultValue = DEFAULT_QUERY) String query,
@@ -419,14 +418,12 @@ public class SdmxdlMcpService2 {
         DataRequest.Builder request = DataRequest.builder()
                 .flowOf(flow)
                 .keyOf(resolveKey(provider, flow, key, dimensions, database, languages))
-                .detailOf(detail)
+                .detail(SdmxdlGrpcService2.parseEnum(Detail.class, detail, "detail"))
                 .databaseOf(database)
                 .languagesOf(languages);
         applyObsFilters(request, start, end, firstN, lastN);
         request.seriesOffset(seriesOffset);
-        if (seriesLimit != 0) {
-            request.seriesLimit(seriesLimit);
-        }
+        request.seriesLimit(seriesLimit);
         return ProtoApi.fromDataSet(provider.getData(request.build()));
     }
 
@@ -545,12 +542,8 @@ public class SdmxdlMcpService2 {
         if (end != null && !end.isBlank()) {
             request.endPeriodOf(end.trim());
         }
-        if (firstN > 0) {
-            request.firstNObservations(firstN);
-        }
-        if (lastN > 0) {
-            request.lastNObservations(lastN);
-        }
+        request.firstNObservations(firstN);
+        request.lastNObservations(lastN);
     }
 
     private static String blankToNull(String value) {
@@ -573,7 +566,7 @@ public class SdmxdlMcpService2 {
         EnumSet<HealthCheck> set = EnumSet.noneOf(HealthCheck.class);
         for (String check : checks.split(",")) {
             if (!check.isBlank()) {
-                set.add(HealthCheck.valueOf(check.trim().toUpperCase(Locale.ROOT)));
+                set.add(SdmxdlGrpcService2.parseEnum(HealthCheck.class, check, "check"));
             }
         }
         return ProtoWeb.fromHealthReport(

@@ -46,6 +46,7 @@ public class SeriesPagingTest {
         assertThat(keysOf(first, second)).containsExactlyInAnyOrder(CHF, USD);
 
         assertThat(grpcData(2, 1).getDataList()).isEmpty();
+        assertThat(grpcData(0, 0).getDataList()).hasSize(2);
     }
 
     @Test
@@ -72,6 +73,14 @@ public class SeriesPagingTest {
 
         given().queryParam("key", "M")
                 .queryParam("seriesLimit", 0)
+                .when()
+                .get("/sdmx-dl/v2/ECB/EXR/data")
+                .then()
+                .statusCode(200)
+                .body("data", hasSize(2));
+
+        given().queryParam("key", "M")
+                .queryParam("seriesLimit", -1)
                 .when()
                 .get("/sdmx-dl/v2/ECB/EXR/data")
                 .then()

@@ -47,6 +47,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- ![API] Fix reduced-precision end periods such as `2020` keeping only the first sub-period instead of the whole period
 - ![PROVIDER] Fix key trailing wildcards in rest queries [#1312](https://github.com/nbbrd/sdmx-dl/issues/1312)
 - ![API] Fix partial key support in drivers that don't expand keys themselves [#1086](https://github.com/nbbrd/sdmx-dl/issues/1086)
 - ![PROVIDER] Fix INSEE driver issues found during re-evaluation [#1416](https://github.com/nbbrd/sdmx-dl/issues/1416)

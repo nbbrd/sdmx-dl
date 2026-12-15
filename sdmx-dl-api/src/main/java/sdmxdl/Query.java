@@ -14,9 +14,11 @@ public class Query {
 
     public static final Query ALL = Query.builder().build();
 
-    @lombok.NonNull @lombok.Builder.Default Key key = Key.ALL;
+    @lombok.NonNull @lombok.Builder.Default
+    Key key = Key.ALL;
 
-    @lombok.NonNull @lombok.Builder.Default Detail detail = Detail.FULL;
+    @lombok.NonNull @lombok.Builder.Default
+    Detail detail = Detail.FULL;
 
     /**
      * Inclusive lower bound on the observation period.
@@ -30,21 +32,22 @@ public class Query {
      * Inclusive upper bound on the observation period.
      *
      * <p>A {@code null} value means "until the most recent". The bound is compared against the
-     * {@link TimeInterval#getStart() start} of each observation period.
+     * {@link TimeInterval#getStart() start} of each observation period. A reduced-precision bound
+     * such as {@code 2020} covers the whole period; see {@link TimeInterval#parseEnd(CharSequence)}.
      */
     @Nullable LocalDateTime endPeriod;
 
     /**
      * Keep only the first N observations (chronologically) of each series after period filtering.
      *
-     * <p>A {@code null} value means no first-N truncation.
+     * <p>A {@code null} or {@code 0} value means no first-N truncation; {@code 0} is normalized to {@code null}.
      */
     @Nullable Integer firstNObservations;
 
     /**
      * Keep only the last N observations (chronologically) of each series after period filtering.
      *
-     * <p>A {@code null} value means no last-N truncation.
+     * <p>A {@code null} or {@code 0} value means no last-N truncation; {@code 0} is normalized to {@code null}.
      *
      * <p>When combined with {@link #firstNObservations}, the result is the union of the first-N and
      * last-N observations, computed independently on the period-filtered observations.
@@ -65,17 +68,14 @@ public class Query {
      * @return true if any observation-level filter is set
      */
     public boolean hasObsLevelFilter() {
-        return startPeriod != null
-                || endPeriod != null
-                || firstNObservations != null
-                || lastNObservations != null;
+        return startPeriod != null || endPeriod != null || firstNObservations != null || lastNObservations != null;
     }
 
     /**
      * Validates this query against a data structure definition.
      *
      * <p>Delegates key validation to {@link Key#validateOn(Structure)} then checks that
-     * observation-count filters are strictly positive and that {@link #startPeriod} is not after
+     * observation-count filters are not negative and that {@link #startPeriod} is not after
      * {@link #endPeriod}.
      *
      * @param dsd the data structure definition to validate against; must not be null
@@ -87,24 +87,27 @@ public class Query {
         if (keyError != null) {
             return keyError;
         }
-        if (firstNObservations != null && firstNObservations <= 0) {
+        return validateObsFilters();
+    }
+
+    /**
+     * Validates the observation-level filters of this query, independently of any structure.
+     *
+     * @return {@code null} if the filters are valid, or an error message describing the first
+     *     violation found
+     */
+    @Nullable String validateObsFilters() {
+        if (firstNObservations != null && firstNObservations < 0) {
             return String.format(
-                    Locale.ROOT,
-                    "Expecting firstNObservations to be greater than 0 instead of %d",
-                    firstNObservations);
+                    Locale.ROOT, "Expecting firstNObservations to not be negative instead of %d", firstNObservations);
         }
-        if (lastNObservations != null && lastNObservations <= 0) {
+        if (lastNObservations != null && lastNObservations < 0) {
             return String.format(
-                    Locale.ROOT,
-                    "Expecting lastNObservations to be greater than 0 instead of %d",
-                    lastNObservations);
+                    Locale.ROOT, "Expecting lastNObservations to not be negative instead of %d", lastNObservations);
         }
         if (startPeriod != null && endPeriod != null && startPeriod.isAfter(endPeriod)) {
             return String.format(
-                    Locale.ROOT,
-                    "Expecting startPeriod '%s' to not be after endPeriod '%s'",
-                    startPeriod,
-                    endPeriod);
+                    Locale.ROOT, "Expecting startPeriod '%s' to not be after endPeriod '%s'", startPeriod, endPeriod);
         }
         return null;
     }
@@ -142,10 +145,8 @@ public class Query {
             return obs;
         }
         int size = obs.size();
-        int keepFirst =
-                firstNObservations != null ? Math.min(Math.max(firstNObservations, 0), size) : 0;
-        int keepLast =
-                lastNObservations != null ? Math.min(Math.max(lastNObservations, 0), size) : 0;
+        int keepFirst = firstNObservations != null ? Math.min(Math.max(firstNObservations, 0), size) : 0;
+        int keepLast = lastNObservations != null ? Math.min(Math.max(lastNObservations, 0), size) : 0;
         if (keepFirst + keepLast >= size) {
             return obs;
         }
@@ -168,6 +169,23 @@ public class Query {
             } else {
                 return series;
             }
+        }
+    }
+
+    static @Nullable Integer zeroToNoLimit(@Nullable Integer count) {
+        return count != null && count == 0 ? null : count;
+    }
+
+    public static final class Builder {
+
+        public Builder firstNObservations(@Nullable Integer firstNObservations) {
+            this.firstNObservations = zeroToNoLimit(firstNObservations);
+            return this;
+        }
+
+        public Builder lastNObservations(@Nullable Integer lastNObservations) {
+            this.lastNObservations = zeroToNoLimit(lastNObservations);
+            return this;
         }
     }
 }

@@ -143,7 +143,7 @@ public class SdmxdlExportService2Test {
                 .contentType(startsWith("application/problem+json"));
 
         given().urlEncodingEnabled(false)
-                .queryParam("seriesLimit", 0)
+                .queryParam("seriesLimit", -1)
                 .when()
                 .get("/sdmx-dl/v2/ECB/EXR/data:export")
                 .then()

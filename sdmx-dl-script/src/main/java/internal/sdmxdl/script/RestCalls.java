@@ -42,7 +42,7 @@ public final class RestCalls implements RequestVisitor<RestCall> {
             result.parameter("start", formatPeriod(request.getStartPeriod()));
         }
         if (request.getEndPeriod() != null) {
-            result.parameter("end", formatPeriod(request.getEndPeriod()));
+            result.parameter("end", TimeInterval.formatEnd(request.getEndPeriod()));
         }
         if (request.getFirstNObservations() != null) {
             result.parameter("firstN", request.getFirstNObservations());

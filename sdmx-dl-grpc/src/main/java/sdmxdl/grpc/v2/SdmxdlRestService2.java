@@ -18,6 +18,7 @@ import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Multi;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -33,6 +34,7 @@ import jakarta.ws.rs.core.UriInfo;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -91,6 +93,11 @@ public class SdmxdlRestService2 {
     }
 
     @ServerExceptionMapper
+    public RestResponse<ApiError.Problem> mapException(DateTimeException x, UriInfo uriInfo) {
+        return toProblemResponse(x, uriInfo);
+    }
+
+    @ServerExceptionMapper
     public RestResponse<ApiError.Problem> mapException(IOException x, UriInfo uriInfo) {
         return toProblemResponse(x, uriInfo);
     }
@@ -98,6 +105,16 @@ public class SdmxdlRestService2 {
     @ServerExceptionMapper
     public RestResponse<ApiError.Problem> mapException(UncheckedIOException x, UriInfo uriInfo) {
         return toProblemResponse(x, uriInfo);
+    }
+
+    // RESTEasy reports a query parameter that cannot be converted (e.g. "maxResults=abc") as a 404 without body
+    @ServerExceptionMapper
+    public RestResponse<ApiError.Problem> mapException(NotFoundException x, UriInfo uriInfo) {
+        Throwable cause = x.getCause();
+        return cause != null
+                ? toProblemResponse(
+                        new IllegalArgumentException("Invalid parameter value: " + cause.getMessage(), cause), uriInfo)
+                : RestResponse.notFound();
     }
 
     // errors are always JSON problem details, even if the request accepts raw scripts only
@@ -122,13 +139,17 @@ public class SdmxdlRestService2 {
             @QueryParam("query") @DefaultValue(NO_QUERY) String query,
             @QueryParam("maxResults") @DefaultValue("" + AUTO_LIMIT) int maxResults,
             @QueryParam("offset") @DefaultValue("0") @Parameter(description = OFFSET_DESCRIPTION) int offset,
-            @QueryParam("maxConfidentiality") @DefaultValue("SECRET") String maxConfidentiality) {
+            @QueryParam("maxConfidentiality")
+                    @DefaultValue("SECRET")
+                    @Parameter(schema = @Schema(implementation = Confidentiality.class))
+                    String maxConfidentiality) {
         var result = manager.listSources(WebSourcesRequest.builder()
                 .languagesOf(languages)
                 .query(query)
                 .maxResults(maxResults)
                 .offset(offset)
-                .confidentialityThreshold(Confidentiality.valueOf(maxConfidentiality))
+                .confidentialityThreshold(
+                        SdmxdlGrpcService2.parseEnum(Confidentiality.class, maxConfidentiality, "maxConfidentiality"))
                 .build());
         return ListSourcesResponseDto.newBuilder()
                 .addAllItems(result.getItems().stream()
@@ -249,7 +270,10 @@ public class SdmxdlRestService2 {
             @QueryParam("offset") @DefaultValue("0") @Parameter(description = OFFSET_DESCRIPTION) int offset,
             @QueryParam("plainText") @DefaultValue("false") boolean plainText,
             @QueryParam("truncate") @DefaultValue("" + NO_DESCRIPTION_LIMIT) int truncate,
-            @QueryParam("maxConfidentiality") @Parameter(description = SEARCH_CONFIDENTIALITY_DESCRIPTION)
+            @QueryParam("maxConfidentiality")
+                    @Parameter(
+                            description = SEARCH_CONFIDENTIALITY_DESCRIPTION,
+                            schema = @Schema(implementation = Confidentiality.class))
                     String maxConfidentiality,
             @QueryParam("timeout") @DefaultValue("0") @Parameter(description = TIMEOUT_DESCRIPTION) int timeout)
             throws IOException {
@@ -264,7 +288,8 @@ public class SdmxdlRestService2 {
                 .confidentialityThreshold(
                         maxConfidentiality == null || maxConfidentiality.isEmpty()
                                 ? null
-                                : Confidentiality.valueOf(maxConfidentiality))
+                                : SdmxdlGrpcService2.parseEnum(
+                                        Confidentiality.class, maxConfidentiality, "maxConfidentiality"))
                 .timeout(SdmxdlGrpcService2.toTimeout(timeout))
                 .build()));
     }
@@ -355,7 +380,8 @@ public class SdmxdlRestService2 {
             @QueryParam("lastN") Integer lastN,
             @QueryParam("seriesOffset") Integer seriesOffset,
             @QueryParam("seriesLimit") Integer seriesLimit,
-            @QueryParam("detail") @DefaultValue("FULL") Detail detail)
+            @QueryParam("detail") @DefaultValue("FULL") @Parameter(schema = @Schema(implementation = Detail.class))
+                    String detail)
             throws IOException {
         return ProtoApi.fromDataSet(manager.usingName(source)
                 .getData(DataRequest.builder()
@@ -369,7 +395,7 @@ public class SdmxdlRestService2 {
                         .lastNObservations(lastN)
                         .seriesOffset(seriesOffset != null ? seriesOffset : 0)
                         .seriesLimit(seriesLimit)
-                        .detail(detail)
+                        .detail(SdmxdlGrpcService2.parseEnum(Detail.class, detail, "detail"))
                         .build()));
     }
 
@@ -388,7 +414,8 @@ public class SdmxdlRestService2 {
             @QueryParam("lastN") Integer lastN,
             @QueryParam("seriesOffset") Integer seriesOffset,
             @QueryParam("seriesLimit") Integer seriesLimit,
-            @QueryParam("detail") @DefaultValue("FULL") Detail detail) {
+            @QueryParam("detail") @DefaultValue("FULL") @Parameter(schema = @Schema(implementation = Detail.class))
+                    String detail) {
         return multiOfIO(() -> manager.usingName(source)
                         .getData(DataRequest.builder()
                                 .flowOf(flow)
@@ -401,7 +428,7 @@ public class SdmxdlRestService2 {
                                 .lastNObservations(lastN)
                                 .seriesOffset(seriesOffset != null ? seriesOffset : 0)
                                 .seriesLimit(seriesLimit)
-                                .detail(detail)
+                                .detail(SdmxdlGrpcService2.parseEnum(Detail.class, detail, "detail"))
                                 .build()))
                 .map(ProtoApi::fromSeries);
     }
@@ -518,7 +545,8 @@ public class SdmxdlRestService2 {
             @QueryParam("lastN") Integer lastN,
             @QueryParam("seriesOffset") Integer seriesOffset,
             @QueryParam("seriesLimit") Integer seriesLimit,
-            @QueryParam("detail") @DefaultValue("FULL") Detail detail,
+            @QueryParam("detail") @DefaultValue("FULL") @Parameter(schema = @Schema(implementation = Detail.class))
+                    String detail,
             @QueryParam("format")
                     @DefaultValue(ProtoExport.DEFAULT_FORMAT)
                     @Parameter(description = "Export format, as listed by /export/formats (case-insensitive)")
@@ -540,7 +568,7 @@ public class SdmxdlRestService2 {
                 .lastNObservations(lastN)
                 .seriesOffset(seriesOffset != null ? seriesOffset : 0)
                 .seriesLimit(seriesLimit)
-                .detail(detail)
+                .detail(SdmxdlGrpcService2.parseEnum(Detail.class, detail, "detail"))
                 .build();
         Map<String, String> props = ProtoScript.parseProperties(properties);
         StreamingOutput content = output -> provider.exportData(request, format, props, output);
@@ -587,7 +615,8 @@ public class SdmxdlRestService2 {
             @QueryParam("lastN") Integer lastN,
             @QueryParam("seriesOffset") Integer seriesOffset,
             @QueryParam("seriesLimit") Integer seriesLimit,
-            @QueryParam("detail") @DefaultValue("FULL") Detail detail,
+            @QueryParam("detail") @DefaultValue("FULL") @Parameter(schema = @Schema(implementation = Detail.class))
+                    String detail,
             @QueryParam("target") @DefaultValue(ProtoScript.DEFAULT_TARGET) String target,
             @QueryParam("cliLauncher") List<String> cliLauncher,
             @QueryParam("restEndpoint") String restEndpoint,
@@ -609,7 +638,7 @@ public class SdmxdlRestService2 {
                         .lastNObservations(lastN)
                         .seriesOffset(seriesOffset != null ? seriesOffset : 0)
                         .seriesLimit(seriesLimit)
-                        .detail(detail)
+                        .detail(SdmxdlGrpcService2.parseEnum(Detail.class, detail, "detail"))
                         .build(),
                 target,
                 cliLauncher,

@@ -40,7 +40,7 @@ public class SeriesPagingOptions {
     @CommandLine.Option(
             names = {"--series-limit"},
             paramLabel = "<limit>",
-            description = "Maximum number of series to return (default: no limit).")
+            description = "Maximum number of series to return (default or 0: no limit).")
     private Integer seriesLimit;
 
     public DataRequest.Builder configure(DataRequest.Builder builder) {

@@ -29,8 +29,7 @@ public class QueryTest {
     @Test
     public void testExecuteKeyFiltering() {
         // Key.ALL includes all series
-        assertThat(Query.builder().key(Key.ALL).build().execute(stream()))
-                .containsExactly(S1, S2, S3);
+        assertThat(Query.builder().key(Key.ALL).build().execute(stream())).containsExactly(S1, S2, S3);
 
         // Specific key matches exactly one series
         assertThat(Query.builder().key(K1).build().execute(stream())).containsExactly(S1);
@@ -48,52 +47,40 @@ public class QueryTest {
     public void testExecuteDetailFull() {
         Query query = Query.builder().key(K1).detail(FULL).build();
 
-        assertThat(query.execute(stream()))
-                .singleElement()
-                .satisfies(
-                        s -> {
-                            assertThat(s.getObs()).isNotEmpty();
-                            assertThat(s.getMeta()).isNotEmpty();
-                        });
+        assertThat(query.execute(stream())).singleElement().satisfies(s -> {
+            assertThat(s.getObs()).isNotEmpty();
+            assertThat(s.getMeta()).isNotEmpty();
+        });
     }
 
     @Test
     public void testExecuteDetailDataOnly() {
         Query query = Query.builder().key(K1).detail(DATA_ONLY).build();
 
-        assertThat(query.execute(stream()))
-                .singleElement()
-                .satisfies(
-                        s -> {
-                            assertThat(s.getObs()).isNotEmpty();
-                            assertThat(s.getMeta()).isEmpty();
-                        });
+        assertThat(query.execute(stream())).singleElement().satisfies(s -> {
+            assertThat(s.getObs()).isNotEmpty();
+            assertThat(s.getMeta()).isEmpty();
+        });
     }
 
     @Test
     public void testExecuteDetailSeriesKeysOnly() {
         Query query = Query.builder().key(K1).detail(SERIES_KEYS_ONLY).build();
 
-        assertThat(query.execute(stream()))
-                .singleElement()
-                .satisfies(
-                        s -> {
-                            assertThat(s.getObs()).isEmpty();
-                            assertThat(s.getMeta()).isEmpty();
-                        });
+        assertThat(query.execute(stream())).singleElement().satisfies(s -> {
+            assertThat(s.getObs()).isEmpty();
+            assertThat(s.getMeta()).isEmpty();
+        });
     }
 
     @Test
     public void testExecuteDetailNoData() {
         Query query = Query.builder().key(K1).detail(NO_DATA).build();
 
-        assertThat(query.execute(stream()))
-                .singleElement()
-                .satisfies(
-                        s -> {
-                            assertThat(s.getObs()).isEmpty();
-                            assertThat(s.getMeta()).isNotEmpty();
-                        });
+        assertThat(query.execute(stream())).singleElement().satisfies(s -> {
+            assertThat(s.getObs()).isEmpty();
+            assertThat(s.getMeta()).isNotEmpty();
+        });
     }
 
     @Test
@@ -105,32 +92,32 @@ public class QueryTest {
     @Test
     public void testHasObsLevelFilter() {
         assertThat(Query.ALL.hasObsLevelFilter()).isFalse();
-        assertThat(Query.builder().key(K1).detail(NO_DATA).build().hasObsLevelFilter()).isFalse();
-        assertThat(
-                        Query.builder()
-                                .startPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
-                                .build()
-                                .hasObsLevelFilter())
+        assertThat(Query.builder().key(K1).detail(NO_DATA).build().hasObsLevelFilter())
+                .isFalse();
+        assertThat(Query.builder()
+                        .startPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
+                        .build()
+                        .hasObsLevelFilter())
                 .isTrue();
-        assertThat(
-                        Query.builder()
-                                .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
-                                .build()
-                                .hasObsLevelFilter())
+        assertThat(Query.builder()
+                        .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
+                        .build()
+                        .hasObsLevelFilter())
                 .isTrue();
-        assertThat(Query.builder().firstNObservations(1).build().hasObsLevelFilter()).isTrue();
-        assertThat(Query.builder().lastNObservations(1).build().hasObsLevelFilter()).isTrue();
+        assertThat(Query.builder().firstNObservations(1).build().hasObsLevelFilter())
+                .isTrue();
+        assertThat(Query.builder().lastNObservations(1).build().hasObsLevelFilter())
+                .isTrue();
     }
 
     @Test
     public void testExecuteStartPeriod() {
         // S1 has OBS1 (2010-01) and OBS2 (2010-02); keep only from 2010-02 onwards
-        assertThat(
-                        Query.builder()
-                                .key(K1)
-                                .startPeriod(LocalDateTime.of(2010, 2, 1, 0, 0))
-                                .build()
-                                .execute(stream()))
+        assertThat(Query.builder()
+                        .key(K1)
+                        .startPeriod(LocalDateTime.of(2010, 2, 1, 0, 0))
+                        .build()
+                        .execute(stream()))
                 .singleElement()
                 .satisfies(s -> assertThat(s.getObs()).containsExactly(OBS2));
     }
@@ -138,12 +125,11 @@ public class QueryTest {
     @Test
     public void testExecuteEndPeriod() {
         // keep only up to 2010-01
-        assertThat(
-                        Query.builder()
-                                .key(K1)
-                                .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
-                                .build()
-                                .execute(stream()))
+        assertThat(Query.builder()
+                        .key(K1)
+                        .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
+                        .build()
+                        .execute(stream()))
                 .singleElement()
                 .satisfies(s -> assertThat(s.getObs()).containsExactly(OBS1));
     }
@@ -151,25 +137,23 @@ public class QueryTest {
     @Test
     public void testExecutePeriodRange() {
         // keep only 2010-01
-        assertThat(
-                        Query.builder()
-                                .key(K1)
-                                .startPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
-                                .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
-                                .build()
-                                .execute(stream()))
+        assertThat(Query.builder()
+                        .key(K1)
+                        .startPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
+                        .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
+                        .build()
+                        .execute(stream()))
                 .singleElement()
                 .satisfies(s -> assertThat(s.getObs()).containsExactly(OBS1));
     }
 
     @Test
     public void testExecutePeriodRangeExcludingAll() {
-        assertThat(
-                        Query.builder()
-                                .key(K1)
-                                .startPeriod(LocalDateTime.of(9999, 1, 1, 0, 0))
-                                .build()
-                                .execute(stream()))
+        assertThat(Query.builder()
+                        .key(K1)
+                        .startPeriod(LocalDateTime.of(9999, 1, 1, 0, 0))
+                        .build()
+                        .execute(stream()))
                 .singleElement()
                 .satisfies(s -> assertThat(s.getObs()).isEmpty());
     }
@@ -192,15 +176,21 @@ public class QueryTest {
     public void testExecuteFirstAndLastUnion() {
         // On a 2-observation series, first-1 + last-1 covers the whole series (union,
         // non-overlapping)
-        assertThat(
-                        Query.builder()
-                                .key(K1)
-                                .firstNObservations(1)
-                                .lastNObservations(1)
-                                .build()
-                                .execute(stream()))
+        assertThat(Query.builder()
+                        .key(K1)
+                        .firstNObservations(1)
+                        .lastNObservations(1)
+                        .build()
+                        .execute(stream()))
                 .singleElement()
                 .satisfies(s -> assertThat(s.getObs()).containsExactly(OBS1, OBS2));
+    }
+
+    @Test
+    public void testZeroCountMeansNoLimit() {
+        Query query = Query.builder().firstNObservations(0).lastNObservations(0).build();
+        assertThat(query).isEqualTo(Query.ALL);
+        assertThat(query.toBuilder().build()).isEqualTo(Query.ALL);
     }
 
     @Test
@@ -214,31 +204,28 @@ public class QueryTest {
     public void testValidateOn() {
         assertThat(Query.ALL.validateOn(STRUCT)).isNull();
         assertThat(Query.builder().key(K1).build().validateOn(STRUCT)).isNull();
-        assertThat(
-                        Query.builder()
-                                .key(K1)
-                                .firstNObservations(1)
-                                .lastNObservations(2)
-                                .build()
-                                .validateOn(STRUCT))
+        assertThat(Query.builder()
+                        .key(K1)
+                        .firstNObservations(1)
+                        .lastNObservations(2)
+                        .build()
+                        .validateOn(STRUCT))
                 .isNull();
 
-        assertThat(Query.builder().key(K1).firstNObservations(0).build().validateOn(STRUCT))
+        assertThat(Query.builder().key(K1).firstNObservations(-1).build().validateOn(STRUCT))
                 .contains("firstNObservations");
         assertThat(Query.builder().key(K1).lastNObservations(-1).build().validateOn(STRUCT))
                 .contains("lastNObservations");
-        assertThat(
-                        Query.builder()
-                                .key(K1)
-                                .startPeriod(LocalDateTime.of(2011, 1, 1, 0, 0))
-                                .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
-                                .build()
-                                .validateOn(STRUCT))
+        assertThat(Query.builder()
+                        .key(K1)
+                        .startPeriod(LocalDateTime.of(2011, 1, 1, 0, 0))
+                        .endPeriod(LocalDateTime.of(2010, 1, 1, 0, 0))
+                        .build()
+                        .validateOn(STRUCT))
                 .contains("startPeriod");
 
         // key validation is delegated
-        assertThat(Query.builder().key(INVALID_KEY).build().validateOn(STRUCT))
-                .contains("Expecting key");
+        assertThat(Query.builder().key(INVALID_KEY).build().validateOn(STRUCT)).contains("Expecting key");
     }
 
     private static Stream<Series> stream() {
