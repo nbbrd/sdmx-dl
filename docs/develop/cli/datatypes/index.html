@@ -45,7 +45,7 @@
 <meta property="article:section" content="CLI" />
     <meta
       property="article:modified_time"
-      content="2026-12-10T23:40:04+01:00"
+      content="2026-12-15T08:02:23+01:00"
     />
 
 
@@ -63,7 +63,7 @@
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/cli/datatypes/",
       "headline": "Data types",
       "description": " Common file encoding char string locale datetime The date-time format is ISO-8601.",
-      "wordCount": "313",
+      "wordCount": "332",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -74,7 +74,7 @@
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-12-10T23:40:04.00Z",
+      "dateModified": "2026-12-15T08:02:23.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -2068,7 +2068,8 @@ Trailing dimensions can be omitted: they are then treated as wildcards (partial 
   class="gdoc-markdown__link"
   href="https://en.wikipedia.org/wiki/ISO_8601"
 >ISO-8601</a> date-time used as an
-inclusive bound when filtering observations by time.</p>
+inclusive bound when filtering observations by time. As an end bound, it covers its whole period:
+<code>2020</code> goes up to the end of 2020, like <code>2020-12</code>.</p>
 <p><strong>Format:</strong> a year, optionally followed by finer fields (month, day, time).</p>
 
 <div class="gdoc-expand">

@@ -51,7 +51,7 @@ API //JAVA 25&#43; //DEPS com.github.nbbrd.sdmx-dl:sdmx-dl-standalone:3.2.0 impo
 <meta property="article:section" content="Usage" />
     <meta
       property="article:modified_time"
-      content="2026-12-10T23:40:04+01:00"
+      content="2026-12-15T08:02:23+01:00"
     />
 
 
@@ -72,7 +72,7 @@ API //JAVA 25&#43; //DEPS com.github.nbbrd.sdmx-dl:sdmx-dl-standalone:3.2.0 impo
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/usage/retrieve/",
       "headline": "Retrieve",
       "description": "Fetch observations and metadata for the key you’ve settled on.\nAll flavors share the same request shape: source, flow, key, plus optional database, languages, detail, and the period and observation-count filters described below.\nData Download observations from a dataset using a source, flow, and key.\nAPI \/\/JAVA 25\u002b \/\/DEPS com.github.nbbrd.sdmx-dl:sdmx-dl-standalone:3.2.0 import sdmxdl.DataRequest; import sdmxdl.web.SdmxWebManager; void main() throws Exception { SdmxWebManager .ofServiceLoader() .usingName(\u0022ECB\u0022) .getData(DataRequest.builder() .flowOf(\u0022EXR\u0022) .keyOf(\u0022M.CHF.EUR.SP00.A\u0022) .build()) .forEach(series -\u003e IO.println(series.getKey())); } CLI sdmx-dl fetch data ECB EXR M.CHF.EUR.SP00.A WS REST curl -G localhost:4559\/sdmx-dl\/v2\/ECB\/EXR\/data \\ --data-urlencode \u0022key=M.CHF.EUR.SP00.A\u0022 gRPC grpcurl -d \u0027{\u0022source\u0022:\u0022ECB\u0022,\u0022flow\u0022:\u0022EXR\u0022,\u0022key\u0022:\u0022M.CHF.EUR.SP00.A\u0022}\u0027 -plaintext localhost:4559 sdmxdl.grpc.v2.SdmxWebManager.GetData CLI output sample ↕ Series,ObsAttributes,ObsPeriod,ObsValue M.CHF.EUR.SP00.A,\u0022OBS_STATUS=A,OBS_CONF=F\u0022,1999-01-01T00:00:00,1.605495 M.CHF.EUR.SP00.A,\u0022OBS_STATUS=A,OBS_CONF=F\u0022,1999-02-01T00:00:00,1.59785 M.CHF.EUR.SP00.A,\u0022OBS_STATUS=A,OBS_CONF=F\u0022,1999-03-01T00:00:00,1.5954304347826 ... WS additionally offers GetDataStream\/GET \/sdmx-dl\/v2\/{source}\/{flow}\/data:stream to stream large responses instead of buffering the full dataset. Narrow your request Restrict a data request to a date range and\/or a limited number of observations, so you download only what you need instead of a series’ full history.",
-      "wordCount": "767",
+      "wordCount": "784",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -83,7 +83,7 @@ API //JAVA 25&#43; //DEPS com.github.nbbrd.sdmx-dl:sdmx-dl-standalone:3.2.0 impo
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-12-10T23:40:04.00Z",
+      "dateModified": "2026-12-15T08:02:23.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -2024,7 +2024,7 @@ API //JAVA 25&#43; //DEPS com.github.nbbrd.sdmx-dl:sdmx-dl-standalone:3.2.0 impo
   </div>
 </div>
 
-<p>Bounds are inclusive and accept reduced-precision ISO-8601 (<code>&quot;2020&quot;</code>, <code>&quot;2020-12&quot;</code>, <code>&quot;2020-12-01&quot;</code>) on every flavor.</p>
+<p>Bounds are inclusive and accept reduced-precision ISO-8601 (<code>&quot;2020&quot;</code>, <code>&quot;2020-12&quot;</code>, <code>&quot;2020-12-01&quot;</code>) on every flavor. An end bound covers its whole period: <code>&quot;2020&quot;</code> goes up to the end of 2020, like <code>&quot;2020-12&quot;</code>.</p>
 <div class="flex align-center gdoc-page__anchorwrap">
     <h3 id="by-observation-count"
     >

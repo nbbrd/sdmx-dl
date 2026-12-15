@@ -51,7 +51,7 @@ Common General-purpose options used by various commands." />
 <meta property="article:section" content="CLI" />
     <meta
       property="article:modified_time"
-      content="2026-12-10T23:40:04+01:00"
+      content="2026-12-15T08:02:23+01:00"
     />
 
 
@@ -72,7 +72,7 @@ Common General-purpose options used by various commands." />
       "url": "https://nbbrd.github.io/sdmx-dl/docs/develop/cli/options/",
       "headline": "Options",
       "description": "An option has the following caracteristics:\nit has a name prefixed by two hyphens (e.g. --version). it may have a shortcut prefixed by one hyphen (e.g. -h is a shortcut of --help). it is case-sensitive Shortcuts can be grouped behind one hyphen (e.g. -vh is equivalent to -v -h).\nThe options default values are system-independent.\nCommon General-purpose options used by various commands.",
-      "wordCount": "876",
+      "wordCount": "891",
       "inLanguage": "en",
       "isFamilyFriendly": "true",
       "mainEntityOfPage": {
@@ -83,7 +83,7 @@ Common General-purpose options used by various commands." />
       "copyrightYear": "0001",
       "dateCreated": "0001-01-01T00:00:00.00Z",
       "datePublished": "0001-01-01T00:00:00.00Z",
-      "dateModified": "2026-12-10T23:40:04.00Z",
+      "dateModified": "2026-12-15T08:02:23.00Z",
       "publisher":{
           "@type":"Organization",
           "name": "sdmx-dl",
@@ -2063,19 +2063,19 @@ so the result is always consistent (but the download is not necessarily smaller)
   class="gdoc-markdown__link--code"
   href="../datatypes#period"
 ><code>&lt;period&gt;</code></a></td>
-					<td>End period (inclusive), e.g. <code>2020-12</code>.</td>
+					<td>End period (inclusive, up to the end of the period), e.g. <code>2020</code>.</td>
 			</tr>
 			<tr>
 					<td><a id="first-n" href="#first-n"><code>--first-n</code></a></td>
 					<td>-</td>
 					<td><code>&lt;count&gt;</code></td>
-					<td>Keep only the first N observations per series.</td>
+					<td>Keep only the first N observations per series (<code>0</code>: no limit).</td>
 			</tr>
 			<tr>
 					<td><a id="last-n" href="#last-n"><code>--last-n</code></a></td>
 					<td>-</td>
 					<td><code>&lt;count&gt;</code></td>
-					<td>Keep only the last N observations per series.</td>
+					<td>Keep only the last N observations per series (<code>0</code>: no limit).</td>
 			</tr>
 	</tbody>
 </table> </div>
@@ -2113,7 +2113,7 @@ When paging is used, the number of series before paging is printed on the standa
 					<td><a id="series-limit" href="#series-limit"><code>--series-limit</code></a></td>
 					<td>-</td>
 					<td><code>&lt;limit&gt;</code></td>
-					<td>Maximum number of series to return (default: no limit).</td>
+					<td>Maximum number of series to return (default or <code>0</code>: no limit).</td>
 			</tr>
 	</tbody>
 </table> </div>
