@@ -89,8 +89,8 @@
                     <artifactId>protobuf-java</artifactId>
                 </exclusion>
                 <exclusion>
-                    <artifactId>protobuf-java-util</artifactId>
                     <groupId>com.google.protobuf</groupId>
+                    <artifactId>protobuf-java-util</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
