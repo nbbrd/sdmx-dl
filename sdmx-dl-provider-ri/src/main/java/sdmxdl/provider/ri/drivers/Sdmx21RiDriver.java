@@ -28,11 +28,10 @@ import java.util.List;
 import java.util.Set;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
+import nbbrd.design.ThreadSafe;
 import nbbrd.io.text.BaseProperty;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.Feature;
-import sdmxdl.Languages;
-import sdmxdl.format.ObsParser;
 import sdmxdl.provider.HasMarker;
 import sdmxdl.provider.PropertiesSupport;
 import sdmxdl.provider.ri.http.HttpFactory;
@@ -437,12 +436,14 @@ public final class Sdmx21RiDriver implements Driver {
                     .build())
             .build();
 
+    @ThreadSafe
+    @DirectImpl
     private static final class Sdmx21RiRestClientFactory implements RestClientFactory {
 
         private final HttpFactory httpFactory = HttpManager.getHttpFactory();
 
         @Override
-        public @NonNull List<BaseProperty> getRestClientProperties() {
+        public @NonNull List<BaseProperty> getClientProperties() {
             return PropertiesSupport.merge(
                     httpFactory.getHttpClientProperties(),
                     DETAIL_SUPPORTED_PROPERTY,
@@ -452,18 +453,16 @@ public final class Sdmx21RiDriver implements Driver {
         }
 
         @Override
-        public @NonNull RestClient createRestClient(
-                @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) {
-            return new RiRestClient(
-                    HasMarker.of(source),
-                    source.getEndpoint(),
-                    languages,
-                    ObsParser::newDefault,
-                    httpFactory.createHttpClient(source, context),
-                    getQueries(source),
-                    getParsers(source),
-                    Sdmx21RestErrors.DEFAULT,
-                    getSupportedFeatures(source));
+        public @NonNull RestClient createClient(@NonNull WebSource source, @NonNull WebContext context) {
+            return RiRestClient.builder()
+                    .marker(HasMarker.of(source))
+                    .endpoint(source.getEndpoint())
+                    .httpClient(httpFactory.createHttpClient(source, context))
+                    .queries(getQueries(source))
+                    .parsers(getParsers(source))
+                    .errors(Sdmx21RestErrors.DEFAULT)
+                    .supportedFeatures(getSupportedFeatures(source))
+                    .build();
         }
 
         private static Sdmx21RestQueries getQueries(WebSource s) {

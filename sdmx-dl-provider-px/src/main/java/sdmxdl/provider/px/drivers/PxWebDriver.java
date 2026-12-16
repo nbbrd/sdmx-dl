@@ -14,10 +14,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
 import java.util.*;
-import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
-import nbbrd.design.NonNegative;
+import nbbrd.design.ThreadSafe;
 import nbbrd.design.VisibleForTesting;
 import nbbrd.io.function.IOSupplier;
 import nbbrd.io.http.HttpClient;
@@ -30,7 +29,6 @@ import nbbrd.service.ServiceProvider;
 import org.jspecify.annotations.Nullable;
 import sdmxdl.*;
 import sdmxdl.ext.Cache;
-import sdmxdl.format.DataCursor;
 import sdmxdl.format.design.PropertyDefinition;
 import sdmxdl.provider.*;
 import sdmxdl.provider.ri.http.*;
@@ -152,10 +150,12 @@ public final class PxWebDriver implements Driver {
         return result.build();
     }
 
+    @ThreadSafe
+    @DirectImpl
     @VisibleForTesting
     static final class PxWebConnectionFactory implements ConnectionFactory {
 
-        public final HttpFactory httpFactory = HttpManager.getHttpFactory();
+        private final HttpFactory httpFactory = HttpManager.getHttpFactory();
 
         @Override
         public @NonNull List<BaseProperty> getConnectionProperties() {
@@ -196,20 +196,22 @@ public final class PxWebDriver implements Driver {
                     .propertyOf(CachingDecoration.HTTP_CACHING_PROPERTY, false)
                     .build();
 
-            // Build the client through the shared HTTP pipeline so that rate limiting is applied
-            // in the correct order (before 429 responses are turned into exceptions).
-            HttpClient httpClient = httpFactory.createHttpClient(httpSource, context);
+            PxWebClient client = new PxWebClientWithLaziness(() -> {
+                // Build through the shared HTTP pipeline before registering the server limit.
+                HttpClient httpClient = httpFactory.createHttpClient(httpSource, context);
+                String host = endpoint.getHost();
+                if (host != null) {
+                    RateLimitingDecoration.putRateLimiterIfAbsent(
+                            host, resolveRateLimiter(cache, cacheBase, ttl, httpClient, endpoint));
+                }
+                return new PxWebClientImpl(
+                        marker, requested -> getFullEndpoint(source, requested), httpClient, listing);
+            });
 
-            // Enforce the server-declared limit (see PxWeb config endpoint) by registering it as
-            // the per-host limiter used by the shared rate-limiting decoration.
-            String host = endpoint.getHost();
-            if (host != null) {
-                RateLimitingDecoration.putRateLimiterIfAbsent(
-                        host, resolveRateLimiter(cache, cacheBase, ttl, httpClient, endpoint));
-            }
-
-            return new PxWebConnection(new CachedPxWebClient(
-                    new DefaultPxWebClient(marker, endpoint, httpClient, listing), cache, cacheBase, ttl));
+            return new PxWebConnection(
+                    new PxWebClientWithCaching(
+                            client, cache, requested -> getCachedClientBaseURI(source, requested), ttl),
+                    languages);
         }
 
         // Resolves the server-declared rate limit from the driver cache, fetching and caching it
@@ -217,8 +219,8 @@ public final class PxWebDriver implements Driver {
         private static RateLimiter resolveRateLimiter(
                 Cache<DataRepository> cache, URI cacheBase, Duration ttl, HttpClient httpClient, URI endpoint) {
             try {
-                PxConfig config = CachedPxWebClient.initIdOfConfig(cacheBase)
-                        .load(cache, () -> DefaultPxWebClient.fetchConfig(httpClient, endpoint), ignore -> ttl);
+                PxConfig config = PxWebClientWithCaching.initIdOfConfig(cacheBase)
+                        .load(cache, () -> PxWebClientImpl.fetchConfig(httpClient, endpoint), ignore -> ttl);
                 return toRateLimiter(config);
             } catch (IOException ex) {
                 return FALLBACK_RATE_LIMITER;
@@ -259,81 +261,6 @@ public final class PxWebDriver implements Driver {
         static URI getCachedClientBaseURI(WebSource source, Languages languages) {
             return TypedId.resolveURI(
                     URI.create("cache:pxweb"), TypedId.getUniqueID(source), resolveLanguage(source, languages));
-        }
-    }
-
-    @lombok.AllArgsConstructor
-    private static final class PxWebConnection implements Connection {
-
-        @NonNull private final PxWebClient client;
-
-        @Override
-        public @NonNull Optional<URI> testConnection() throws IOException {
-            return Optional.of(client.ping());
-        }
-
-        @Override
-        public @NonNull Collection<sdmxdl.Database> getDatabases() throws IOException {
-            return client.getDataBases();
-        }
-
-        @Override
-        public @NonNull Collection<Flow> getFlows(@NonNull DatabaseRef database) throws IOException {
-            checkDatabase(database);
-            return client.getTables(database.getId());
-        }
-
-        @Override
-        public @NonNull MetaSet getMeta(@NonNull DatabaseRef database, @NonNull FlowRef flowRef)
-                throws IOException, IllegalArgumentException {
-            checkDatabase(database);
-            String tablePath = PxConverter.flowRefToTablePath(flowRef);
-            return MetaSet.builder()
-                    .flow(ConnectionSupport.getFlowFromFlows(database, flowRef, this, client))
-                    .structure(client.getMeta(database.getId(), tablePath))
-                    .build();
-        }
-
-        @Override
-        public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
-                throws IOException, IllegalArgumentException {
-            checkDatabase(database);
-            return ConnectionSupport.getDataSetFromStream(database, flowRef, query, this);
-        }
-
-        @Override
-        public @NonNull Stream<Series> getDataStream(
-                @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
-                throws IOException, IllegalArgumentException {
-            checkDatabase(database);
-            String tablePath = PxConverter.flowRefToTablePath(flowRef);
-            Structure dsd = client.getMeta(database.getId(), tablePath);
-            DataCursor dataCursor = client.getData(database.getId(), tablePath, dsd, query.getKey());
-            return query.execute(dataCursor.asCloseableStream());
-        }
-
-        @Override
-        public @NonNull Collection<String> getAvailableDimensionCodes(
-                @NonNull DatabaseRef database,
-                @NonNull FlowRef flowRef,
-                @NonNull Key constraints,
-                @NonNegative int dimensionIndex)
-                throws IOException, IllegalArgumentException {
-            return ConnectionSupport.getAvailableDimensionCodes(this, database, flowRef, constraints, dimensionIndex);
-        }
-
-        @Override
-        public @NonNull Set<Feature> getSupportedFeatures() {
-            return Collections.emptySet();
-        }
-
-        @Override
-        public void close() {}
-
-        private void checkDatabase(DatabaseRef database) throws IOException {
-            if (database.equals(DatabaseRef.NO_DATABASE)) {
-                throw new IOException("Database reference is required");
-            }
         }
     }
 }

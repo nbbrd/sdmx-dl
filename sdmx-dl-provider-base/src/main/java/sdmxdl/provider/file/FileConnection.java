@@ -16,6 +16,10 @@
  */
 package sdmxdl.provider.file;
 
+import java.io.IOException;
+import java.net.URI;
+import java.util.*;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.NonNegative;
 import sdmxdl.*;
@@ -24,29 +28,24 @@ import sdmxdl.provider.ConnectionSupport;
 import sdmxdl.provider.DataRef;
 import sdmxdl.provider.web.WebValidators;
 
-import java.io.IOException;
-import java.net.URI;
-import java.util.*;
-import java.util.stream.Stream;
-
 /**
  * @author Philippe Charles
  */
 @lombok.RequiredArgsConstructor
 public final class FileConnection implements Connection {
 
-    @lombok.NonNull
-    private final FileClient client;
+    @lombok.NonNull private final FileClient client;
 
-    @lombok.NonNull
-    private final Flow flow;
+    @lombok.NonNull private final Flow flow;
+
+    @lombok.NonNull private final Languages languages;
 
     private boolean closed = false;
 
     @Override
     public @NonNull Optional<URI> testConnection() throws IOException {
         checkState();
-        return client.testClient();
+        return client.testClient(languages);
     }
 
     @Override
@@ -62,36 +61,46 @@ public final class FileConnection implements Connection {
     }
 
     @Override
-    public @NonNull MetaSet getMeta(@NonNull DatabaseRef database, @NonNull FlowRef flowRef) throws IOException, IllegalArgumentException {
+    public @NonNull MetaSet getMeta(@NonNull DatabaseRef database, @NonNull FlowRef flowRef)
+            throws IOException, IllegalArgumentException {
         checkState();
         checkFlowRef(flowRef);
-        return MetaSet
-                .builder()
+        return MetaSet.builder()
                 .flow(flow)
-                .structure(client.decode().getStructure())
+                .structure(client.decode(languages).getStructure())
                 .build();
     }
 
     @Override
-    public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) throws IOException, IllegalArgumentException {
+    public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
+            throws IOException, IllegalArgumentException {
         return ConnectionSupport.getDataSetFromStream(database, flowRef, query, this);
     }
 
     @Override
-    public @NonNull Stream<Series> getDataStream(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) throws IOException, IllegalArgumentException {
+    public @NonNull Stream<Series> getDataStream(
+            @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
+            throws IOException, IllegalArgumentException {
         checkState();
         checkFlowRef(flowRef);
 
-        FileInfo info = client.decode();
+        FileInfo info = client.decode(languages);
         checkKey(query.getKey(), info);
 
-        Query normalizedQuery = query.toBuilder().key(query.getKey().normalize(info.getStructure())).build();
+        Query normalizedQuery = query.toBuilder()
+                .key(query.getKey().normalize(info.getStructure()))
+                .build();
 
-        return client.loadData(info, DataRef.of(flowRef, normalizedQuery));
+        return client.loadData(info, DataRef.of(flowRef, normalizedQuery), languages);
     }
 
     @Override
-    public @NonNull Collection<String> getAvailableDimensionCodes(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Key constraints, @NonNegative int dimensionIndex) throws IOException, IllegalArgumentException {
+    public @NonNull Collection<String> getAvailableDimensionCodes(
+            @NonNull DatabaseRef database,
+            @NonNull FlowRef flowRef,
+            @NonNull Key constraints,
+            @NonNegative int dimensionIndex)
+            throws IOException, IllegalArgumentException {
         return ConnectionSupport.getAvailableDimensionCodes(this, database, flowRef, constraints, dimensionIndex);
     }
 

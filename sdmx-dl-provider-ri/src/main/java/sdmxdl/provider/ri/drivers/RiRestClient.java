@@ -44,71 +44,38 @@ import sdmxdl.web.HttpStatusException;
 /**
  * @author Philippe Charles
  */
-@lombok.RequiredArgsConstructor
-public class RiRestClient implements RestClient {
+@lombok.Builder
+public final class RiRestClient implements RestClient {
 
     @lombok.Getter
-    protected final Marker marker;
+    @NonNull private final Marker marker;
 
-    protected final URI endpoint;
-    protected final Languages langs;
-    protected final Supplier<ObsParser> obsFactory;
-    protected final HttpClient httpClient;
-    protected final RiRestQueries queries;
-    protected final RiRestParsers parsers;
-    protected final RiRestErrors errors;
-    protected final Set<Feature> supportedFeatures;
+    @NonNull private final URI endpoint;
 
-    @Override
-    public @NonNull List<Flow> getFlows() throws IOException {
-        return getFlows(getFlowsQuery());
-    }
+    @lombok.Builder.Default
+    @NonNull private final Supplier<ObsParser> obsFactory = ObsParser::newDefault;
 
-    @Override
-    public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
-        return getStructure(getStructureQuery(ref), ref);
-    }
+    @NonNull private final HttpClient httpClient;
 
-    @Override
-    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
-        return getData(getDataQuery(ref, dsd.getRef()), dsd);
-    }
+    @lombok.Builder.Default
+    @NonNull private final RiRestQueries queries = Sdmx21RestQueries.DEFAULT;
+
+    @lombok.Builder.Default
+    @NonNull private final RiRestParsers parsers = Sdmx21RestParsers.DEFAULT;
+
+    @lombok.Builder.Default
+    @NonNull private final RiRestErrors errors = Sdmx21RestErrors.DEFAULT;
+
+    @NonNull private final Set<Feature> supportedFeatures;
+
+    @lombok.Builder.Default
+    private final boolean trailingWildcardsSupported = false;
 
     @Override
-    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException {
-        return getCodelist(getCodelistQuery(ref), ref);
-    }
-
-    @Override
-    public @NonNull Set<Feature> getSupportedFeatures() {
-        return supportedFeatures;
-    }
-
-    @NonNull @Override
-    public Optional<URI> testClient() throws IOException {
-        HttpRequest request = HttpManager.newHttpRequest(getFlowsQuery(), parsers.getFlowsTypes(), langs);
-        try (HttpResponse ignore = httpClient.send(request)) {
-            return Optional.of(request.getQuery());
-        } catch (ThrowingStatusException ex) {
-            if (errors.getFlowsError(ex) == CLIENT_NO_RESULTS_FOUND) {
-                return Optional.of(request.getQuery());
-            }
-            throw new HttpStatusException(ex.getResponseCode(), request.getQuery(), ex);
-        }
-    }
-
-    @NonNull protected URI getFlowsQuery() throws IOException {
-        try {
-            return queries.getFlowsQuery(endpoint).build();
-        } catch (IllegalArgumentException e) {
-            throw new IOException(e);
-        }
-    }
-
-    @NonNull protected List<Flow> getFlows(@NonNull URI url) throws IOException {
-        HttpRequest request = HttpManager.newHttpRequest(url, parsers.getFlowsTypes(), langs);
+    public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
+        HttpRequest request = HttpManager.newHttpRequest(getFlowsQuery(), parsers.getFlowsTypes(), languages);
         try (HttpResponse response = httpClient.send(request)) {
-            return parsers.getFlowsParser(response.getContentType(), langs).parseStream(response::getBody);
+            return parsers.getFlowsParser(response.getContentType(), languages).parseStream(response::getBody);
         } catch (ThrowingStatusException ex) {
             if (errors.getFlowsError(ex) == CLIENT_NO_RESULTS_FOUND) {
                 return Collections.emptyList();
@@ -117,18 +84,12 @@ public class RiRestClient implements RestClient {
         }
     }
 
-    @NonNull protected URI getStructureQuery(@NonNull StructureRef ref) throws IOException {
-        try {
-            return queries.getStructureQuery(endpoint, ref).build();
-        } catch (IllegalArgumentException e) {
-            throw new IOException(e);
-        }
-    }
-
-    @NonNull protected Structure getStructure(@NonNull URI url, @NonNull StructureRef ref) throws IOException {
-        HttpRequest request = HttpManager.newHttpRequest(url, parsers.getStructureTypes(), langs);
+    @Override
+    public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) throws IOException {
+        HttpRequest request =
+                HttpManager.newHttpRequest(getStructureQuery(ref), parsers.getStructureTypes(), languages);
         try (HttpResponse response = httpClient.send(request)) {
-            return parsers.getStructureParser(response.getContentType(), langs, ref)
+            return parsers.getStructureParser(response.getContentType(), languages, ref)
                     .parseStream(response::getBody)
                     .orElseThrow(() -> missingStructure(this, ref));
         } catch (ThrowingStatusException ex) {
@@ -139,16 +100,11 @@ public class RiRestClient implements RestClient {
         }
     }
 
-    @NonNull protected URI getDataQuery(@NonNull DataRef ref, @NonNull StructureRef dsdRef) throws IOException {
-        try {
-            return queries.getDataQuery(endpoint, ref, dsdRef).build();
-        } catch (IllegalArgumentException e) {
-            throw new IOException(e);
-        }
-    }
-
-    @NonNull protected Stream<Series> getData(@NonNull URI url, @NonNull Structure dsd) throws IOException {
-        HttpRequest request = HttpManager.newHttpRequest(url, parsers.getDataTypes(), langs);
+    @Override
+    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages)
+            throws IOException {
+        HttpRequest request =
+                HttpManager.newHttpRequest(getDataQuery(ref, dsd.getRef()), parsers.getDataTypes(), languages);
         try {
             HttpResponse response = httpClient.send(request);
             return parsers.getDataParser(response.getContentType(), dsd, obsFactory)
@@ -162,18 +118,11 @@ public class RiRestClient implements RestClient {
         }
     }
 
-    @NonNull protected URI getCodelistQuery(@NonNull CodelistRef ref) throws IOException {
-        try {
-            return queries.getCodelistQuery(endpoint, ref).build();
-        } catch (IllegalArgumentException e) {
-            throw new IOException(e);
-        }
-    }
-
-    @NonNull protected Codelist getCodelist(@NonNull URI url, @NonNull CodelistRef ref) throws IOException {
-        HttpRequest request = HttpManager.newHttpRequest(url, parsers.getCodelistTypes(), langs);
+    @Override
+    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages) throws IOException {
+        HttpRequest request = HttpManager.newHttpRequest(getCodelistQuery(ref), parsers.getCodelistTypes(), languages);
         try (HttpResponse response = httpClient.send(request)) {
-            return parsers.getCodelistParser(response.getContentType(), langs, ref)
+            return parsers.getCodelistParser(response.getContentType(), languages, ref)
                     .parseStream(response::getBody)
                     .orElseThrow(() -> missingCodelist(this, ref));
         } catch (ThrowingStatusException ex) {
@@ -181,6 +130,61 @@ public class RiRestClient implements RestClient {
                 throw missingCodelist(this, ref);
             }
             throw ex;
+        }
+    }
+
+    @Override
+    public @NonNull Set<Feature> getSupportedFeatures() {
+        return supportedFeatures;
+    }
+
+    @Override
+    public boolean isTrailingWildcardsSupported() {
+        return trailingWildcardsSupported;
+    }
+
+    @NonNull @Override
+    public Optional<URI> testClient(@NonNull Languages languages) throws IOException {
+        HttpRequest request = HttpManager.newHttpRequest(getFlowsQuery(), parsers.getFlowsTypes(), languages);
+        try (HttpResponse ignore = httpClient.send(request)) {
+            return Optional.of(request.getQuery());
+        } catch (ThrowingStatusException ex) {
+            if (errors.getFlowsError(ex) == CLIENT_NO_RESULTS_FOUND) {
+                return Optional.of(request.getQuery());
+            }
+            throw new HttpStatusException(ex.getResponseCode(), request.getQuery(), ex);
+        }
+    }
+
+    @NonNull private URI getFlowsQuery() throws IOException {
+        try {
+            return queries.getFlowsQuery(endpoint).build();
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e);
+        }
+    }
+
+    @NonNull private URI getStructureQuery(@NonNull StructureRef ref) throws IOException {
+        try {
+            return queries.getStructureQuery(endpoint, ref).build();
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e);
+        }
+    }
+
+    @NonNull private URI getDataQuery(@NonNull DataRef ref, @NonNull StructureRef dsdRef) throws IOException {
+        try {
+            return queries.getDataQuery(endpoint, ref, dsdRef).build();
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e);
+        }
+    }
+
+    @NonNull private URI getCodelistQuery(@NonNull CodelistRef ref) throws IOException {
+        try {
+            return queries.getCodelistQuery(endpoint, ref).build();
+        } catch (IllegalArgumentException e) {
+            throw new IOException(e);
         }
     }
 }

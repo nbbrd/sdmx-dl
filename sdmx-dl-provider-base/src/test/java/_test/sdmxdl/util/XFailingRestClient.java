@@ -16,12 +16,6 @@
  */
 package _test.sdmxdl.util;
 
-import lombok.NonNull;
-import sdmxdl.*;
-import sdmxdl.provider.DataRef;
-import sdmxdl.provider.Marker;
-import sdmxdl.provider.web.RestClient;
-
 import java.io.IOException;
 import java.net.URI;
 import java.util.Collections;
@@ -29,13 +23,17 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import lombok.NonNull;
+import sdmxdl.*;
+import sdmxdl.provider.DataRef;
+import sdmxdl.provider.Marker;
+import sdmxdl.provider.web.RestClient;
 
 /**
  * @author Philippe Charles
  */
 @SuppressWarnings("DataFlowIssue")
 public enum XFailingRestClient implements RestClient {
-
     TEST_EXPECTED {
         @Override
         public @NonNull Marker getMarker() {
@@ -43,22 +41,25 @@ public enum XFailingRestClient implements RestClient {
         }
 
         @Override
-        public @NonNull List<Flow> getFlows() throws IOException {
+        public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
             throw new CustomIOException();
         }
 
         @Override
-        public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
+        public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages)
+                throws IOException {
             throw new CustomIOException();
         }
 
         @Override
-        public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
+        public @NonNull Stream<Series> getData(
+                @NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages) throws IOException {
             throw new CustomIOException();
         }
 
         @Override
-        public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException {
+        public @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages)
+                throws IOException {
             throw new CustomIOException();
         }
 
@@ -67,9 +68,8 @@ public enum XFailingRestClient implements RestClient {
             throw new CustomIOException();
         }
 
-        @NonNull
-        @Override
-        public Optional<URI> testClient() throws IOException {
+        @NonNull @Override
+        public Optional<URI> testClient(@NonNull Languages languages) throws IOException {
             throw new CustomIOException();
         }
     },
@@ -80,22 +80,23 @@ public enum XFailingRestClient implements RestClient {
         }
 
         @Override
-        public @NonNull List<Flow> getFlows() {
+        public @NonNull List<Flow> getFlows(@NonNull Languages languages) {
             throw new CustomRuntimeException();
         }
 
         @Override
-        public @NonNull Structure getStructure(@NonNull StructureRef ref) {
+        public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) {
             throw new CustomRuntimeException();
         }
 
         @Override
-        public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) {
+        public @NonNull Stream<Series> getData(
+                @NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages) {
             throw new CustomRuntimeException();
         }
 
         @Override
-        public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) {
+        public @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages) {
             throw new CustomRuntimeException();
         }
 
@@ -104,9 +105,8 @@ public enum XFailingRestClient implements RestClient {
             throw new CustomRuntimeException();
         }
 
-        @NonNull
-        @Override
-        public Optional<URI> testClient() {
+        @NonNull @Override
+        public Optional<URI> testClient(@NonNull Languages languages) {
             throw new CustomRuntimeException();
         }
     },
@@ -117,22 +117,23 @@ public enum XFailingRestClient implements RestClient {
         }
 
         @Override
-        public @NonNull List<Flow> getFlows() {
+        public @NonNull List<Flow> getFlows(@NonNull Languages languages) {
             return null;
         }
 
         @Override
-        public @NonNull Structure getStructure(@NonNull StructureRef ref) {
+        public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) {
             return null;
         }
 
         @Override
-        public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) {
+        public @NonNull Stream<Series> getData(
+                @NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages) {
             return null;
         }
 
         @Override
-        public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) {
+        public @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages) {
             return null;
         }
 
@@ -141,16 +142,18 @@ public enum XFailingRestClient implements RestClient {
             return Collections.emptySet();
         }
 
-        @NonNull
-        @Override
-        public Optional<URI> testClient() {
+        @NonNull @Override
+        public Optional<URI> testClient(@NonNull Languages languages) {
             return Optional.empty();
         }
     };
 
-    private static final class CustomIOException extends IOException {
+    @Override
+    public boolean isTrailingWildcardsSupported() {
+        return false;
     }
 
-    private static final class CustomRuntimeException extends RuntimeException {
-    }
+    private static final class CustomIOException extends IOException {}
+
+    private static final class CustomRuntimeException extends RuntimeException {}
 }

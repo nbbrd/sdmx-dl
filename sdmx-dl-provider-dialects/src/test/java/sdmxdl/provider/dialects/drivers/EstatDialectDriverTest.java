@@ -62,6 +62,19 @@ public class EstatDialectDriverTest {
     }
 
     @Test
+    public void testTrailingWildcardsSupported() throws IOException {
+        assertThat(new EstatDialectDriver.EstatRestClientFactory()
+                        .createClient(
+                                new EstatDialectDriver()
+                                        .getDefaultSources()
+                                        .iterator()
+                                        .next(),
+                                context)
+                        .isTrailingWildcardsSupported())
+                .isTrue();
+    }
+
+    @Test
     public void testDecompressUndeclaredGzip() throws IOException {
         byte[] xml = "<?xml version=\"1.0\"?><root/>".getBytes(UTF_8);
         ByteArrayOutputStream gzip = new ByteArrayOutputStream();

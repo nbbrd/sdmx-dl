@@ -57,7 +57,7 @@ final class ConnectorsRestClient implements RestClient {
     }
 
     @Override
-    public @NonNull List<Flow> getFlows() throws IOException {
+    public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
         try {
             return connector.getDataflows().values().stream()
                     .map(Connectors::toFlow)
@@ -68,7 +68,7 @@ final class ConnectorsRestClient implements RestClient {
     }
 
     @Override
-    public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
+    public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) throws IOException {
         try {
             return Connectors.toStructure(connector.getDataFlowStructure(Connectors.fromStructureRef(ref), true));
         } catch (SdmxException ex) {
@@ -77,7 +77,8 @@ final class ConnectorsRestClient implements RestClient {
     }
 
     @Override
-    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
+    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages)
+            throws IOException {
         try {
             List<PortableTimeSeries<Double>> data = getData(connector, ref, dsd);
             return PortableTimeSeriesCursor.of(data, dataFactory, dsd).asStream();
@@ -90,7 +91,7 @@ final class ConnectorsRestClient implements RestClient {
     }
 
     @Override
-    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException {
+    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages) throws IOException {
         try {
             return Codelist.builder()
                     .ref(ref)
@@ -108,8 +109,13 @@ final class ConnectorsRestClient implements RestClient {
                 : EnumSet.of(Feature.DATA_QUERY_ALL_KEYWORD);
     }
 
+    @Override
+    public boolean isTrailingWildcardsSupported() {
+        return false;
+    }
+
     @NonNull @Override
-    public Optional<URI> testClient() throws IOException {
+    public Optional<URI> testClient(@NonNull Languages languages) throws IOException {
         try {
             connector.getDataflows();
         } catch (SdmxException ex) {

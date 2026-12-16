@@ -16,17 +16,20 @@
  */
 package sdmxdl.provider.dialects.drivers;
 
+import static sdmxdl.provider.SdmxFix.Category.QUERY;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
+import nbbrd.design.ThreadSafe;
 import nbbrd.io.text.BaseProperty;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.Feature;
-import sdmxdl.Languages;
-import sdmxdl.format.ObsParser;
 import sdmxdl.provider.HasMarker;
 import sdmxdl.provider.SdmxFix;
 import sdmxdl.provider.ri.drivers.RiRestClient;
-import sdmxdl.provider.ri.drivers.Sdmx21RestErrors;
 import sdmxdl.provider.ri.http.HttpFactory;
 import sdmxdl.provider.ri.http.HttpManager;
 import sdmxdl.provider.web.DriverSupport;
@@ -35,12 +38,6 @@ import sdmxdl.provider.web.RestClientFactory;
 import sdmxdl.web.WebSource;
 import sdmxdl.web.spi.Driver;
 import sdmxdl.web.spi.WebContext;
-
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Set;
-
-import static sdmxdl.provider.SdmxFix.Category.QUERY;
 
 /**
  * @author Philippe Charles
@@ -52,35 +49,33 @@ public final class DotStatDialectDriver implements Driver {
     private static final String DIALECTS_DOTSTAT = "DIALECTS_DOTSTAT";
 
     @lombok.experimental.Delegate
-    private final DriverSupport support = DriverSupport
-            .builder()
+    private final DriverSupport support = DriverSupport.builder()
             .id(DIALECTS_DOTSTAT)
             .rank(NATIVE_DRIVER_RANK)
             .connectorOf(new DotStatRestClientFactory())
             .build();
 
+    @ThreadSafe
+    @DirectImpl
     private static final class DotStatRestClientFactory implements RestClientFactory {
 
         private final HttpFactory httpFactory = HttpManager.getHttpFactory();
 
         @Override
-        public @NonNull List<BaseProperty> getRestClientProperties() {
+        public @NonNull List<BaseProperty> getClientProperties() {
             return httpFactory.getHttpClientProperties();
         }
 
         @Override
-        public @NonNull RestClient createRestClient(@NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) {
-            return new RiRestClient(
-                    HasMarker.of(source),
-                    source.getEndpoint(),
-                    languages,
-                    ObsParser::newDefault,
-                    httpFactory.createHttpClient(source, context),
-                    DotStatRestQueries.DEFAULT,
-                    DotStatRestParsers.DEFAULT,
-                    Sdmx21RestErrors.DEFAULT,
-                    DOTSTAT_FEATURES
-            );
+        public @NonNull RestClient createClient(@NonNull WebSource source, @NonNull WebContext context) {
+            return RiRestClient.builder()
+                    .marker(HasMarker.of(source))
+                    .endpoint(source.getEndpoint())
+                    .httpClient(httpFactory.createHttpClient(source, context))
+                    .queries(DotStatRestQueries.DEFAULT)
+                    .parsers(DotStatRestParsers.DEFAULT)
+                    .supportedFeatures(DOTSTAT_FEATURES)
+                    .build();
         }
     }
 

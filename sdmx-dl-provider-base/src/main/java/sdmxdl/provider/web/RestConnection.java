@@ -38,6 +38,8 @@ final class RestConnection implements Connection {
 
     @lombok.NonNull private final RestClient client;
 
+    @lombok.NonNull private final Languages languages;
+
     private boolean closed = false;
 
     @Override
@@ -50,7 +52,7 @@ final class RestConnection implements Connection {
     public @NonNull Collection<Flow> getFlows(@NonNull DatabaseRef database) throws IOException {
         checkState();
         checkDatabase(database);
-        return client.getFlows();
+        return client.getFlows(languages);
     }
 
     @Override
@@ -61,7 +63,7 @@ final class RestConnection implements Connection {
         Flow flow = lookupFlow(database, flowRef);
         return MetaSet.builder()
                 .flow(flow)
-                .structure(client.getStructure(flow.getStructureRef()))
+                .structure(client.getStructure(flow.getStructureRef(), languages))
                 .build();
     }
 
@@ -86,7 +88,8 @@ final class RestConnection implements Connection {
         Query realQuery = deriveQuery(
                 normalizedQuery, getSupportedFeatures(), client.isTrailingWildcardsSupported(), meta.getStructure());
 
-        Stream<Series> result = client.getData(DataRef.of(meta.getFlow().getRef(), realQuery), meta.getStructure());
+        Stream<Series> result =
+                client.getData(DataRef.of(meta.getFlow().getRef(), realQuery), meta.getStructure(), languages);
 
         // Observation-level filters (period range, first/last N) are always re-applied client-side
         // because a data source may not support them (or may support them only partially).
@@ -173,7 +176,7 @@ final class RestConnection implements Connection {
     @Override
     public @NonNull Optional<URI> testConnection() throws IOException {
         checkState();
-        return client.testClient();
+        return client.testClient(languages);
     }
 
     @Override

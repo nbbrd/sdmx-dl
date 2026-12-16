@@ -24,8 +24,10 @@ import it.bancaditalia.oss.sdmx.api.Dimension;
 import it.bancaditalia.oss.sdmx.exceptions.SdmxException;
 import it.bancaditalia.oss.sdmx.exceptions.SdmxResponseException;
 import it.bancaditalia.oss.sdmx.util.LocalizedText;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import nbbrd.io.text.BooleanProperty;
@@ -123,10 +125,12 @@ public class Connectors {
         if (o == null) {
             return null;
         }
-        Codelist result = new Codelist(
-                o.getRef().getId(), o.getRef().getAgency(), o.getRef().getVersion());
-        result.putAll(o.getCodes());
-        return result;
+        return new Codelist(
+                new SDMXReference(
+                        o.getRef().getId(), o.getRef().getAgency(), o.getRef().getVersion()),
+                o.getCodes().entrySet().stream()
+                        .collect(Collectors.toMap(Map.Entry::getKey, entry -> new LocalizedText(entry.getValue()))),
+                Collections.emptyMap());
     }
 
     public DataFlowStructure fromStructure(Structure dsd) {

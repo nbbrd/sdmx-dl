@@ -139,13 +139,13 @@ public class PxWebDriverTest {
         java.io.IOException boom = new java.io.IOException("unsupported");
 
         // FLAT: always the flat result, even when empty.
-        assertThat(DefaultPxWebClient.selectTables(TableListing.FLAT, () -> flat, () -> tree))
+        assertThat(PxWebClientImpl.selectTables(TableListing.FLAT, () -> flat, () -> tree))
                 .isEqualTo(flat);
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.FLAT, () -> emptyList(), () -> tree))
+        assertThat(PxWebClientImpl.selectTables(PxWebDriver.TableListing.FLAT, () -> emptyList(), () -> tree))
                 .isEmpty();
 
         // TREE: always the tree result (flat is never called).
-        assertThat(DefaultPxWebClient.selectTables(
+        assertThat(PxWebClientImpl.selectTables(
                         PxWebDriver.TableListing.TREE,
                         () -> {
                             throw boom;
@@ -154,13 +154,13 @@ public class PxWebDriverTest {
                 .isEqualTo(tree);
 
         // AUTO: flat when it succeeds and is non-empty...
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.AUTO, () -> flat, () -> tree))
+        assertThat(PxWebClientImpl.selectTables(PxWebDriver.TableListing.AUTO, () -> flat, () -> tree))
                 .isEqualTo(flat);
         // ...fall back to tree when flat is empty...
-        assertThat(DefaultPxWebClient.selectTables(PxWebDriver.TableListing.AUTO, () -> emptyList(), () -> tree))
+        assertThat(PxWebClientImpl.selectTables(PxWebDriver.TableListing.AUTO, () -> emptyList(), () -> tree))
                 .isEqualTo(tree);
         // ...fall back to tree when flat is unsupported (throws).
-        assertThat(DefaultPxWebClient.selectTables(
+        assertThat(PxWebClientImpl.selectTables(
                         PxWebDriver.TableListing.AUTO,
                         () -> {
                             throw boom;
@@ -194,7 +194,7 @@ public class PxWebDriverTest {
                 asList(new PxNode("matk", "l", "Accommodation"), new PxNode("root_table.px", "t", "Root table")));
         tree.put(singletonList("matk"), singletonList(new PxNode("nested_table.px", "t", "Nested table")));
 
-        List<Flow> tables = DefaultPxWebClient.collectTables(folder -> tree.getOrDefault(folder, emptyList()));
+        List<Flow> tables = PxWebClientImpl.collectTables(folder -> tree.getOrDefault(folder, emptyList()));
 
         assertThat(tables)
                 .describedAs("both the root and the nested table must be discovered with their full path")
@@ -205,23 +205,23 @@ public class PxWebDriverTest {
     @Test
     public void testCollectTablesIsBounded() throws IOException {
         int[] counter = {0};
-        DefaultPxWebClient.NodeLister infinite = folder -> {
+        PxWebClientImpl.NodeLister infinite = folder -> {
             counter[0]++;
             return singletonList(new PxNode("level" + counter[0], "l", "Level"));
         };
 
-        DefaultPxWebClient.collectTables(infinite);
+        PxWebClientImpl.collectTables(infinite);
 
         assertThat(counter[0])
                 .describedAs("tree navigation must stop at the defensive request bound")
-                .isEqualTo(DefaultPxWebClient.MAX_FOLDER_REQUESTS);
+                .isEqualTo(PxWebClientImpl.MAX_FOLDER_REQUESTS);
     }
 
     @Test
     public void testCollectTablesSkipsUnreachableSubFolder() throws IOException {
         // One sub-folder is unreachable (e.g. HTTP 404 mid-traversal); it must be skipped,
         // not abort the whole catalog listing.
-        DefaultPxWebClient.NodeLister lister = folder -> {
+        PxWebClientImpl.NodeLister lister = folder -> {
             if (folder.isEmpty()) {
                 return asList(
                         new PxNode("broken", "l", "Broken level"),
@@ -237,7 +237,7 @@ public class PxWebDriverTest {
             return emptyList();
         };
 
-        assertThat(DefaultPxWebClient.collectTables(lister))
+        assertThat(PxWebClientImpl.collectTables(lister))
                 .extracting(flow -> PxConverter.flowRefToTablePath(flow.getRef()))
                 .containsExactlyInAnyOrder("root_table.px", "ok/ok_table.px");
     }
@@ -245,11 +245,11 @@ public class PxWebDriverTest {
     @Test
     public void testCollectTablesPropagatesRootFailure() {
         // A failure to list the database root is a genuine flow failure and must propagate.
-        DefaultPxWebClient.NodeLister lister = folder -> {
+        PxWebClientImpl.NodeLister lister = folder -> {
             throw new IOException("root is down");
         };
 
-        assertThatIOException().isThrownBy(() -> DefaultPxWebClient.collectTables(lister));
+        assertThatIOException().isThrownBy(() -> PxWebClientImpl.collectTables(lister));
     }
 
     @Test

@@ -1,21 +1,21 @@
 package sdmxdl.provider.web;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import lombok.NonNull;
+import nbbrd.design.DirectImpl;
+import nbbrd.design.NotThreadSafe;
 import sdmxdl.*;
 import sdmxdl.provider.DataRef;
-import sdmxdl.provider.Marker;
 
 /**
  * Decorator that emits execution plan events for query operations and result summaries.
  */
+@DirectImpl
+@NotThreadSafe
 @lombok.RequiredArgsConstructor
 final class EventRestClientDecorator implements RestClientDecorator {
 
@@ -28,25 +28,20 @@ final class EventRestClientDecorator implements RestClientDecorator {
     @lombok.NonNull private final EventListener onEvent;
 
     @Override
-    public @NonNull Marker getMarker() {
-        return decorated.getMarker();
-    }
-
-    @Override
-    public @NonNull List<Flow> getFlows() throws IOException {
+    public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
         onEvent.accept(QUERY_MARKER, WebEvents.onFlowsQuery(), DEPTH);
         long start = System.currentTimeMillis();
-        List<Flow> result = decorated.getFlows();
+        List<Flow> result = decorated.getFlows(languages);
         long elapsed = System.currentTimeMillis() - start;
         onEvent.accept(QUERY_MARKER, String.format(Locale.ROOT, "Got %d flows (%dms)", result.size(), elapsed), DEPTH);
         return result;
     }
 
     @Override
-    public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
+    public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) throws IOException {
         onEvent.accept(QUERY_MARKER, WebEvents.onStructureQuery(ref), DEPTH);
         long start = System.currentTimeMillis();
-        Structure result = decorated.getStructure(ref);
+        Structure result = decorated.getStructure(ref, languages);
         long elapsed = System.currentTimeMillis() - start;
         onEvent.accept(
                 QUERY_MARKER,
@@ -60,10 +55,11 @@ final class EventRestClientDecorator implements RestClientDecorator {
     }
 
     @Override
-    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
+    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages)
+            throws IOException {
         onEvent.accept(QUERY_MARKER, WebEvents.onDataQuery(ref), DEPTH);
         long start = System.currentTimeMillis();
-        Stream<Series> result = decorated.getData(ref, dsd);
+        Stream<Series> result = decorated.getData(ref, dsd, languages);
         AtomicLong seriesCount = new AtomicLong();
         AtomicLong obsCount = new AtomicLong();
         return result.peek(series -> {
@@ -75,25 +71,5 @@ final class EventRestClientDecorator implements RestClientDecorator {
                     onEvent.accept(
                             QUERY_MARKER, WebEvents.onDataReceived(seriesCount.get(), obsCount.get(), elapsed), DEPTH);
                 });
-    }
-
-    @Override
-    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException {
-        return decorated.getCodelist(ref);
-    }
-
-    @Override
-    public @NonNull Set<Feature> getSupportedFeatures() throws IOException {
-        return decorated.getSupportedFeatures();
-    }
-
-    @Override
-    public boolean isTrailingWildcardsSupported() throws IOException {
-        return decorated.isTrailingWildcardsSupported();
-    }
-
-    @NonNull @Override
-    public Optional<URI> testClient() throws IOException {
-        return decorated.testClient();
     }
 }

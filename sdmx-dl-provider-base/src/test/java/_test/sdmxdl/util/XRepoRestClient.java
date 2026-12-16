@@ -16,6 +16,13 @@
  */
 package _test.sdmxdl.util;
 
+import java.io.IOException;
+import java.net.URI;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import sdmxdl.*;
 import sdmxdl.provider.CommonSdmxExceptions;
@@ -24,22 +31,13 @@ import sdmxdl.provider.HasMarker;
 import sdmxdl.provider.Marker;
 import sdmxdl.provider.web.RestClient;
 
-import java.io.IOException;
-import java.net.URI;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
-
 /**
  * @author Philippe Charles
  */
 @lombok.AllArgsConstructor(staticName = "of")
 public final class XRepoRestClient implements RestClient {
 
-    @lombok.NonNull
-    private final DataRepository repository;
+    @lombok.NonNull private final DataRepository repository;
 
     @Override
     public @NonNull Marker getMarker() {
@@ -47,18 +45,18 @@ public final class XRepoRestClient implements RestClient {
     }
 
     @Override
-    public @NonNull List<Flow> getFlows() {
+    public @NonNull List<Flow> getFlows(@NonNull Languages languages) {
         return repository.getFlows();
     }
 
     @Override
-    public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
-        return repository.getStructure(ref)
-                .orElseThrow(() -> CommonSdmxExceptions.missingStructure(this, ref));
+    public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) throws IOException {
+        return repository.getStructure(ref).orElseThrow(() -> CommonSdmxExceptions.missingStructure(this, ref));
     }
 
     @Override
-    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
+    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages)
+            throws IOException {
         return repository
                 .getDataSet(ref.getFlowRef())
                 .map(dataSet -> dataSet.getDataStream(ref.getQuery()))
@@ -66,7 +64,7 @@ public final class XRepoRestClient implements RestClient {
     }
 
     @Override
-    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException {
+    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages) throws IOException {
         return repository.getStructures().stream()
                 .flatMap(dsd -> dsd.getDimensions().stream())
                 .map(Component::getCodelist)
@@ -80,9 +78,13 @@ public final class XRepoRestClient implements RestClient {
         return EnumSet.allOf(Feature.class);
     }
 
-    @NonNull
     @Override
-    public Optional<URI> testClient() {
+    public boolean isTrailingWildcardsSupported() {
+        return false;
+    }
+
+    @NonNull @Override
+    public Optional<URI> testClient(@NonNull Languages languages) {
         return Optional.empty();
     }
 }

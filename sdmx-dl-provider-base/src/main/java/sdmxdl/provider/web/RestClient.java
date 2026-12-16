@@ -25,24 +25,24 @@ import java.util.stream.Stream;
 import lombok.NonNull;
 import sdmxdl.*;
 import sdmxdl.provider.DataRef;
-import sdmxdl.provider.HasMarker;
 
 /**
  * @author Philippe Charles
  */
-public interface RestClient extends HasMarker {
+public interface RestClient extends Client {
 
-    @NonNull List<Flow> getFlows() throws IOException;
+    @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException;
 
-    @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException;
+    @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) throws IOException;
 
-    @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException;
+    @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages)
+            throws IOException;
 
-    @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException;
+    @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages) throws IOException;
 
     @NonNull Set<Feature> getSupportedFeatures() throws IOException;
 
-    @NonNull Optional<URI> testClient() throws IOException;
+    @NonNull Optional<URI> testClient(@NonNull Languages languages) throws IOException;
 
     /**
      * Checks if the data query accepts keys ending with several wildcards (e.g. "A.." or "."),
@@ -51,7 +51,5 @@ public interface RestClient extends HasMarker {
      * @return true if trailing wildcards are supported, false otherwise
      * @throws IOException if the client cannot be created
      */
-    default boolean isTrailingWildcardsSupported() throws IOException {
-        return false;
-    }
+    boolean isTrailingWildcardsSupported() throws IOException;
 }

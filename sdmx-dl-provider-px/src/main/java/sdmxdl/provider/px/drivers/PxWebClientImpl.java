@@ -1,14 +1,16 @@
-package internal.sdmxdl.provider.px.drivers;
+package sdmxdl.provider.px.drivers;
 
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 
+import internal.sdmxdl.provider.px.drivers.*;
 import java.io.IOException;
 import java.net.URI;
 import java.util.*;
 import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.io.FileParser;
+import nbbrd.io.function.IOFunction;
 import nbbrd.io.function.IOSupplier;
 import nbbrd.io.http.*;
 import nbbrd.io.http.ext.ThrowingStatusException;
@@ -17,27 +19,27 @@ import nbbrd.io.text.TextParser;
 import sdmxdl.Database;
 import sdmxdl.Flow;
 import sdmxdl.Key;
+import sdmxdl.Languages;
 import sdmxdl.Structure;
 import sdmxdl.format.DataCursor;
 import sdmxdl.provider.Marker;
-import sdmxdl.provider.px.drivers.PxWebDriver;
 import sdmxdl.web.HttpStatusException;
 
 @lombok.AllArgsConstructor
-public final class DefaultPxWebClient implements PxWebClient {
+final class PxWebClientImpl implements PxWebClient {
 
     @lombok.Getter
     @lombok.NonNull private final Marker marker;
 
-    @lombok.NonNull private final URI endpoint;
+    @lombok.NonNull private final IOFunction<Languages, URI> endpoint;
 
     @lombok.NonNull private final HttpClient client;
 
     @lombok.NonNull private final PxWebDriver.TableListing listing;
 
     @Override
-    public @NonNull URI ping() throws IOException {
-        HttpRequest request = getConfigRequest(endpoint);
+    public @NonNull URI ping(@NonNull Languages languages) throws IOException {
+        HttpRequest request = getConfigRequest(endpoint.applyWithIO(languages));
         try (HttpResponse ignore = client.send(request)) {
             return request.getQuery();
         } catch (ThrowingStatusException ex) {
@@ -46,18 +48,20 @@ public final class DefaultPxWebClient implements PxWebClient {
     }
 
     @Override
-    public @NonNull List<Database> getDataBases() throws IOException {
-        try (HttpResponse response = client.send(getDataBasesRequest(endpoint))) {
+    public @NonNull List<Database> getDataBases(@NonNull Languages languages) throws IOException {
+        try (HttpResponse response = client.send(getDataBasesRequest(endpoint.applyWithIO(languages)))) {
             return getDatabasesParser(response.getContentType()).parseReader(response::getBodyAsReader);
         }
     }
 
     @Override
-    public @NonNull List<Flow> getTables(@NonNull String dbId) throws IOException {
+    public @NonNull List<Flow> getTables(@NonNull String dbId, @NonNull Languages languages) throws IOException {
         // The flat "?query=*&filter=*" search is fast but unreliable (rejected by some
         // servers, stale index on others), so it is combined with the reliable folder-tree
         // navigation according to the configured strategy.
-        return selectTables(listing, () -> getFlatTables(dbId), () -> collectTables(folder -> getNodes(dbId, folder)));
+        URI url = endpoint.applyWithIO(languages);
+        return selectTables(
+                listing, () -> getFlatTables(url, dbId), () -> collectTables(folder -> getNodes(url, dbId, folder)));
     }
 
     @FunctionalInterface
@@ -115,7 +119,7 @@ public final class DefaultPxWebClient implements PxWebClient {
         }
     }
 
-    private List<Flow> getFlatTables(String dbId) throws IOException {
+    private List<Flow> getFlatTables(URI endpoint, String dbId) throws IOException {
         HttpRequest request = HttpRequest.builder()
                 .query(UriQueryBuilder.of(endpoint)
                         .path(dbId)
@@ -129,7 +133,7 @@ public final class DefaultPxWebClient implements PxWebClient {
         }
     }
 
-    private List<PxNode> getNodes(String dbId, List<String> folder) throws IOException {
+    private List<PxNode> getNodes(URI endpoint, String dbId, List<String> folder) throws IOException {
         HttpRequest request = HttpRequest.builder()
                 .query(UriQueryBuilder.of(endpoint).path(dbId).path(folder).build())
                 .build();
@@ -140,10 +144,10 @@ public final class DefaultPxWebClient implements PxWebClient {
     }
 
     @Override
-    public @NonNull Structure getMeta(@NonNull String dbId, @NonNull String tablePath)
+    public @NonNull Structure getMeta(@NonNull String dbId, @NonNull String tablePath, @NonNull Languages languages)
             throws IOException, IllegalArgumentException {
         HttpRequest request = HttpRequest.builder()
-                .query(UriQueryBuilder.of(endpoint)
+                .query(UriQueryBuilder.of(endpoint.applyWithIO(languages))
                         .path(dbId)
                         .path(PxConverter.tablePathToSegments(tablePath))
                         .build())
@@ -156,10 +160,14 @@ public final class DefaultPxWebClient implements PxWebClient {
 
     @Override
     public @NonNull DataCursor getData(
-            @NonNull String dbId, @NonNull String tablePath, @NonNull Structure dsd, @NonNull Key key)
+            @NonNull String dbId,
+            @NonNull String tablePath,
+            @NonNull Structure dsd,
+            @NonNull Key key,
+            @NonNull Languages languages)
             throws IOException, IllegalArgumentException {
         HttpRequest request = HttpRequest.builder()
-                .query(UriQueryBuilder.of(endpoint)
+                .query(UriQueryBuilder.of(endpoint.applyWithIO(languages))
                         .path(dbId)
                         .path(PxConverter.tablePathToSegments(tablePath))
                         .build())

@@ -25,10 +25,18 @@ import static sdmxdl.provider.web.RestConnection.deriveQuery;
 import static tests.sdmxdl.api.RepoSamples.STRUCT;
 
 import _test.sdmxdl.util.XRepoRestClient;
+import java.io.IOException;
+import java.net.URI;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import sdmxdl.*;
+import sdmxdl.provider.DataRef;
 import tests.sdmxdl.api.ConnectionAssert;
 import tests.sdmxdl.api.RepoSamples;
 
@@ -42,13 +50,64 @@ public class RestConnectionTest {
     public void testCompliance() {
         DataRepository repo = RepoSamples.REPO;
         ConnectionAssert.assertCompliance(
-                () -> RestConnection.of(XRepoRestClient.of(repo)),
+                () -> RestConnection.of(XRepoRestClient.of(repo), Languages.ANY),
                 ConnectionAssert.Sample.builder()
                         .validFlow(RepoSamples.FLOW_REF)
                         .invalidFlow(RepoSamples.BAD_FLOW_REF)
                         .validKey(RepoSamples.K1)
                         .invalidKey(RepoSamples.INVALID_KEY)
                         .build());
+    }
+
+    @Test
+    public void forwardsConnectionLanguages() throws IOException {
+        Languages expected = Languages.parse("fr");
+        List<String> calls = new ArrayList<>();
+        RestClient delegate = XRepoRestClient.of(RepoSamples.REPO);
+        RestClient client = new RestClientDecorator() {
+            @Override
+            public @NonNull RestClient getDecorated() {
+                return delegate;
+            }
+
+            @Override
+            public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
+                assertThat(languages).isEqualTo(expected);
+                calls.add("flows");
+                return delegate.getFlows(languages);
+            }
+
+            @Override
+            public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages)
+                    throws IOException {
+                assertThat(languages).isEqualTo(expected);
+                calls.add("structure");
+                return delegate.getStructure(ref, languages);
+            }
+
+            @Override
+            public @NonNull Stream<Series> getData(
+                    @NonNull DataRef ref, @NonNull Structure structure, @NonNull Languages languages)
+                    throws IOException {
+                assertThat(languages).isEqualTo(expected);
+                calls.add("data");
+                return delegate.getData(ref, structure, languages);
+            }
+
+            @Override
+            public @NonNull Optional<URI> testClient(@NonNull Languages languages) throws IOException {
+                assertThat(languages).isEqualTo(expected);
+                calls.add("test");
+                return delegate.testClient(languages);
+            }
+        };
+        try (Connection connection = RestConnection.of(client, expected)) {
+            connection.getFlows(DatabaseRef.NO_DATABASE);
+            connection.getMeta(DatabaseRef.NO_DATABASE, RepoSamples.FLOW_REF);
+            connection.getData(DatabaseRef.NO_DATABASE, RepoSamples.FLOW_REF, Query.ALL);
+            connection.testConnection();
+        }
+        assertThat(calls).containsExactly("flows", "flows", "structure", "flows", "structure", "data", "test");
     }
 
     @Test

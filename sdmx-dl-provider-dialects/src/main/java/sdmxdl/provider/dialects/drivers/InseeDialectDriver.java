@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
+import nbbrd.design.ThreadSafe;
 import nbbrd.design.VisibleForTesting;
 import nbbrd.io.FileParser;
 import nbbrd.io.Resource;
@@ -56,13 +57,15 @@ import sdmxdl.provider.HasMarker;
 import sdmxdl.provider.PropertiesSupport;
 import sdmxdl.provider.SdmxFix;
 import sdmxdl.provider.ri.drivers.RiRestClient;
-import sdmxdl.provider.ri.drivers.Sdmx21RestErrors;
+import sdmxdl.provider.ri.drivers.RiRestParsers;
+import sdmxdl.provider.ri.drivers.RiRestParsersDecorator;
 import sdmxdl.provider.ri.drivers.Sdmx21RestParsers;
 import sdmxdl.provider.ri.drivers.Sdmx21RestQueries;
 import sdmxdl.provider.ri.http.HttpFactory;
 import sdmxdl.provider.ri.http.HttpManager;
 import sdmxdl.provider.web.DriverSupport;
 import sdmxdl.provider.web.RestClient;
+import sdmxdl.provider.web.RestClientDecorator;
 import sdmxdl.provider.web.RestClientFactory;
 import sdmxdl.web.WebSource;
 import sdmxdl.web.spi.Driver;
@@ -129,56 +132,59 @@ public final class InseeDialectDriver implements Driver {
 
     private static final String INSEE_AGENCY = "FR1";
 
+    @ThreadSafe
+    @DirectImpl
     private static final class InseeRestClientFactory implements RestClientFactory {
 
         private final HttpFactory httpFactory = HttpManager.getHttpFactory();
 
         @Override
-        public @NonNull List<BaseProperty> getRestClientProperties() {
+        public @NonNull List<BaseProperty> getClientProperties() {
             return PropertiesSupport.merge(httpFactory.getHttpClientProperties(), NO_COMMA_ENCODING_PROPERTY);
         }
 
         @Override
-        public @NonNull RestClient createRestClient(
-                @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) {
-            return new InseeRestClient(source, languages, context, httpFactory);
-        }
-    }
-
-    private static final class InseeRestClient extends RiRestClient {
-
-        InseeRestClient(WebSource s, Languages languages, WebContext c, HttpFactory httpFactory) {
-            super(
-                    HasMarker.of(s),
-                    s.getEndpoint(),
-                    languages,
-                    OBS_FACTORY,
-                    httpFactory.createHttpClient(s, c),
-                    NO_COMMA_ENCODING_PROPERTY.get(s.getProperties())
-                            ? InseeRestQueries.NO_COMMA_ENCODING
-                            : InseeRestQueries.DEFAULT,
-                    InseeRestParsers.INSTANCE,
-                    Sdmx21RestErrors.DEFAULT,
-                    EnumSet.of(
+        public @NonNull RestClient createClient(@NonNull WebSource source, @NonNull WebContext context) {
+            return new InseeRestClientDecorator(RiRestClient.builder()
+                    .marker(HasMarker.of(source))
+                    .endpoint(source.getEndpoint())
+                    .obsFactory(OBS_FACTORY)
+                    .httpClient(httpFactory.createHttpClient(source, context))
+                    .queries(
+                            NO_COMMA_ENCODING_PROPERTY.get(source.getProperties())
+                                    ? InseeRestQueries.NO_COMMA_ENCODING
+                                    : InseeRestQueries.DEFAULT)
+                    .parsers(InseeRestParsers.INSTANCE)
+                    .supportedFeatures(EnumSet.of(
                             Feature.DATA_QUERY_ALL_KEYWORD,
                             Feature.DATA_QUERY_DETAIL,
                             Feature.DATA_QUERY_TIME_RANGE,
-                            Feature.DATA_QUERY_OBS_COUNT));
+                            Feature.DATA_QUERY_OBS_COUNT))
+                    .build());
         }
+    }
+
+    @VisibleForTesting
+    @lombok.RequiredArgsConstructor
+    static final class InseeRestClientDecorator implements RestClientDecorator {
+
+        @lombok.Getter
+        @lombok.NonNull private final RestClient decorated;
 
         @Override
-        public @NonNull List<Flow> getFlows() throws IOException {
-            return super.getFlows().stream()
+        public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
+            return decorated.getFlows(languages).stream()
                     .filter(InseeDialectDriver::isOwnFlow)
                     .collect(Collectors.toList());
         }
 
         @Override
-        public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
-            Structure dsd = super.getStructure(ref);
+        public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages)
+                throws IOException {
+            Structure dsd = decorated.getStructure(ref, languages);
             Structure.Builder result = dsd.toBuilder().clearDimensions();
             for (Dimension dimension : dsd.getDimensions()) {
-                result.dimension(fixDimensionCodes(dimension, super::getCodelist));
+                result.dimension(fixDimensionCodes(dimension, codelist -> decorated.getCodelist(codelist, languages)));
             }
             return result.build();
         }
@@ -212,14 +218,20 @@ public final class InseeDialectDriver implements Driver {
         }
     }
 
-    private static final class InseeRestParsers extends Sdmx21RestParsers {
+    @VisibleForTesting
+    static final class InseeRestParsers implements RiRestParsersDecorator {
 
         public static final InseeRestParsers INSTANCE = new InseeRestParsers();
 
         @Override
+        public @NonNull RiRestParsers getDecorated() {
+            return Sdmx21RestParsers.DEFAULT;
+        }
+
+        @Override
         public @NonNull FileParser<DataCursor> getDataParser(
                 @NonNull MediaType mediaType, @NonNull Structure dsd, @NonNull Supplier<ObsParser> dataFactory) {
-            FileParser<DataCursor> delegate = super.getDataParser(DATA_TYPE, dsd, dataFactory);
+            FileParser<DataCursor> delegate = getDecorated().getDataParser(DATA_TYPE, dsd, dataFactory);
             return new FileParser<DataCursor>() {
                 @Override
                 public @NonNull DataCursor parseStream(@NonNull IOSupplier<? extends InputStream> source)

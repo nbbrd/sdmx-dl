@@ -34,6 +34,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipInputStream;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
+import nbbrd.design.ThreadSafe;
 import nbbrd.design.VisibleForTesting;
 import nbbrd.io.Resource;
 import nbbrd.io.http.HttpClient;
@@ -51,18 +52,13 @@ import nbbrd.io.text.Parser;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.EventListener;
 import sdmxdl.Feature;
-import sdmxdl.Languages;
 import sdmxdl.format.MessageFooter;
-import sdmxdl.format.ObsParser;
 import sdmxdl.format.design.PropertyDefinition;
 import sdmxdl.format.xml.SdmxXmlStreams;
 import sdmxdl.format.xml.XmlMediaTypes;
 import sdmxdl.provider.HasMarker;
 import sdmxdl.provider.SdmxFix;
 import sdmxdl.provider.ri.drivers.RiRestClient;
-import sdmxdl.provider.ri.drivers.Sdmx21RestErrors;
-import sdmxdl.provider.ri.drivers.Sdmx21RestParsers;
-import sdmxdl.provider.ri.drivers.Sdmx21RestQueries;
 import sdmxdl.provider.ri.http.HttpDecoration;
 import sdmxdl.provider.ri.http.HttpDecorationSupport;
 import sdmxdl.provider.ri.http.HttpFactory;
@@ -163,36 +159,16 @@ public final class EstatDialectDriver implements Driver {
                     .build())
             .build();
 
-    private static final class EstatRestClientFactory implements RestClientFactory {
+    @ThreadSafe
+    @DirectImpl
+    @VisibleForTesting
+    static final class EstatRestClientFactory implements RestClientFactory {
 
         private final HttpFactory httpFactory = new AsyncDecoration().decorate(HttpManager.getHttpFactory());
 
         @Override
-        public @NonNull List<BaseProperty> getRestClientProperties() {
+        public @NonNull List<BaseProperty> getClientProperties() {
             return httpFactory.getHttpClientProperties();
-        }
-
-        @Override
-        public @NonNull RestClient createRestClient(
-                @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) {
-            return new EstatRestClient(source, languages, context, httpFactory);
-        }
-    }
-
-    private static final class EstatRestClient extends RiRestClient {
-
-        EstatRestClient(WebSource s, Languages languages, WebContext c, HttpFactory httpFactory) {
-            super(
-                    HasMarker.of(s),
-                    s.getEndpoint(),
-                    languages,
-                    ObsParser::newDefault,
-                    httpFactory.createHttpClient(s, c),
-                    Sdmx21RestQueries.DEFAULT,
-                    Sdmx21RestParsers.DEFAULT,
-                    Sdmx21RestErrors.DEFAULT,
-                    EnumSet.of(
-                            Feature.DATA_QUERY_ALL_KEYWORD, Feature.DATA_QUERY_DETAIL, Feature.DATA_QUERY_OBS_COUNT));
         }
 
         @SdmxFix(
@@ -201,8 +177,15 @@ public final class EstatDialectDriver implements Driver {
                 cause =
                         "Data key parameter rejects codes that are not used by the dataset, even if they are in the codelist")
         @Override
-        public boolean isTrailingWildcardsSupported() {
-            return true;
+        public @NonNull RestClient createClient(@NonNull WebSource source, @NonNull WebContext context) {
+            return RiRestClient.builder()
+                    .marker(HasMarker.of(source))
+                    .endpoint(source.getEndpoint())
+                    .httpClient(httpFactory.createHttpClient(source, context))
+                    .supportedFeatures(EnumSet.of(
+                            Feature.DATA_QUERY_ALL_KEYWORD, Feature.DATA_QUERY_DETAIL, Feature.DATA_QUERY_OBS_COUNT))
+                    .trailingWildcardsSupported(true)
+                    .build();
         }
     }
 

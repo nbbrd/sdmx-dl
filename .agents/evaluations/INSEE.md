@@ -425,7 +425,7 @@ Status as of commit `c3cbb5b2` (see "Applied" below).
 
 | Change | Where | Verified |
 |--------|-------|----------|
-| Declare `DATA_QUERY_TIME_RANGE` and `DATA_QUERY_OBS_COUNT` | `InseeRestClient` features | CLI `--last-n 1` sends `lastNObservations=1` |
+| Declare `DATA_QUERY_TIME_RANGE` and `DATA_QUERY_OBS_COUNT` | `InseeRestClientDecorator` features | CLI `--last-n 1` sends `lastNObservations=1` |
 | Fix 7: keep only `FR1` flows in `getFlows` | `isOwnFlow` | `list flows INSEE` → 229 flows |
 | Remove fix 3 (strip trailing `6` from dimension ids) | `getStructure` | `IPCH-2015` keys now load (see below) |
 | Fix 8: raise an `IOException` when a data response is an SDMX `<Error>` message | `checkErrorMessage`, wrapping the data parser | `fetch keys INSEE IPPI-2005 all` → `SDMX error 510: La réponse est trop volumineuse…`, exit 1; unit test |

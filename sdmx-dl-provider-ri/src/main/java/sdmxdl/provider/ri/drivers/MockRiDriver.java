@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
 import nbbrd.design.NonNegative;
+import nbbrd.design.ThreadSafe;
 import nbbrd.io.text.BaseProperty;
 import nbbrd.io.text.BooleanProperty;
 import nbbrd.io.text.IntProperty;
@@ -58,20 +59,16 @@ public final class MockRiDriver implements Driver {
     private static final String RI_MOCK = "RI_MOCK";
 
     @PropertyDefinition
-    private static final BooleanProperty ENABLE_PROPERTY =
-            BooleanProperty.of("enableMockDriver", false);
+    private static final BooleanProperty ENABLE_PROPERTY = BooleanProperty.of("enableMockDriver", false);
 
     @PropertyDefinition
-    static final IntProperty SEED_PROPERTY =
-            IntProperty.of(DRIVER_PROPERTY_PREFIX + ".mock.seed", 0);
+    static final IntProperty SEED_PROPERTY = IntProperty.of(DRIVER_PROPERTY_PREFIX + ".mock.seed", 0);
 
     @PropertyDefinition
-    static final IntProperty COUNTRY_COUNT_PROPERTY =
-            IntProperty.of(DRIVER_PROPERTY_PREFIX + ".mock.countries", 0);
+    static final IntProperty COUNTRY_COUNT_PROPERTY = IntProperty.of(DRIVER_PROPERTY_PREFIX + ".mock.countries", 0);
 
     @PropertyDefinition
-    static final IntProperty YEAR_COUNT_PROPERTY =
-            IntProperty.of(DRIVER_PROPERTY_PREFIX + ".mock.years", 0);
+    static final IntProperty YEAR_COUNT_PROPERTY = IntProperty.of(DRIVER_PROPERTY_PREFIX + ".mock.years", 0);
 
     @PropertyDefinition
     static final LongProperty QUIRK_DELAY_PROPERTY =
@@ -81,21 +78,23 @@ public final class MockRiDriver implements Driver {
     static final IntProperty QUIRK_FAILURE_EVERY_PROPERTY =
             IntProperty.of(DRIVER_PROPERTY_PREFIX + ".mock.quirkFailureEveryN", 3);
 
-    @lombok.experimental.Delegate private final DriverSupport support = createSupport();
+    @lombok.experimental.Delegate
+    private final DriverSupport support = createSupport();
 
     private static DriverSupport createSupport() {
-        DriverSupport.Builder builder =
-                DriverSupport.builder()
-                        .id(RI_MOCK)
-                        .rank(NATIVE_DRIVER_RANK)
-                        .availability(ENABLE_PROPERTY::get)
-                        .connector(new MockConnectionFactory());
+        DriverSupport.Builder builder = DriverSupport.builder()
+                .id(RI_MOCK)
+                .rank(NATIVE_DRIVER_RANK)
+                .availability(ENABLE_PROPERTY::get)
+                .connector(new MockConnectionFactory());
         for (Scenario scenario : Scenario.values()) {
             builder.source(scenario.toSource());
         }
         return builder.build();
     }
 
+    @ThreadSafe
+    @DirectImpl
     private static final class MockConnectionFactory implements ConnectionFactory {
 
         @Override
@@ -110,9 +109,7 @@ public final class MockRiDriver implements Driver {
 
         @Override
         public @NonNull Connection connect(
-                @NonNull WebSource source,
-                @NonNull Languages languages,
-                @NonNull WebContext context) {
+                @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) {
             MockConfig config = MockConfig.of(source);
             MockConnection base = new MockConnection(HasMarker.of(source), config);
             return config.getQuirk() == Quirk.NONE ? base : new QuirkyConnection(base, config);
@@ -141,14 +138,7 @@ public final class MockRiDriver implements Driver {
     @lombok.Getter
     enum Scenario {
         SMALL("MOCK_SMALL", "mock:small", "small demo dataset", 3, 15, Shape.NORMAL, Quirk.NONE),
-        LARGE(
-                "MOCK_LARGE",
-                "mock:large",
-                "large dataset for performance testing",
-                12,
-                40,
-                Shape.NORMAL,
-                Quirk.NONE),
+        LARGE("MOCK_LARGE", "mock:large", "large dataset for performance testing", 12, 40, Shape.NORMAL, Quirk.NONE),
         EDGE(
                 "MOCK_EDGE",
                 "mock:edge",
@@ -174,13 +164,7 @@ public final class MockRiDriver implements Driver {
                 Shape.NORMAL,
                 Quirk.TIMEOUT),
         QUIRKS_ERRORS(
-                "MOCK_QUIRKS_ERRORS",
-                "mock:quirks-errors",
-                "intermittent failures",
-                3,
-                10,
-                Shape.NORMAL,
-                Quirk.ERRORS),
+                "MOCK_QUIRKS_ERRORS", "mock:quirks-errors", "intermittent failures", 3, 10, Shape.NORMAL, Quirk.ERRORS),
         QUIRKS_RATE_LIMIT(
                 "MOCK_QUIRKS_RATE_LIMIT",
                 "mock:quirks-rate-limit",
@@ -220,8 +204,7 @@ public final class MockRiDriver implements Driver {
         static Scenario fromSource(WebSource source) {
             String endpoint = source.getEndpoint().toString();
             for (Scenario scenario : values()) {
-                if (scenario.sourceId.equals(source.getId())
-                        || scenario.endpoint.equals(endpoint)) {
+                if (scenario.sourceId.equals(source.getId()) || scenario.endpoint.equals(endpoint)) {
                     return scenario;
                 }
             }
@@ -298,14 +281,7 @@ public final class MockRiDriver implements Driver {
     @lombok.AllArgsConstructor
     @lombok.Getter
     enum Indicator {
-        GDP(
-                "GDP",
-                "Gross Domestic Product",
-                "A",
-                Duration.P1Y,
-                12,
-                "National currency, millions",
-                1),
+        GDP("GDP", "Gross Domestic Product", "A", Duration.P1Y, 12, "National currency, millions", 1),
         UNEMP("UNEMP", "Unemployment rate", "M", Duration.P1M, 1, "Percentage of labour force", 1),
         CPI("CPI", "Consumer Price Index", "M", Duration.P1M, 1, "Index, 2015=100", 1),
         EXR("EXR", "Exchange rate", "M", Duration.P1M, 1, "Sprug per Euro", 4);
@@ -325,33 +301,28 @@ public final class MockRiDriver implements Driver {
         double value(int seed, int country, int period) {
             double n = 2 * unit01(seed, ordinal(), country, period) - 1;
             switch (this) {
-                case GDP:
-                    {
-                        double base = 40_000 + country * 7_500;
-                        double val = base * Math.pow(1.021, period) * (1 + 0.03 * n);
-                        if (unit01(seed, ordinal(), country, period * 7 + 1) < 0.06) {
-                            val *= 0.95; // occasional recession
-                        }
-                        return round(val, decimals);
+                case GDP: {
+                    double base = 40_000 + country * 7_500;
+                    double val = base * Math.pow(1.021, period) * (1 + 0.03 * n);
+                    if (unit01(seed, ordinal(), country, period * 7 + 1) < 0.06) {
+                        val *= 0.95; // occasional recession
                     }
-                case UNEMP:
-                    {
-                        double mean = 5 + (country % 5);
-                        double seasonal = 0.6 * Math.sin(2 * Math.PI * (period % 12) / 12.0);
-                        double drift = 1.5 * Math.sin(period / 40.0);
-                        return round(clamp(mean + seasonal + drift + 0.8 * n, 1.5, 22.0), decimals);
-                    }
-                case CPI:
-                    {
-                        return round(100 * Math.pow(1.0018, period) * (1 + 0.002 * n), decimals);
-                    }
+                    return round(val, decimals);
+                }
+                case UNEMP: {
+                    double mean = 5 + (country % 5);
+                    double seasonal = 0.6 * Math.sin(2 * Math.PI * (period % 12) / 12.0);
+                    double drift = 1.5 * Math.sin(period / 40.0);
+                    return round(clamp(mean + seasonal + drift + 0.8 * n, 1.5, 22.0), decimals);
+                }
+                case CPI: {
+                    return round(100 * Math.pow(1.0018, period) * (1 + 0.002 * n), decimals);
+                }
                 case EXR:
-                default:
-                    {
-                        double base = 0.8 + 0.15 * (country % 5);
-                        return round(
-                                base * (1 + 0.06 * Math.sin(period / 9.0) + 0.03 * n), decimals);
-                    }
+                default: {
+                    double base = 0.8 + 0.15 * (country % 5);
+                    return round(base * (1 + 0.06 * Math.sin(period / 9.0) + 0.03 * n), decimals);
+                }
             }
         }
     }
@@ -372,7 +343,9 @@ public final class MockRiDriver implements Driver {
     @lombok.AllArgsConstructor
     private static final class MockConnection implements Connection, HasMarker {
 
-        @lombok.Getter private final Marker marker;
+        @lombok.Getter
+        private final Marker marker;
+
         private final MockConfig config;
 
         @Override
@@ -406,8 +379,7 @@ public final class MockRiDriver implements Driver {
         }
 
         @Override
-        public @NonNull DataSet getData(
-                @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
+        public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
                 throws IOException {
             return ConnectionSupport.getDataSetFromStream(database, flowRef, query, this);
         }
@@ -419,13 +391,7 @@ public final class MockRiDriver implements Driver {
             Indicator indicator = getIndicator(flowRef);
             Detail detail = query.getDetail();
             return IntStream.range(0, config.getCountries())
-                    .filter(
-                            country ->
-                                    query.getKey()
-                                            .contains(
-                                                    Key.of(
-                                                            indicator.getFreqCode(),
-                                                            areaCode(country))))
+                    .filter(country -> query.getKey().contains(Key.of(indicator.getFreqCode(), areaCode(country))))
                     .mapToObj(country -> newSeries(indicator, country, detail));
         }
 
@@ -436,8 +402,7 @@ public final class MockRiDriver implements Driver {
                 @NonNull Key constraints,
                 @NonNegative int dimensionIndex)
                 throws IOException, IllegalArgumentException {
-            return ConnectionSupport.getAvailableDimensionCodes(
-                    this, database, flowRef, constraints, dimensionIndex);
+            return ConnectionSupport.getAvailableDimensionCodes(this, database, flowRef, constraints, dimensionIndex);
         }
 
         @Override
@@ -453,59 +418,48 @@ public final class MockRiDriver implements Driver {
                     .ref(FlowRef.parse(indicator.getId()))
                     .structureRef(StructureRef.parse("STRUCT_" + indicator.getId()))
                     .name(indicator.getLabel() + " (mock)")
-                    .description(
-                            "Synthetic data published by the fictional Grand Academy of Lagado — "
-                                    + "mock data for demos and testing, not real statistics.")
+                    .description("Synthetic data published by the fictional Grand Academy of Lagado — "
+                            + "mock data for demos and testing, not real statistics.")
                     .build();
         }
 
         private Structure newStructure(Indicator indicator, StructureRef ref) {
             return Structure.builder()
                     .ref(ref)
-                    .dimension(
-                            Dimension.builder()
-                                    .id("FREQ")
-                                    .name("Frequency")
-                                    .codelist(
-                                            Codelist.builder()
-                                                    .ref(CodelistRef.parse("CL_FREQ"))
-                                                    .code(
-                                                            indicator.getFreqCode(),
-                                                            FREQ_LABELS.get(
-                                                                    indicator.getFreqCode()))
-                                                    .build())
+                    .dimension(Dimension.builder()
+                            .id("FREQ")
+                            .name("Frequency")
+                            .codelist(Codelist.builder()
+                                    .ref(CodelistRef.parse("CL_FREQ"))
+                                    .code(indicator.getFreqCode(), FREQ_LABELS.get(indicator.getFreqCode()))
                                     .build())
-                    .dimension(
-                            Dimension.builder()
-                                    .id("REF_AREA")
-                                    .name("Reference area")
-                                    .codelist(newAreaCodelist())
+                            .build())
+                    .dimension(Dimension.builder()
+                            .id("REF_AREA")
+                            .name("Reference area")
+                            .codelist(newAreaCodelist())
+                            .build())
+                    .attribute(Attribute.builder()
+                            .id("UNIT_MEASURE")
+                            .name("Unit of measure")
+                            .relationship(SERIES)
+                            .build())
+                    .attribute(Attribute.builder()
+                            .id("DECIMALS")
+                            .name("Decimals")
+                            .relationship(SERIES)
+                            .build())
+                    .attribute(Attribute.builder()
+                            .id("OBS_STATUS")
+                            .name("Observation status")
+                            .codelist(Codelist.builder()
+                                    .ref(CodelistRef.parse("CL_OBS_STATUS"))
+                                    .code("A", "Normal")
+                                    .code("P", "Provisional")
+                                    .code("E", "Estimated")
                                     .build())
-                    .attribute(
-                            Attribute.builder()
-                                    .id("UNIT_MEASURE")
-                                    .name("Unit of measure")
-                                    .relationship(SERIES)
-                                    .build())
-                    .attribute(
-                            Attribute.builder()
-                                    .id("DECIMALS")
-                                    .name("Decimals")
-                                    .relationship(SERIES)
-                                    .build())
-                    .attribute(
-                            Attribute.builder()
-                                    .id("OBS_STATUS")
-                                    .name("Observation status")
-                                    .codelist(
-                                            Codelist.builder()
-                                                    .ref(CodelistRef.parse("CL_OBS_STATUS"))
-                                                    .code("A", "Normal")
-                                                    .code("P", "Provisional")
-                                                    .code("E", "Estimated")
-                                                    .build())
-                                    .relationship(OBSERVATION)
-                                    .build())
+                            .relationship(OBSERVATION)
+                            .build())
                     .timeDimensionId("TIME_PERIOD")
                     .primaryMeasureId("OBS_VALUE")
                     .name(indicator.getLabel() + " (mock)")
@@ -521,11 +475,10 @@ public final class MockRiDriver implements Driver {
         }
 
         private Series newSeries(Indicator indicator, int country, Detail detail) {
-            Series.Builder result =
-                    Series.builder()
-                            .key(Key.of(indicator.getFreqCode(), areaCode(country)))
-                            .meta("MOCK", "true")
-                            .meta("DECIMALS", String.valueOf(indicator.getDecimals()));
+            Series.Builder result = Series.builder()
+                    .key(Key.of(indicator.getFreqCode(), areaCode(country)))
+                    .meta("MOCK", "true")
+                    .meta("DECIMALS", String.valueOf(indicator.getDecimals()));
             if (config.getShape() != Shape.MALFORMED) {
                 result.meta("UNIT_MEASURE", indicator.getUnit());
             }
@@ -543,17 +496,13 @@ public final class MockRiDriver implements Driver {
                 return;
             }
             // EDGE: second country is a single-observation series
-            int limit =
-                    (config.getShape() == Shape.EDGE && country == 1)
-                            ? Math.min(1, obsCount)
-                            : obsCount;
+            int limit = (config.getShape() == Shape.EDGE && country == 1) ? Math.min(1, obsCount) : obsCount;
 
             for (int period = 0; period < limit; period++) {
                 // EDGE: introduce gaps (missing observations)
                 if (config.getShape() == Shape.EDGE
                         && country > 1
-                        && unit01(config.getSeed(), indicator.ordinal(), country, period * 31 + 13)
-                                < 0.15) {
+                        && unit01(config.getSeed(), indicator.ordinal(), country, period * 31 + 13) < 0.15) {
                     continue;
                 }
                 series.obs(newObs(indicator, country, period, limit));
@@ -562,10 +511,9 @@ public final class MockRiDriver implements Driver {
 
         private Obs newObs(Indicator indicator, int country, int period, int limit) {
             LocalDateTime start = START.plusMonths((long) period * indicator.getMonthsPerStep());
-            double value =
-                    config.getShape() == Shape.MALFORMED
-                            ? (period % 2 == 0 ? Double.NaN : -1_000_000d)
-                            : indicator.value(config.getSeed(), country, period);
+            double value = config.getShape() == Shape.MALFORMED
+                    ? (period % 2 == 0 ? Double.NaN : -1_000_000d)
+                    : indicator.value(config.getSeed(), country, period);
             String status = (config.getShape() == Shape.EDGE && period >= limit - 3) ? "P" : "A";
             return Obs.builder()
                     .period(TimeInterval.of(start, indicator.getDuration()))
@@ -606,22 +554,19 @@ public final class MockRiDriver implements Driver {
         }
 
         @Override
-        public @NonNull Collection<Flow> getFlows(@NonNull DatabaseRef database)
-                throws IOException {
+        public @NonNull Collection<Flow> getFlows(@NonNull DatabaseRef database) throws IOException {
             gate();
             return delegate.getFlows(database);
         }
 
         @Override
-        public @NonNull MetaSet getMeta(@NonNull DatabaseRef database, @NonNull FlowRef flowRef)
-                throws IOException {
+        public @NonNull MetaSet getMeta(@NonNull DatabaseRef database, @NonNull FlowRef flowRef) throws IOException {
             gate();
             return delegate.getMeta(database, flowRef);
         }
 
         @Override
-        public @NonNull DataSet getData(
-                @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
+        public @NonNull DataSet getData(@NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
                 throws IOException {
             gate();
             return delegate.getData(database, flowRef, query);
@@ -629,8 +574,7 @@ public final class MockRiDriver implements Driver {
 
         @Override
         public @NonNull Stream<Series> getDataStream(
-                @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query)
-                throws IOException {
+                @NonNull DatabaseRef database, @NonNull FlowRef flowRef, @NonNull Query query) throws IOException {
             gate();
             return delegate.getDataStream(database, flowRef, query);
         }
@@ -643,8 +587,7 @@ public final class MockRiDriver implements Driver {
                 @NonNegative int dimensionIndex)
                 throws IOException {
             gate();
-            return delegate.getAvailableDimensionCodes(
-                    database, flowRef, constraints, dimensionIndex);
+            return delegate.getAvailableDimensionCodes(database, flowRef, constraints, dimensionIndex);
         }
 
         @Override

@@ -1,5 +1,17 @@
 package sdmxdl.provider.ri.drivers;
 
+import static java.util.Collections.singletonList;
+import static nbbrd.io.xml.Xml.APPLICATION_XML_UTF_8;
+import static sdmxdl.format.xml.XmlMediaTypes.*;
+import static sdmxdl.provider.ri.drivers.RiRestParsers.getResourceSelector;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 import lombok.AccessLevel;
 import lombok.NonNull;
 import nbbrd.design.VisibleForTesting;
@@ -12,21 +24,8 @@ import sdmxdl.format.DataCursor;
 import sdmxdl.format.ObsParser;
 import sdmxdl.format.xml.SdmxXmlStreams;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.Charset;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Supplier;
-
-import static sdmxdl.provider.ri.drivers.RiRestParsers.getResourceSelector;
-import static java.util.Collections.singletonList;
-import static nbbrd.io.xml.Xml.APPLICATION_XML_UTF_8;
-import static sdmxdl.format.xml.XmlMediaTypes.*;
-
-@lombok.AllArgsConstructor(access = AccessLevel.PROTECTED)
-public class Sdmx21RestParsers implements RiRestParsers {
+@lombok.AllArgsConstructor(access = AccessLevel.PRIVATE)
+public final class Sdmx21RestParsers implements RiRestParsers {
 
     public static final Sdmx21RestParsers DEFAULT = new Sdmx21RestParsers();
 
@@ -38,7 +37,8 @@ public class Sdmx21RestParsers implements RiRestParsers {
     @Override
     public @NonNull FileParser<List<Flow>> getFlowsParser(@NonNull MediaType mediaType, @NonNull Languages langs) {
 
-        if (mediaType.isCompatibleWithoutParameters(STRUCTURE_21) || mediaType.isCompatibleWithoutParameters(APPLICATION_XML_UTF_8)) {
+        if (mediaType.isCompatibleWithoutParameters(STRUCTURE_21)
+                || mediaType.isCompatibleWithoutParameters(APPLICATION_XML_UTF_8)) {
             return withCharset(SdmxXmlStreams.flow21(langs), mediaType.getCharset());
         }
 
@@ -51,10 +51,13 @@ public class Sdmx21RestParsers implements RiRestParsers {
     }
 
     @Override
-    public @NonNull FileParser<Optional<Structure>> getStructureParser(@NonNull MediaType mediaType, @NonNull Languages langs, @NonNull StructureRef ref) {
+    public @NonNull FileParser<Optional<Structure>> getStructureParser(
+            @NonNull MediaType mediaType, @NonNull Languages langs, @NonNull StructureRef ref) {
 
-        if (mediaType.isCompatibleWithoutParameters(STRUCTURE_21) || mediaType.isCompatibleWithoutParameters(APPLICATION_XML_UTF_8)) {
-            return withCharset(SdmxXmlStreams.struct21(langs).andThen(getResourceSelector(ref)), mediaType.getCharset());
+        if (mediaType.isCompatibleWithoutParameters(STRUCTURE_21)
+                || mediaType.isCompatibleWithoutParameters(APPLICATION_XML_UTF_8)) {
+            return withCharset(
+                    SdmxXmlStreams.struct21(langs).andThen(getResourceSelector(ref)), mediaType.getCharset());
         }
 
         return new UnsupportedParser<>(mediaType);
@@ -66,7 +69,8 @@ public class Sdmx21RestParsers implements RiRestParsers {
     }
 
     @Override
-    public @NonNull FileParser<DataCursor> getDataParser(@NonNull MediaType mediaType, @NonNull Structure dsd, @NonNull Supplier<ObsParser> dataFactory) {
+    public @NonNull FileParser<DataCursor> getDataParser(
+            @NonNull MediaType mediaType, @NonNull Structure dsd, @NonNull Supplier<ObsParser> dataFactory) {
 
         if (mediaType.isCompatibleWithoutParameters(GENERIC_DATA_21)) {
             return withCharset(SdmxXmlStreams.genericData21(dsd, dataFactory), mediaType.getCharset());
@@ -87,10 +91,13 @@ public class Sdmx21RestParsers implements RiRestParsers {
     }
 
     @Override
-    public @NonNull FileParser<Optional<Codelist>> getCodelistParser(@NonNull MediaType mediaType, @NonNull Languages langs, @NonNull CodelistRef ref) {
+    public @NonNull FileParser<Optional<Codelist>> getCodelistParser(
+            @NonNull MediaType mediaType, @NonNull Languages langs, @NonNull CodelistRef ref) {
 
-        if (mediaType.isCompatibleWithoutParameters(STRUCTURE_21) || mediaType.isCompatibleWithoutParameters(APPLICATION_XML_UTF_8)) {
-            return withCharset(SdmxXmlStreams.codelist21(langs).andThen(getResourceSelector(ref)), mediaType.getCharset());
+        if (mediaType.isCompatibleWithoutParameters(STRUCTURE_21)
+                || mediaType.isCompatibleWithoutParameters(APPLICATION_XML_UTF_8)) {
+            return withCharset(
+                    SdmxXmlStreams.codelist21(langs).andThen(getResourceSelector(ref)), mediaType.getCharset());
         }
 
         return new UnsupportedParser<>(mediaType);
@@ -110,8 +117,7 @@ public class Sdmx21RestParsers implements RiRestParsers {
     @lombok.AllArgsConstructor
     static final class UnsupportedParser<T> implements FileParser<T> {
 
-        @lombok.NonNull
-        private final MediaType mediaType;
+        @lombok.NonNull private final MediaType mediaType;
 
         @Override
         public @NonNull T parseStream(@NonNull InputStream resource) throws IOException {

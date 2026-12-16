@@ -26,17 +26,15 @@ import java.util.List;
 import java.util.Set;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
+import nbbrd.design.ThreadSafe;
 import nbbrd.design.VisibleForTesting;
 import nbbrd.io.http.UriQueryBuilder;
 import nbbrd.io.text.BaseProperty;
 import nbbrd.service.ServiceProvider;
 import sdmxdl.*;
-import sdmxdl.format.ObsParser;
 import sdmxdl.provider.HasMarker;
 import sdmxdl.provider.SdmxFix;
 import sdmxdl.provider.ri.drivers.RiRestClient;
-import sdmxdl.provider.ri.drivers.Sdmx21RestErrors;
-import sdmxdl.provider.ri.drivers.Sdmx21RestParsers;
 import sdmxdl.provider.ri.drivers.Sdmx21RestQueries;
 import sdmxdl.provider.ri.http.HttpFactory;
 import sdmxdl.provider.ri.http.HttpManager;
@@ -75,28 +73,26 @@ public final class BbkDialectDriver implements Driver {
                     .build())
             .build();
 
+    @ThreadSafe
+    @DirectImpl
     private static final class BbkRestClientFactory implements RestClientFactory {
 
         private final HttpFactory httpFactory = HttpManager.getHttpFactory();
 
         @Override
-        public @NonNull List<BaseProperty> getRestClientProperties() {
+        public @NonNull List<BaseProperty> getClientProperties() {
             return httpFactory.getHttpClientProperties();
         }
 
         @Override
-        public @NonNull RestClient createRestClient(
-                @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) {
-            return new RiRestClient(
-                    HasMarker.of(source),
-                    source.getEndpoint(),
-                    languages,
-                    ObsParser::newDefault,
-                    httpFactory.createHttpClient(source, context),
-                    BbkQueries.INSTANCE,
-                    Sdmx21RestParsers.DEFAULT,
-                    Sdmx21RestErrors.DEFAULT,
-                    BBK_FEATURES);
+        public @NonNull RestClient createClient(@NonNull WebSource source, @NonNull WebContext context) {
+            return RiRestClient.builder()
+                    .marker(HasMarker.of(source))
+                    .endpoint(source.getEndpoint())
+                    .httpClient(httpFactory.createHttpClient(source, context))
+                    .queries(BbkQueries.INSTANCE)
+                    .supportedFeatures(BBK_FEATURES)
+                    .build();
         }
     }
 

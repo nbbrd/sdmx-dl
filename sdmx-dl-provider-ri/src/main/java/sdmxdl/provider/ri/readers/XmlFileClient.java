@@ -16,6 +16,13 @@
  */
 package sdmxdl.provider.ri.readers;
 
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.net.URI;
+import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import nbbrd.io.net.MediaType;
 import nbbrd.io.xml.Xml;
@@ -35,30 +42,17 @@ import sdmxdl.provider.Marker;
 import sdmxdl.provider.file.FileClient;
 import sdmxdl.provider.file.FileInfo;
 
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.net.URI;
-import java.util.Optional;
-import java.util.function.Supplier;
-import java.util.stream.Stream;
-
 /**
  * @author Philippe Charles
  */
 @lombok.AllArgsConstructor
 public class XmlFileClient implements FileClient {
 
-    @lombok.NonNull
-    private final FileSource source;
+    @lombok.NonNull private final FileSource source;
 
-    @lombok.NonNull
-    private final Languages languages;
+    @lombok.NonNull private final Decoder decoder;
 
-    @lombok.NonNull
-    private final Decoder decoder;
-
-    @Nullable
-    private final Supplier<ObsParser> obsFactory;
+    @Nullable private final Supplier<ObsParser> obsFactory;
 
     private final @Nullable EventListener listener;
 
@@ -67,33 +61,33 @@ public class XmlFileClient implements FileClient {
         return HasMarker.of(source);
     }
 
-    @NonNull
-    @Override
-    public Optional<URI> testClient() throws IOException {
+    @NonNull @Override
+    public Optional<URI> testClient(@NonNull Languages languages) throws IOException {
         if (!source.getData().exists()) {
             throw new FileNotFoundException(source.getData().toString());
         }
-        if (source.getStructure() != null && !source.getStructure().exists()) {
-            throw new FileNotFoundException(source.getStructure().toString());
+        File structure = source.getStructure();
+        if (structure != null && !structure.exists()) {
+            throw new FileNotFoundException(structure.toString());
         }
         return Optional.of(source.getData().toPath().toUri());
     }
 
     @Override
-    public @NonNull FileInfo decode() throws IOException {
+    public @NonNull FileInfo decode(@NonNull Languages languages) throws IOException {
         return decoder.decode(source, languages);
     }
 
     @Override
-    public @NonNull Stream<Series> loadData(@NonNull FileInfo info, @NonNull DataRef dataRef) throws IOException {
+    public @NonNull Stream<Series> loadData(
+            @NonNull FileInfo info, @NonNull DataRef dataRef, @NonNull Languages languages) throws IOException {
         if (listener != null) {
             listener.accept(MARKER, "Loading data from file '" + source.getData() + "'");
         }
-        return dataRef.getQuery().execute(
-                getDataSupplier(info.getDataType(), info.getStructure())
+        return dataRef.getQuery()
+                .execute(getDataSupplier(info.getDataType(), info.getStructure())
                         .parseFile(source.getData())
-                        .asCloseableStream()
-        );
+                        .asCloseableStream());
     }
 
     private Xml.Parser<DataCursor> getDataSupplier(MediaType dataType, Structure dsd) throws IOException {

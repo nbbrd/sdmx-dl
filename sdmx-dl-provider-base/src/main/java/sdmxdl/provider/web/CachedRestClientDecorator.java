@@ -23,15 +23,14 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Stream;
 import lombok.NonNull;
+import nbbrd.design.DirectImpl;
+import nbbrd.design.NotThreadSafe;
 import nbbrd.design.VisibleForTesting;
 import sdmxdl.*;
 import sdmxdl.ext.Cache;
 import sdmxdl.provider.DataRef;
-import sdmxdl.provider.Marker;
 import sdmxdl.provider.TypedId;
 import sdmxdl.provider.caching.DiskCachingSupport;
 import sdmxdl.web.WebSource;
@@ -39,27 +38,14 @@ import sdmxdl.web.WebSource;
 /**
  * @author Philippe Charles
  */
+@DirectImpl
+@NotThreadSafe
 @lombok.RequiredArgsConstructor
 final class CachedRestClientDecorator implements RestClientDecorator {
 
-    static @NonNull CachedRestClientDecorator of(
-            @NonNull RestClient client,
-            @NonNull Cache<DataRepository> cache,
-            long ttlInMillis,
-            long dataTtlInMillis,
-            @NonNull WebSource source,
-            @NonNull Languages languages) {
-        return new CachedRestClientDecorator(
-                client,
-                cache,
-                getBase(source, languages),
-                Duration.ofMillis(ttlInMillis),
-                Duration.ofMillis(dataTtlInMillis));
-    }
-
     @VisibleForTesting
-    static URI getBase(WebSource source, Languages languages) {
-        return TypedId.resolveURI(URI.create("cache:rest"), TypedId.getUniqueID(source), languages.toString());
+    static URI getBase(WebSource source) {
+        return TypedId.resolveURI(URI.create("cache:rest"), TypedId.getUniqueID(source));
     }
 
     @lombok.Getter
@@ -73,20 +59,9 @@ final class CachedRestClientDecorator implements RestClientDecorator {
 
     @lombok.NonNull private final Duration dataTtl;
 
-    @lombok.Getter(lazy = true)
-    private final TypedId<List<Flow>> idOfFlows = initIdOfFlows(base);
-
-    @lombok.Getter(lazy = true)
-    private final TypedId<Structure> idOfStruct = initIdOfStruct(base);
-
-    @lombok.Getter(lazy = true)
-    private final TypedId<DataSet> idOfSeriesKeysOnly = initIdOfSeriesKeysOnly(base);
-
-    @lombok.Getter(lazy = true)
-    private final TypedId<DataSet> idOfNoData = initIdOfNoData(base);
-
-    @lombok.Getter(lazy = true)
-    private final TypedId<DataSet> idOfData = initIdOfData(base);
+    private URI getLanguageBase(Languages languages) {
+        return TypedId.resolveURI(base, languages.toString());
+    }
 
     private static TypedId<List<Flow>> initIdOfFlows(URI base) {
         return TypedId.of(
@@ -130,89 +105,63 @@ final class CachedRestClientDecorator implements RestClientDecorator {
     }
 
     @Override
-    public @NonNull Marker getMarker() {
-        return decorated.getMarker();
+    public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
+        return initIdOfFlows(getLanguageBase(languages)).load(cache, () -> decorated.getFlows(languages), this::getTtl);
     }
 
     @Override
-    public @NonNull List<Flow> getFlows() throws IOException {
-        return loadDataflowsWithCache();
+    public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) throws IOException {
+        TypedId<Structure> id = initIdOfStruct(getLanguageBase(languages)).with(ref);
+        return id.load(cache, () -> decorated.getStructure(ref, languages), this::getTtl);
     }
 
     @Override
-    public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
-        return loadDataStructureWithCache(ref);
-    }
-
-    @Override
-    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
+    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages)
+            throws IOException {
         if (!ref.getQuery().getDetail().isIgnoreData()) {
-            return isDataCacheEnabled() ? loadDataWithCache(ref, dsd).stream() : decorated.getData(ref, dsd);
+            return isDataCacheEnabled()
+                    ? loadDataWithCache(ref, dsd, languages).stream()
+                    : decorated.getData(ref, dsd, languages);
         }
         DataSet result = ref.getQuery().getDetail().isIgnoreMeta()
-                ? loadSeriesKeysOnlyWithCache(ref, dsd)
-                : loadNoDataWithCache(ref, dsd);
+                ? loadSeriesKeysOnlyWithCache(ref, dsd, languages)
+                : loadNoDataWithCache(ref, dsd, languages);
         return result.getDataStream(ref.getQuery());
     }
 
-    @Override
-    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException {
-        return decorated.getCodelist(ref);
-    }
-
-    @Override
-    public @NonNull Set<Feature> getSupportedFeatures() throws IOException {
-        return decorated.getSupportedFeatures();
-    }
-
-    @Override
-    public boolean isTrailingWildcardsSupported() throws IOException {
-        return decorated.isTrailingWildcardsSupported();
-    }
-
-    @NonNull @Override
-    public Optional<URI> testClient() throws IOException {
-        return decorated.testClient();
-    }
-
-    private List<Flow> loadDataflowsWithCache() throws IOException {
-        return getIdOfFlows().load(cache, decorated::getFlows, this::getTtl);
-    }
-
-    private Structure loadDataStructureWithCache(StructureRef ref) throws IOException {
-        TypedId<Structure> id = getIdOfStruct().with(ref);
-        return id.load(cache, () -> decorated.getStructure(ref), this::getTtl);
-    }
-
-    private DataSet loadSeriesKeysOnlyWithCache(DataRef ref, Structure dsd) throws IOException {
-        TypedId<DataSet> id = getIdOfSeriesKeysOnly().with(ref.getFlowRef());
+    private DataSet loadSeriesKeysOnlyWithCache(DataRef ref, Structure dsd, Languages languages) throws IOException {
+        TypedId<DataSet> id = initIdOfSeriesKeysOnly(getLanguageBase(languages)).with(ref.getFlowRef());
         return id.load(
                 cache,
-                () -> copyData(ref, dsd),
+                () -> copyData(ref, dsd, languages),
                 this::getTtl,
-                o -> isNarrowerRequest(ref.getQuery().getKey(), o.getQuery()));
+                o -> ref.getFlowRef().equals(o.getRef()) && isNarrowerRequest(ref.getQuery(), o.getQuery()));
     }
 
-    private DataSet loadNoDataWithCache(DataRef ref, Structure dsd) throws IOException {
-        TypedId<DataSet> id = getIdOfNoData().with(ref.getFlowRef());
+    private DataSet loadNoDataWithCache(DataRef ref, Structure dsd, Languages languages) throws IOException {
+        TypedId<DataSet> id = initIdOfNoData(getLanguageBase(languages)).with(ref.getFlowRef());
         return id.load(
                 cache,
-                () -> copyData(ref, dsd),
+                () -> copyData(ref, dsd, languages),
                 this::getTtl,
-                o -> isNarrowerRequest(ref.getQuery().getKey(), o.getQuery()));
+                o -> ref.getFlowRef().equals(o.getRef()) && isNarrowerRequest(ref.getQuery(), o.getQuery()));
     }
 
-    private boolean isNarrowerRequest(Key key, Query query) {
-        return !key.supersedes(query.getKey()) && query.getKey().contains(key);
+    private boolean isNarrowerRequest(Query request, Query cached) {
+        Key key = request.getKey();
+        return cached.toBuilder().key(key).build().equals(request)
+                && !key.supersedes(cached.getKey())
+                && cached.getKey().contains(key);
     }
 
     private boolean isDataCacheEnabled() {
         return !dataTtl.isZero() && !dataTtl.isNegative();
     }
 
-    private DataSet loadDataWithCache(DataRef ref, Structure dsd) throws IOException {
-        TypedId<DataSet> id = getIdOfData().with(ref.getFlowRef()).with(ref.getQuery());
-        return id.load(cache, () -> copyData(ref, dsd), this::getDataTtl, o -> isSameRequest(ref, o));
+    private DataSet loadDataWithCache(DataRef ref, Structure dsd, Languages languages) throws IOException {
+        TypedId<DataSet> id =
+                initIdOfData(getLanguageBase(languages)).with(ref.getFlowRef()).with(ref.getQuery());
+        return id.load(cache, () -> copyData(ref, dsd, languages), this::getDataTtl, o -> isSameRequest(ref, o));
     }
 
     // NB: guards against cache file name collisions
@@ -220,8 +169,8 @@ final class CachedRestClientDecorator implements RestClientDecorator {
         return ref.getFlowRef().equals(dataSet.getRef()) && ref.getQuery().equals(dataSet.getQuery());
     }
 
-    private DataSet copyData(DataRef ref, Structure structure) throws IOException {
-        try (Stream<Series> stream = decorated.getData(ref, structure)) {
+    private DataSet copyData(DataRef ref, Structure structure, Languages languages) throws IOException {
+        try (Stream<Series> stream = decorated.getData(ref, structure, languages)) {
             return stream.collect(toDataSet(ref.getFlowRef(), ref.getQuery()));
         } catch (UncheckedIOException ex) {
             throw ex.getCause();

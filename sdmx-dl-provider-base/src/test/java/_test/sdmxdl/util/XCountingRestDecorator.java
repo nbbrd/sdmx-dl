@@ -16,20 +16,15 @@
  */
 package _test.sdmxdl.util;
 
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import lombok.NonNull;
 import sdmxdl.*;
 import sdmxdl.provider.DataRef;
-import sdmxdl.provider.Marker;
 import sdmxdl.provider.web.RestClient;
 import sdmxdl.provider.web.RestClientDecorator;
-
-import java.io.IOException;
-import java.net.URI;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Stream;
 
 /**
  * @author Philippe Charles
@@ -38,49 +33,32 @@ import java.util.stream.Stream;
 public final class XCountingRestDecorator implements RestClientDecorator {
 
     @lombok.Getter
-    @lombok.NonNull
-    private final RestClient decorated;
+    @lombok.NonNull private final RestClient decorated;
 
-    @lombok.NonNull
-    private final AtomicInteger count;
+    @lombok.NonNull private final AtomicInteger count;
 
     @Override
-    public @NonNull Marker getMarker() {
-        return decorated.getMarker();
-    }
-
-    @Override
-    public @NonNull List<Flow> getFlows() throws IOException {
+    public @NonNull List<Flow> getFlows(@NonNull Languages languages) throws IOException {
         count.incrementAndGet();
-        return decorated.getFlows();
+        return decorated.getFlows(languages);
     }
 
     @Override
-    public @NonNull Structure getStructure(@NonNull StructureRef ref) throws IOException {
+    public @NonNull Structure getStructure(@NonNull StructureRef ref, @NonNull Languages languages) throws IOException {
         count.incrementAndGet();
-        return decorated.getStructure(ref);
+        return decorated.getStructure(ref, languages);
     }
 
     @Override
-    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd) throws IOException {
+    public @NonNull Stream<Series> getData(@NonNull DataRef ref, @NonNull Structure dsd, @NonNull Languages languages)
+            throws IOException {
         count.incrementAndGet();
-        return decorated.getData(ref, dsd);
+        return decorated.getData(ref, dsd, languages);
     }
 
     @Override
-    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref) throws IOException {
+    public @NonNull Codelist getCodelist(@NonNull CodelistRef ref, @NonNull Languages languages) throws IOException {
         count.incrementAndGet();
-        return decorated.getCodelist(ref);
-    }
-
-    @Override
-    public @NonNull Set<Feature> getSupportedFeatures() throws IOException {
-        return decorated.getSupportedFeatures();
-    }
-
-    @NonNull
-    @Override
-    public Optional<URI> testClient() throws IOException {
-        return decorated.testClient();
+        return decorated.getCodelist(ref, languages);
     }
 }

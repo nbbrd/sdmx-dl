@@ -1,7 +1,17 @@
 package sdmxdl.provider.ri.drivers;
 
+import static java.util.Collections.singletonList;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Paths;
+import java.time.Clock;
+import java.util.Collection;
+import java.util.List;
 import lombok.NonNull;
 import nbbrd.design.DirectImpl;
+import nbbrd.design.ThreadSafe;
 import nbbrd.design.VisibleForTesting;
 import nbbrd.io.text.*;
 import nbbrd.service.ServiceProvider;
@@ -19,40 +29,29 @@ import sdmxdl.web.spi.Driver;
 import sdmxdl.web.spi.WebCaching;
 import sdmxdl.web.spi.WebContext;
 
-import java.io.File;
-import java.io.IOException;
-import java.net.URI;
-import java.nio.file.Paths;
-import java.time.Clock;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
-
-import static java.util.Collections.singletonList;
-
 @DirectImpl
 @ServiceProvider
 public final class FileRiDriver implements Driver {
 
     @PropertyDefinition
-    public static final Property<URI> STRUCTURE_URI_PROPERTY
-            = Property.of(DRIVER_PROPERTY_PREFIX + ".structureURI", null, Parser.onURI(), Formatter.onURI());
+    public static final Property<URI> STRUCTURE_URI_PROPERTY =
+            Property.of(DRIVER_PROPERTY_PREFIX + ".structureURI", null, Parser.onURI(), Formatter.onURI());
 
     private static final String RI_FILE = "RI_FILE";
 
     @PropertyDefinition
-    private static final BooleanProperty ENABLE_PROPERTY =
-            BooleanProperty.of("enableFileDriver", false);
+    private static final BooleanProperty ENABLE_PROPERTY = BooleanProperty.of("enableFileDriver", false);
 
     @lombok.experimental.Delegate
-    private final DriverSupport support = DriverSupport
-            .builder()
+    private final DriverSupport support = DriverSupport.builder()
             .id(RI_FILE)
             .rank(NATIVE_DRIVER_RANK)
             .availability(ENABLE_PROPERTY::get)
             .connector(new FileConnectionFactory())
             .build();
 
+    @ThreadSafe
+    @DirectImpl
     @VisibleForTesting
     static final class FileConnectionFactory implements ConnectionFactory {
 
@@ -64,11 +63,12 @@ public final class FileRiDriver implements Driver {
         }
 
         @Override
-        public @NonNull Connection connect(@NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context) throws IOException {
+        public @NonNull Connection connect(
+                @NonNull WebSource source, @NonNull Languages languages, @NonNull WebContext context)
+                throws IOException {
             EventListener eventListener = context.getEventListener(source);
             ErrorListener errorListener = context.getErrorListener(source);
-            return fileManager
-                    .toBuilder()
+            return fileManager.toBuilder()
                     .onEvent(eventListener != null ? (fileSource) -> eventListener : null)
                     .onError(errorListener != null ? (fileSource) -> errorListener : null)
                     .caching(new FileCachingAdapter(context.getCaching(), source, eventListener, errorListener))
@@ -77,8 +77,7 @@ public final class FileRiDriver implements Driver {
         }
 
         private static FileSource toFileSource(WebSource source) throws IOException {
-            return FileSource
-                    .builder()
+            return FileSource.builder()
                     .data(toFile(source.getEndpoint()))
                     .structure(toFile(STRUCTURE_URI_PROPERTY.get(source.getProperties())))
                     .build();
