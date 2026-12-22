@@ -30,7 +30,7 @@ jobs:
 
     steps:
       - name: Checkout and Setup Maven
-        uses: s4u/setup-maven-action@v1.22.0
+        uses: s4u/setup-maven-action@v1.23.0
 
       - name: Setup docs with Maven
         run: mvn install -DskipTests -P setup-docs
