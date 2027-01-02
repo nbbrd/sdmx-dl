@@ -69,7 +69,7 @@
         <flatlaf.version>3.8</flatlaf.version>
         <!-- 3.x is the last line compatible with Java 8 -->
         <rsyntaxtextarea.version>3.6.3</rsyntaxtextarea.version>
-        <heylogs.version>0.19.1</heylogs.version>
+        <heylogs.version>0.20.0</heylogs.version>
     </properties>
 
     <dependencyManagement>
